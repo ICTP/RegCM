@@ -45,7 +45,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GROUPS = {
     'scmparam': ['dtpbl', 'nsteps'],
     'holtslagparam': ['ricr_ocn', 'ricr_lnd', 'zhnew_fac', 'lmoistn2',
-                      'lsctop', 'lqtmix'],
+                      'lsctop'],
 }
 GROUP_OF = {v: g for g, vs in GROUPS.items() for v in vs}
 

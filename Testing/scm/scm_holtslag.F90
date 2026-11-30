@@ -39,7 +39,7 @@ program scm_holtslag
     jce2ga, jce2gb, jci1, jci1ga, jci2, jci2ga, jdi1, jdi2, kz, kzm1, kzp1, &
     ntr
   use mod_runparams, only : dt, ibltyp, ichem, ipptls, iqc, iqv, &
-    lmoistn2, lqtmix, lsctop, nqx, rdt, &
+    lmoistn2, lsctop, nqx, rdt, &
     ricr_lnd, ricr_ocn, zhnew_fac
   use mod_memutil, only : getmem, memory_init
   use mod_regcm_types, only : ik4, mod_2_pbl, pbl_2_mod, rkx
@@ -65,7 +65,7 @@ program scm_holtslag
 
   namelist /scmparam/ infile, outfile, dtpbl, nsteps
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
-    lmoistn2, lsctop, lqtmix
+    lmoistn2, lsctop
 
   ! Defaults: as in Main/mod_params.F90
   infile = 'scm_profiles.txt'
@@ -77,7 +77,6 @@ program scm_holtslag
   zhnew_fac = 0.25_rkx
   lmoistn2 = .true.
   lsctop = .true.
-  lqtmix = .false.
 
   nmlfile = 'scm_holtslag.in'
   if ( command_argument_count( ) > 0 ) call get_command_argument(1,nmlfile)

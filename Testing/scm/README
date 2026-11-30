@@ -316,7 +316,6 @@ evaluation window (BOMEX hours 3-6, RICO 20-24, FIRE the whole day):
   ./scm_les.py rico --set cumulus=kain-fritsch
   ./scm_les.py rico --sweep entshalp=1.0,2.0,3.0
   ./scm_les.py fire --set rh0oce=0.93
-  ./scm_les.py fire --set lqtmix=.true.       Holtslag total water mixing
 
 "make check" runs the three against reference/scm_coupled_bomex.dig,
 reference/scm_coupled_rico.dig and reference/scm_coupled_fire.dig, and

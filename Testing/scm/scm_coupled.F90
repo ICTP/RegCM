@@ -170,7 +170,7 @@ program scm_coupled
     kf_max_pef, kf_min_dtcape, kf_min_pef, kf_tkemax, kf_wthreshold, &
     kfac_deep, kfac_shal, lambm0, larcticcorr, lepcld, lmfcapebl, &
     lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
-    lmfuvdis, lmfwstar, lmoistn2, lqtmix, lsctop, lsrfhack, &
+    lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, &
     mvelp, &
     mvelpp, nqx, obliq, obliqr, qxcheckval, qxzeroval, rcldiff, &
     rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rdt, &
@@ -316,7 +316,7 @@ program scm_coupled
     auto_rate_kessl, auto_rate_klepi, rkconv, skconv, rcovpmin,   &
     rpecons, rcldiff
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
-    lmoistn2, lsctop, lqtmix
+    lmoistn2, lsctop
   namelist /uwparam/ atwo, rstbl, czero, nuk
 
   ! Defaults: as in Main/mod_params.F90
@@ -414,7 +414,6 @@ program scm_coupled
   zhnew_fac = 0.25_rkx
   lmoistn2 = .true.
   lsctop = .true.
-  lqtmix = .false.
   cumulus = 'tiedtke'
   cloud_fraction = 'sundqvist'
   minorig = 1

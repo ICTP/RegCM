@@ -60,7 +60,7 @@ module mod_ncout
     kf_tkemax, kf_wthreshold, kfac_deep, kfac_shal, lakemod, larcticcorr, &
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, lmoistn2, &
-    lqtmix, lsctop, lsrfhack, lstand, lsync, mincld, minorig, &
+    lsctop, lsrfhack, lstand, lsync, mincld, minorig, &
     mixed_layer_depth, nhbet, nhxkd, nradfo, nsplit, nuk, omtrain, &
     omtsnow, pbcmax, q_rel_extrema, rad_max, rad_min, &
     rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcovpmin, &
@@ -4102,8 +4102,6 @@ module mod_ncout
             ncattribute_logical('holtslag_moist_n2',lmoistn2))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_logical('holtslag_cloud_top_mixing',lsctop))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_logical('holtslag_total_water_mixing',lqtmix))
         end if
         if ( ibltyp == 2 ) then
           call outstream_addatt(outstream(i)%ncout(j), &

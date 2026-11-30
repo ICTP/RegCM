@@ -76,7 +76,7 @@ GROUPS = {
                    'auto_rate_kessl', 'auto_rate_klepi', 'rkconv',
                    'skconv', 'rcovpmin', 'rpecons', 'rcldiff'],
     'holtslagparam': ['ricr_ocn', 'ricr_lnd', 'zhnew_fac', 'lmoistn2',
-                      'lsctop', 'lqtmix'],
+                      'lsctop'],
     'uwparam': ['atwo', 'rstbl', 'czero', 'nuk'],
     'emanparam': ['minorig', 'elcrit_ocn', 'elcrit_lnd', 'tlcrit', 'entp',
                   'sigd', 'sigs', 'omtrain', 'omtsnow', 'coeffr', 'coeffs',

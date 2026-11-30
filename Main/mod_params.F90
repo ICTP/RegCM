@@ -51,7 +51,7 @@ module mod_params
     kf_tkemax, kf_wthreshold, kfac_deep, kfac_shal, lakemod, larcticcorr, &
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, &
     lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, &
-    lmoistn2, lqtmix, lsctop, lsrfhack, lstand, lsync, mincld, &
+    lmoistn2, lsctop, lsrfhack, lstand, lsync, mincld, &
     minorig, &
     mixed_layer_depth, mo_dzita, moloch_do_test_1, moloch_do_test_2, &
     namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, &
@@ -263,7 +263,7 @@ module mod_params
     namelist /uwparam/ iuwvadv, atwo, rstbl, czero, nuk
 
     namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
-      lmoistn2, lsctop, lqtmix
+      lmoistn2, lsctop
 
     namelist /cplparam/ cpldt, zomax, ustarmax
 
@@ -608,7 +608,6 @@ module mod_params
     zhnew_fac = 0.25_rkx
     lmoistn2 = .true.
     lsctop = .true.
-    lqtmix = .false.
     !
     ! slabocparam ;
     !
@@ -1890,7 +1889,6 @@ module mod_params
       call bcast(zhnew_fac)
       call bcast(lmoistn2)
       call bcast(lsctop)
-      call bcast(lqtmix)
     end if
     if ( ibltyp == 2 ) then
       call bcast(iuwvadv)
@@ -2778,7 +2776,6 @@ module mod_params
         write(stdout,'(a,f11.6)') '  zhnew_fac    = ', zhnew_fac
         write(stdout,'(a,l11)') '  lmoistn2     = ', lmoistn2
         write(stdout,'(a,l11)') '  lsctop       = ', lsctop
-        write(stdout,'(a,l11)') '  lqtmix       = ', lqtmix
       else if ( ibltyp == 2 ) then
         write(stdout,*) 'UW TCM Parameters'
         write(stdout,'(a,f11.6)') '  rstbl     = ', rstbl

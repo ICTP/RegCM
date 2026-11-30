@@ -429,7 +429,6 @@ module mod_runparams
   real(rkx), public :: zhnew_fac
   logical, public :: lmoistn2
   logical, public :: lsctop
-  logical, public :: lqtmix
 
   ! Chemistry nameliste option
 
