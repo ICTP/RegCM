@@ -20,7 +20,7 @@
 
 program test_heatindex
   use mod_intkinds, only : ik4
-  use mod_realkinds, only : ieee_get_flag, ieee_overflow, ieee_set_flag, rkx
+  use mod_realkinds, only : rkx
   use mod_heatindex, only : heatindex
   use share_test_utils, only : check, test_end
   use, intrinsic :: ieee_exceptions

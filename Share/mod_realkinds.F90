@@ -39,7 +39,6 @@ module mod_realkinds
 
 #ifdef F2008
   use, intrinsic :: iso_fortran_env
-  use, intrinsic :: ieee_arithmetic
 #endif
 
 #define __SYSTEM_NAN_32__            -4194304_int32
@@ -122,6 +121,7 @@ module mod_realkinds
 
 #ifdef NAGFOR
   subroutine init_realkinds( )
+    use, intrinsic :: ieee_arithmetic
     implicit none
     inf_r4 = ieee_value(real(rk4), ieee_positive_inf)
     nan_r4 = ieee_value(real(rk4), ieee_quiet_nan)
@@ -138,6 +138,7 @@ module mod_realkinds
 #endif
 
   logical elemental function is_nan_double(x)
+    use, intrinsic :: ieee_arithmetic
     implicit none
     real(rk8), intent(in) :: x
     is_nan_double = (ieee_class(x) == ieee_quiet_nan .or. &
@@ -145,6 +146,7 @@ module mod_realkinds
   end function is_nan_double
 
   logical elemental function is_inf_double(x)
+    use, intrinsic :: ieee_arithmetic
     implicit none
     real(rk8), intent(in) :: x
     is_inf_double = (ieee_class(x) == ieee_negative_inf .or. &
@@ -152,6 +154,7 @@ module mod_realkinds
   end function is_inf_double
 
   logical elemental function is_nan_single(x)
+    use, intrinsic :: ieee_arithmetic
     implicit none
     real(rk4), intent(in) :: x
     is_nan_single = (ieee_class(x) == ieee_quiet_nan .or. &
@@ -159,6 +162,7 @@ module mod_realkinds
   end function is_nan_single
 
   logical elemental function is_inf_single(x)
+    use, intrinsic :: ieee_arithmetic
     implicit none
     real(rk4), intent(in) :: x
     is_inf_single = (ieee_class(x) == ieee_negative_inf .or. &

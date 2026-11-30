@@ -82,7 +82,8 @@ any \code{use}ing module.
 mod_intkinds       (no dependencies)
 mod_realkinds
     |-- [optional] iso_fortran_env   (F2008 mode)
-    |-- [optional] ieee_arithmetic   (F2008 mode)
+    |-- [optional] ieee_arithmetic   (F2008 mode, inside the
+                                      IEEE procedures only)
 mod_constants
     |-- mod_realkinds
         ...
@@ -186,6 +187,14 @@ Three orthogonal preprocessor flags interact in this module:
     Uses \code{iso\_fortran\_env} for kind constants (\code{real32},
     \code{real64}, \code{real128}) and \code{ieee\_arithmetic} for
     special-value construction and IEEE class queries.
+    \code{ieee\_arithmetic} is used only inside the procedures that need
+    it (\code{is\_nan}, \code{is\_inf}, \code{init\_realkinds}), never
+    at module level, so that the module does not export the IEEE modules:
+    gfortran saves and restores the floating-point environment on entry
+    to and exit from every procedure that has its own \code{use} of a
+    module exporting them, which is expensive for small functions called
+    in inner loops (for example the saturation functions of
+    \code{saturation.inc}).
     Without this flag the module falls back to \code{kind(1.0)},
     \code{selected\_real\_kind}, and octal-literal bit patterns. \\
   \code{NAGFOR} &
