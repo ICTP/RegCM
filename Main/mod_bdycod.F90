@@ -27,7 +27,7 @@ module mod_bdycod
   use mod_stdio, only : stdout
   use mod_constants, only : cpd, d_100, d_four, d_half, d_one, d_r10, d_r100, &
     d_r1000, d_two, d_zero, egrav, ep1, govcp, govr, halfpi, lrate, mathpi, &
-    minqq, p00, regrav, rgas, rovcp, secph, stdpmb, stdt
+    minqq, p00, regrav, rgas, rovcp, secph, stdpmb, stdt, cpovr
   use mod_dynparam, only : bdy_dm, bdy_nm, bdy_use_lehmann, ds, globidate1, &
     ice1, ice1ga, ice2, ice2ga, ici1, ici2, ide1, ide1ga, ide2, ide2ga, idi1, &
     idi2, idynamic, iy, iym1, jce1, jce1ga, jce2, jce2ga, jci1, jci2, jde1, &
@@ -54,7 +54,7 @@ module mod_bdycod
   use mod_che_interface, only : chem_bdyin, chem_bdyval
   use mod_lm_interface, only : lms
   use mod_ncio, only : fixqcqi, icbc_search, open_icbc, open_som, read_icbc, &
-    read_som, som_search, we_have_qc, we_have_qi
+    read_som, som_search, we_have_qc, we_have_qi, we_have_w
 #ifdef ASYNC_NETCDF
   use mod_ncio, only : consume_icbc_prefetch, prefetch_icbc, &
     warmup_icbc_prefetch
@@ -77,8 +77,8 @@ module mod_bdycod
 #endif
   public :: sponge, nudge, morelax, setup_bdycon, raydamp
   public :: mospectral_nudge, motopnudge
-  public :: is_present_qc, is_present_qi
-  public :: setup_bdymask
+  public :: is_present_qc, is_present_qi, is_present_w
+  public :: morelax_dens
 
   !
   ! West U External  = WUE
@@ -126,10 +126,11 @@ module mod_bdycod
   real(rkx), pointer, contiguous, dimension(:) :: cnudge => null( )
   real(rkx), pointer, contiguous, dimension(:) :: tnudge => null( )
 
-  integer(ik4) :: km, lm
+  integer(ik4) :: km, lm, nmx, nmy
   real(rkx) :: cn0
   real(rkx), pointer, contiguous, dimension(:,:,:) :: zn1 => null( )
   real(rkx), pointer, dimension(:,:), contiguous :: bvx, bvy
+  real(rkx), pointer, dimension(:,:), contiguous :: bpx, bpy
   integer(ik8), pointer, dimension(:,:,:), contiguous :: sxg, syg
   integer(ik8), pointer, dimension(:,:,:), contiguous :: sx, sy
 
@@ -175,6 +176,8 @@ module mod_bdycod
 
   logical, parameter :: bdyflow = .true.
   logical :: present_qc = .false.
+  ! MOLOCH: hydrostatic w from the ICBC files for the boundary relaxation
+  logical :: present_w = .false.
   logical :: present_qi = .false.
 
   contains
@@ -402,6 +405,7 @@ module mod_bdycod
     else if ( idynamic == 3 ) then
       !$acc kernels
       xpsb%b0(:,:) = ps
+      xwwb%b0(:,:,:) = 0.0_rkx
       !$acc end kernels
       call paicompute(xpsb%b0,mo_atm%zeta,xtb%b0,xqb%b0,xpaib%b0)
     else
@@ -429,6 +433,11 @@ module mod_bdycod
     implicit none
     is_present_qi = present_qi
   end function is_present_qi
+
+  logical function is_present_w( )
+    implicit none
+    is_present_w = present_w
+  end function is_present_w
 
   subroutine allocate_mod_bdycon
     implicit none
@@ -720,6 +729,13 @@ module mod_bdycod
     if ( we_have_qi( ) ) then
      call allocate_v3dbound(xib,kz,cross)
      present_qi = .true.
+    end if
+    if ( idynamic == 3 ) then
+      present_w = we_have_w( )
+      !$acc kernels
+      xwwb%b0(:,:,:) = d_zero
+      xwwb%b1(:,:,:) = d_zero
+      !$acc end kernels
     end if
 
     datefound = icbc_search(bdydate1)
@@ -1165,6 +1181,8 @@ module mod_bdycod
     else if ( idynamic == 3 ) then
       pai0 => xpaib%b0
       pai1 => xpaib%b1
+      ww0 => xwwb%b0
+      ww1 => xwwb%b1
     end if
     ts0 => xtsb%b0
     ts1 => xtsb%b1
@@ -1208,6 +1226,11 @@ module mod_bdycod
       ps0(:,:) = ps1(:,:)
       pai0(:,:,:) = pai1(:,:,:)
       !$acc end kernels
+      if ( present_w ) then
+        !$acc kernels
+        ww0(:,:,:) = ww1(:,:,:)
+        !$acc end kernels
+      end if
     else
       !$acc kernels
       ps0(:,:) = ps1(:,:)
@@ -1698,13 +1721,19 @@ module mod_bdycod
             mo_atm%qx(jce1,i,k,n) = qxint
           end if
         end do
-        do concurrent ( i = ici1:ici2, k = 1:kz )
-          if ( mo_atm%u(jde1,i,k) > d_zero ) then
-            mo_atm%w(jce1,i,k) = 0.5_rkx*mo_atm%w(jci1,i,k)
-          else
-            mo_atm%w(jce1,i,k) = mo_atm%w(jci1,i,k)
-          end if
-        end do
+        if ( present_w ) then
+          do concurrent ( i = ici1:ici2, k = 1:kz )
+            mo_atm%w(jce1,i,k) = x0*xwwb%b0(jce1,i,k)+x1*xwwb%b1(jce1,i,k)
+          end do
+        else
+          do concurrent ( i = ici1:ici2, k = 1:kz )
+            if ( mo_atm%u(jde1,i,k) > d_zero ) then
+              mo_atm%w(jce1,i,k) = 0.5_rkx*mo_atm%w(jci1,i,k)
+            else
+              mo_atm%w(jce1,i,k) = mo_atm%w(jci1,i,k)
+            end if
+          end do
+        end if
         if ( ibltyp == 2 ) then
           do concurrent ( i = ici1:ici2 )
             mo_atm%tke(jce1,i,1) = tkemin ! West boundary
@@ -1757,13 +1786,19 @@ module mod_bdycod
             mo_atm%qx(jce2,i,k,n) = qxint
           end if
         end do
-        do concurrent ( i = ici1:ici2, k = 1:kz )
-          if ( mo_atm%u(jde2,i,k) < d_zero ) then
-            mo_atm%w(jce2,i,k) = 0.5_rkx*mo_atm%w(jci2,i,k)
-          else
-            mo_atm%w(jce2,i,k) = mo_atm%w(jci2,i,k)
-          end if
-        end do
+        if ( present_w ) then
+          do concurrent ( i = ici1:ici2, k = 1:kz )
+            mo_atm%w(jce2,i,k) = x0*xwwb%b0(jce2,i,k)+x1*xwwb%b1(jce2,i,k)
+          end do
+        else
+          do concurrent ( i = ici1:ici2, k = 1:kz )
+            if ( mo_atm%u(jde2,i,k) < d_zero ) then
+              mo_atm%w(jce2,i,k) = 0.5_rkx*mo_atm%w(jci2,i,k)
+            else
+              mo_atm%w(jce2,i,k) = mo_atm%w(jci2,i,k)
+            end if
+          end do
+        end if
         if ( ibltyp == 2 ) then
           do concurrent ( i = ici1:ici2 )
             mo_atm%tke(jce2,i,1) = tkemin ! East boundary
@@ -1816,13 +1851,19 @@ module mod_bdycod
             mo_atm%qx(j,ice1,k,n) = qxint
           end if
         end do
-        do concurrent ( j = jce1:jce2, k = 1:kz )
-          if ( mo_atm%v(j,ide1,k) > d_zero ) then
-            mo_atm%w(j,ice1,k) = 0.5_rkx*mo_atm%w(j,ici1,k)
-          else
-            mo_atm%w(j,ice1,k) = mo_atm%w(j,ici1,k)
-          end if
-        end do
+        if ( present_w ) then
+          do concurrent ( j = jce1:jce2, k = 1:kz )
+            mo_atm%w(j,ice1,k) = x0*xwwb%b0(j,ice1,k)+x1*xwwb%b1(j,ice1,k)
+          end do
+        else
+          do concurrent ( j = jce1:jce2, k = 1:kz )
+            if ( mo_atm%v(j,ide1,k) > d_zero ) then
+              mo_atm%w(j,ice1,k) = 0.5_rkx*mo_atm%w(j,ici1,k)
+            else
+              mo_atm%w(j,ice1,k) = mo_atm%w(j,ici1,k)
+            end if
+          end do
+        end if
         if ( ibltyp == 2 ) then
           do concurrent ( j = jce1:jce2 )
             mo_atm%tke(j,ice1,1) = tkemin  ! South boundary
@@ -1875,13 +1916,19 @@ module mod_bdycod
             mo_atm%qx(j,ice2,k,n) = qxint
           end if
         end do
-        do concurrent ( j = jce1:jce2, k = 1:kz )
-          if ( mo_atm%v(j,ide2,k) < d_zero ) then
-            mo_atm%w(j,ice2,k) = 0.5_rkx*mo_atm%w(j,ici2,k)
-          else
-            mo_atm%w(j,ice2,k) = mo_atm%w(j,ici2,k)
-          end if
-        end do
+        if ( present_w ) then
+          do concurrent ( j = jce1:jce2, k = 1:kz )
+            mo_atm%w(j,ice2,k) = x0*xwwb%b0(j,ice2,k)+x1*xwwb%b1(j,ice2,k)
+          end do
+        else
+          do concurrent ( j = jce1:jce2, k = 1:kz )
+            if ( mo_atm%v(j,ide2,k) < d_zero ) then
+              mo_atm%w(j,ice2,k) = 0.5_rkx*mo_atm%w(j,ici2,k)
+            else
+              mo_atm%w(j,ice2,k) = mo_atm%w(j,ici2,k)
+            end if
+          end do
+        end if
         if ( ibltyp == 2 ) then
           do concurrent ( j = jce1:jce2 )
             mo_atm%tke(j,ice2,1) = tkemin  ! North boundary
@@ -3872,7 +3919,7 @@ module mod_bdycod
     implicit none
     real(rkx), dimension(:), allocatable :: px, py
     real(rkx) :: dx, dy
-    integer(ik4) :: i, j, k, l
+    integer(ik4) :: i, j, k, l, js, je, is, ie
     real(rkx), parameter :: cutoff_wavelength_lon_km = 1500.0_rkx
     real(rkx), parameter :: cutoff_wavelength_lat_km =  750.0_rkx
     integer(ik4) :: ierr
@@ -3890,31 +3937,64 @@ module mod_bdycod
         '  Wavelenght cutoff for latitudinal waves  : ',dy,' km'
     end if
 
-    dx = mathpi/real(njcross-1,rkx)
-    dy = mathpi/real(nicross-1,rkx)
+    ! Cosine series (with the mean) of the points inside the lateral
+    ! relaxation zone, js:je and is:ie: the difference to the driving
+    ! fields is projected there only (bpx, bpy), and the filtered field is
+    ! reconstructed on the whole domain (bvx, bvy). Mode m has the
+    ! wavenumber m-1.
+    js = nspgx
+    je = jx - nspgx
+    is = nspgx
+    ie = iy - nspgx
+    nmx = 2*km + 1
+    nmy = 2*lm + 1
+    dx = mathpi/real(je-js+1,rkx)
+    dy = mathpi/real(ie-is+1,rkx)
 
-    allocate(px(2*km), py(2*lm))
-    call getmem(bvx,jde1,jde2,1,2*km,'lowpass::bvx')
-    call getmem(bvy,ide1,ide2,1,2*lm,'lowpass::bvy')
-    allocate(sx(ide1:ide2,2*km,kz),sxg(ide1:ide2,2*km,kz), &
-             sy(jde1:jde2,2*lm,kz),syg(jde1:jde2,2*lm,kz),stat=ierr)
+    allocate(px(nmx), py(nmy))
+    call getmem(bvx,jde1,jde2,1,nmx,'lowpass::bvx')
+    call getmem(bvy,ide1,ide2,1,nmy,'lowpass::bvy')
+    call getmem(bpx,jde1,jde2,1,nmx,'lowpass::bpx')
+    call getmem(bpy,ide1,ide2,1,nmy,'lowpass::bpy')
+    allocate(sx(ide1:ide2,nmx,kz),sxg(ide1:ide2,nmx,kz), &
+             sy(jde1:jde2,nmy,kz),syg(jde1:jde2,nmy,kz),stat=ierr)
     if ( ierr /= 0 ) then
       call fatal(__FILE__,__LINE__,'lowpass: allocation error')
     end if
-    do k = 1, 2*km
-      px(k) = exp(-(real(k,rkx)/real(km,rkx))**2)
+    do k = 1, nmx
+      px(k) = exp(-(real(k-1,rkx)/real(km,rkx))**2)
+      if ( k == 1 ) then
+        px(k) = px(k)/real(je-js+1,rkx)
+      else
+        px(k) = d_two*px(k)/real(je-js+1,rkx)
+      end if
     end do
-    do l = 1, 2*lm
-      py(l) = exp(-(real(l,rkx)/real(lm,rkx))**2)
+    do l = 1, nmy
+      py(l) = exp(-(real(l-1,rkx)/real(lm,rkx))**2)
+      if ( l == 1 ) then
+        py(l) = py(l)/real(ie-is+1,rkx)
+      else
+        py(l) = d_two*py(l)/real(ie-is+1,rkx)
+      end if
     end do
-    do k = 1, 2*km
+    do k = 1, nmx
       do j = jde1, jde2
-        bvx(j,k) = sqrt(2.0_rkx/real(jxm1,rkx)*px(k))*sin(k*(j-2)*dx)
+        bvx(j,k) = sqrt(px(k))*cos((k-1)*(j-js+d_half)*dx)
+        if ( j >= js .and. j <= je ) then
+          bpx(j,k) = bvx(j,k)
+        else
+          bpx(j,k) = d_zero
+        end if
       end do
     end do
-    do l = 1, 2*lm
+    do l = 1, nmy
       do i = ide1, ide2
-        bvy(i,l) = sqrt(2.0_rkx/real(iym1,rkx)*py(l))*sin(l*(i-2)*dy)
+        bvy(i,l) = sqrt(py(l))*cos((l-1)*(i-is+d_half)*dy)
+        if ( i >= is .and. i <= ie ) then
+          bpy(i,l) = bvy(i,l)
+        else
+          bpy(i,l) = d_zero
+        end if
       end do
     end do
     deallocate(px,py)
@@ -3969,18 +4049,18 @@ module mod_bdycod
 #endif
     call reprosum_shift(amax,int(jx,ik8),shift)
 #if !defined(OPENACC) || defined(STDPAR_FIXED)
-    do concurrent ( i = ide1:ide2, m = 1:2*km, k = 1:kz )
+    do concurrent ( i = ide1:ide2, m = 1:nmx, k = 1:kz )
 #else
     !$acc parallel loop collapse(3) gang vector
     do k = 1, kz
-    do m = 1, 2*km
+    do m = 1, nmx
     do i = ide1, ide2
 #endif
       sx(i,m,k) = 0_ik8
       if ( i >= i1 .and. i <= i2 ) then
         do j = jj1, jj2
           sx(i,m,k) = sx(i,m,k) + &
-            reprosum_int(real(f(j,i,k)*bvx(j,m),rk8),shift(k))
+            reprosum_int(real(f(j,i,k)*bpx(j,m),rk8),shift(k))
         end do
       end if
 #if defined(OPENACC) && !defined(STDPAR_FIXED)
@@ -3998,7 +4078,7 @@ module mod_bdycod
     do j = j1, j2
 #endif
       f(j,i,k) = 0.0_rkx
-      do m = 1, 2*km
+      do m = 1, nmx
         f(j,i,k) = f(j,i,k) + &
           real(reprosum_real(sxg(i,m,k),shift(k)),rkx)*bvx(j,m)
       end do
@@ -4037,18 +4117,18 @@ module mod_bdycod
 #endif
     call reprosum_shift(amax,int(iy,ik8),shift)
 #if !defined(OPENACC) || defined(STDPAR_FIXED)
-    do concurrent ( j = jde1:jde2, l = 1:2*lm, k = 1:kz )
+    do concurrent ( j = jde1:jde2, l = 1:nmy, k = 1:kz )
 #else
     !$acc parallel loop collapse(3) gang vector
     do k = 1, kz
-    do l = 1, 2*lm
+    do l = 1, nmy
     do j = jde1, jde2
 #endif
       sy(j,l,k) = 0_ik8
       if ( j >= j1 .and. j <= j2 ) then
         do i = ii1, ii2
           sy(j,l,k) = sy(j,l,k) + &
-            reprosum_int(real(f(j,i,k)*bvy(i,l),rk8),shift(k))
+            reprosum_int(real(f(j,i,k)*bpy(i,l),rk8),shift(k))
         end do
       end if
 #if defined(OPENACC) && !defined(STDPAR_FIXED)
@@ -4066,7 +4146,7 @@ module mod_bdycod
     do j = j1, j2
 #endif
       f(j,i,k) = 0.0_rkx
-      do l = 1, 2*lm
+      do l = 1, nmy
         f(j,i,k) = f(j,i,k) + &
           real(reprosum_real(syg(j,l,k),shift(k)),rkx)*bvy(i,l)
       end do
@@ -4168,21 +4248,41 @@ module mod_bdycod
 #endif
   end subroutine morelax_external
 
-  subroutine setup_bdymask(j1,j2,i1,i2,mask,ba)
+  !
+  ! MOLOCH: relaxation of the density toward the driving density, from the
+  ! driving Exner function, temperature and water (equation of state)
+  !
+  subroutine morelax_dens(j1,j2,i1,i2,ba,dens)
     implicit none
     integer(ik4), intent(in) :: j1, j2, i1, i2
-    real(rkx), pointer, contiguous, intent(inout), dimension(:,:,:) :: mask
     type(bound_area), intent(in) :: ba
+    real(rkx), pointer, contiguous, intent(inout), dimension(:,:,:) :: dens
+    real(rkx) :: x0, x1, xf, zpai, zq, ztv, zdens
     integer(ik4) :: i, j, k, ib
+
+    if ( .not. ba%havebound ) return
+
+    x1 = (xbctime + dt)*rtb
+    x0 = 1.0_rkx - x1
+
     do concurrent ( j = j1:j2, i = i1:i2, k = 1:kz )
       ib = ba%ibnd(j,i)
       if ( ib > 0 ) then
-        mask(j,i,k) = 0.25_rkx * (1.0_rkx - hefc(ib,k))
-      else
-        mask(j,i,k) = 1.0_rkx
+        xf = hefc(ib,k)
+        zpai = x0*xpaib%b0(j,i,k) + x1*xpaib%b1(j,i,k)
+        zq = ep1 * (x0*xqb%b0(j,i,k) + x1*xqb%b1(j,i,k))
+        if ( present_qc ) then
+          zq = zq - (x0*xlb%b0(j,i,k) + x1*xlb%b1(j,i,k))
+        end if
+        if ( present_qi ) then
+          zq = zq - (x0*xib%b0(j,i,k) + x1*xib%b1(j,i,k))
+        end if
+        ztv = (x0*xtb%b0(j,i,k) + x1*xtb%b1(j,i,k)) * (d_one + zq)
+        zdens = p00 * zpai**cpovr / (rgas*ztv)
+        dens(j,i,k) = (1.0_rkx-xf) * dens(j,i,k) + xf*zdens
       end if
     end do
-  end subroutine setup_bdymask
+  end subroutine morelax_dens
 
   subroutine motopnudge(t,u,v,w,wfac,dta)
     implicit none

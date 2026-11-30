@@ -90,7 +90,7 @@ module mod_output
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
   use mod_projections, only : anyprojparams, regcm_projection
-  use mod_atm_interface, only : atm0, atm1, atm2, atms, ba_cr, ccn, &
+  use mod_atm_interface, only : atm0, atm1, atm2, atms, ccn, &
     drydepflx, dstor, flw, flwd, fsw, heatrt, hstor, kpbl, mddom, mdsub, &
     mo_atm, omega, q_detr, qdiag, rain_cc, rain_ls, sfracb2d, sfracs2d, sfs, &
     sinc, solvl, solvld, solvs, solvsd, ssw2da, svegfrac2d, sxlai2d, tdiag, &
@@ -116,7 +116,6 @@ module mod_output
     shf_stream, slaboc_stream, srf_stream, sts_stream, sub_stream, &
     unlock_output_streams_netcdf, write_record_output_stream, &
     write_vars_slaboc_stream
-  use mod_bdycod, only : setup_bdymask
   use mod_savefile, only : absemin_io, atm1_pp_io, atm1_qx_io, atm1_t_io, &
     atm1_tke_io, atm1_u_io, atm1_v_io, atm1_w_io, atm2_pp_io, atm2_qx_io, &
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
@@ -153,7 +152,6 @@ module mod_output
 
   real(rkx), pointer, contiguous, dimension(:,:,:) :: p1d, t1d, rh1d, td
   real(rkx), pointer, contiguous, dimension(:,:,:) :: pi, q, th, thv, z
-  real(rkx), pointer, contiguous, dimension(:,:,:) :: bdymask
   real(rkx), dimension(:,:,:), pointer, contiguous :: qv
   real(rkx), dimension(:,:), pointer, contiguous :: temp500
   real(rkx), dimension(:,:,:), pointer, contiguous :: tli, qli, tvli
@@ -175,10 +173,6 @@ module mod_output
         call getmem(qli,jci1,jci2,ici1,ici2,1,kz,'output:qli')
         call getmem(tvli,jci1,jci2,ici1,ici2,1,kz,'output:tvli')
       end if
-    end if
-    if ( idynamic == 3 .and. associated(atm_w_out) ) then
-      call getmem(bdymask,jci1,jci2,ici1,ici2,1,kz,'output:bdymask')
-      call setup_bdymask(jci1,jci2,ici1,ici2,bdymask,ba_cr)
     end if
     if ( associated(srf_cape_out) .and. associated(srf_cin_out) ) then
       call getmem(p1d,jci1,jci2,ici1,ici2,1,kz,'output:p1d')
@@ -439,9 +433,6 @@ module mod_output
         if ( associated(atm_w_out) ) then
           if ( idynamic == 3 ) then
             call wstagtox(mo_atm%w,atm_w_out)
-            do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-              atm_w_out(j,i,k) = atm_w_out(j,i,k) * bdymask(j,i,k)
-            end do
           else
             do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
               atm_w_out(j,i,k) = d_half * (atm1%w(j,i,k+1) + &

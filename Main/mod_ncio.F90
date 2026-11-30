@@ -69,7 +69,7 @@ module mod_ncio
 #endif
   public :: open_som, som_search, read_som, close_som
   public :: open_clmbc, clmbc_search, close_clmbc, read_clmbc
-  public :: fixqcqi, we_have_qc, we_have_qi
+  public :: fixqcqi, we_have_qc, we_have_qi, we_have_w
   public :: read_ccn, tccn_data
 
   integer(ik4) :: ibcin, somin, clmbcin
@@ -85,6 +85,8 @@ module mod_ncio
   integer(ik4), dimension(1) :: som_ivar
   logical :: has_qc = .false.
   logical :: has_qi = .false.
+  ! MOLOCH: hydrostatic vertical wind present in the ICBC files
+  logical :: has_w = .false.
 
   data ibcin   /-1/
   data clmbcin /-1/
@@ -164,6 +166,7 @@ module mod_ncio
     implicit none
     call bcast(has_qc)
     call bcast(has_qi)
+    call bcast(has_w)
   end subroutine fixqcqi
 
   logical function we_have_qc( )
@@ -174,6 +177,10 @@ module mod_ncio
     implicit none
     we_have_qi = has_qi
   end function we_have_qi
+  logical function we_have_w( )
+    implicit none
+    we_have_w = has_w
+  end function we_have_w
 
   subroutine read_domain_info(ht,lnd,tex,mask,area,xlat,xlon,dlat,dlon, &
                               ulat,ulon,vlat,vlon,msfx,msfd,msfu,msfv,  &
@@ -613,6 +620,10 @@ module mod_ncio
         call getmem(tempw,jce1,jce2,ice1,ice2,1,kz,'read_domain:tempw')
         call getmem(tempwtop,jce1,jce2,ice1,ice2,'read_domain:tempwtop')
       end if
+    else if ( idynamic == 3 ) then
+      if ( .not. do_parallel_netcdf_in ) then
+        call getmem(tempw,jce1,jce2,ice1,ice2,1,kz,'read_domain:tempw')
+      end if
     end if
   end subroutine read_domain_info
 
@@ -983,6 +994,10 @@ module mod_ncio
     else if ( idynamic == 3 ) then
       call enqueue_icbc_prefetch_read(icbc_ivar(7),icbc_prefetch%pai_flat, &
         istart,icount,failed)
+      if ( has_w ) then
+        call enqueue_icbc_prefetch_read(icbc_ivar(8),icbc_prefetch%ww_flat, &
+          istart,icount,failed)
+      end if
     end if
     if ( failed .and. icbc_prefetch%nitems == 0 ) then
       call release_icbc_prefetch(.false.)
@@ -1101,6 +1116,9 @@ module mod_ncio
         offset,n2)
     else if ( idynamic == 3 ) then
       call map_prefetch_3d(icbc_prefetch%pai_flat,icbc_prefetch%pai,offset,n3)
+      if ( has_w ) then
+        call map_prefetch_3d(icbc_prefetch%ww_flat,icbc_prefetch%ww,offset,n3)
+      end if
     end if
   end subroutine map_icbc_prefetch_buffers
 
@@ -1148,6 +1166,8 @@ module mod_ncio
     else if ( idynamic == 3 ) then
       icbc_prefetch_required_bytes = icbc_prefetch_required_bytes + &
         aligned_icbc_bytes(n3)
+      if ( has_w ) icbc_prefetch_required_bytes = &
+        icbc_prefetch_required_bytes + aligned_icbc_bytes(n3)
     end if
   end function icbc_prefetch_required_bytes
 
@@ -1352,6 +1372,13 @@ module mod_ncio
       pai(jce1:jce2,ice1:ice2,1:kz) = &
         paibuf(jce1:jce2,ice1:ice2,1:kz)
       !$acc end kernels
+      if ( has_w ) then
+        !$acc kernels deviceptr(wwbuf)
+        ww(jce1:jce2,ice1:ice2,2:kzp1) = &
+          wwbuf(jce1:jce2,ice1:ice2,1:kz)
+        ww(jce1:jce2,ice1:ice2,1) = d_zero
+        !$acc end kernels
+      end if
     end if
 
     if ( itweak == 1 ) then
@@ -1495,6 +1522,11 @@ module mod_ncio
     else if ( idynamic == 3 ) then
       istatus = nf90_inq_varid(ibcin, 'pai', icbc_ivar(7))
       call check_ok(__FILE__,__LINE__,'variable pai miss', 'ICBC FILE')
+      ! Hydrostatic w at the layer bottom interfaces (optional)
+      istatus = nf90_inq_varid(ibcin, 'w', icbc_ivar(8))
+      if ( istatus == nf90_noerr ) then
+        has_w = .true.
+      end if
     end if
     istatus = nf90_inq_varid(ibcin, 'qc', icbc_ivar(10))
     if ( istatus == nf90_noerr ) then
@@ -1849,6 +1881,15 @@ module mod_ncio
         !$acc kernels deviceptr(rspace3)
         pai(jce1:jce2,ice1:ice2,1:kz) = rspace3(jce1:jce2,ice1:ice2,1:kz)
         !$acc end kernels
+        if ( has_w ) then
+          istatus = nf90_get_var(ibcin,icbc_ivar(8),rspace3,istart,icount)
+          call check_ok(__FILE__,__LINE__,'variable w read error', &
+                        'ICBC FILE')
+          !$acc kernels deviceptr(rspace3)
+          ww(jce1:jce2,ice1:ice2,2:kzp1) = rspace3(jce1:jce2,ice1:ice2,1:kz)
+          ww(jce1:jce2,ice1:ice2,1) = d_zero
+          !$acc end kernels
+        end if
       end if
       !@acc call nvtxEndRange
     else
@@ -1980,6 +2021,14 @@ module mod_ncio
           call check_ok(__FILE__,__LINE__, &
                         'variable pai read error', 'ICBC FILE')
           call grid_distribute(rspace3,pai,jce1,jce2,ice1,ice2,1,kz)
+          if ( has_w ) then
+            istatus = nf90_get_var(ibcin,icbc_ivar(8),rspace3,istart,icount)
+            call check_ok(__FILE__,__LINE__, &
+                          'variable w read error', 'ICBC FILE')
+            call grid_distribute(rspace3,tempw,jce1,jce2,ice1,ice2,1,kz)
+            ww(jce1:jce2,ice1:ice2,2:kzp1) = tempw(jce1:jce2,ice1:ice2,1:kz)
+            ww(jce1:jce2,ice1:ice2,1) = d_zero
+          end if
         end if
       else
         call grid_distribute(rspace2,ps,jce1,jce2,ice1,ice2)
@@ -2002,6 +2051,11 @@ module mod_ncio
           ww(jce1:jce2,ice1:ice2,1) = tempwtop(jce1:jce2,ice1:ice2)
         else if ( idynamic == 3 ) then
           call grid_distribute(rspace3,pai,jce1,jce2,ice1,ice2,1,kz)
+          if ( has_w ) then
+            call grid_distribute(rspace3,tempw,jce1,jce2,ice1,ice2,1,kz)
+            ww(jce1:jce2,ice1:ice2,2:kzp1) = tempw(jce1:jce2,ice1:ice2,1:kz)
+            ww(jce1:jce2,ice1:ice2,1) = d_zero
+          end if
         end if
       end if
     end if

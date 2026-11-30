@@ -471,6 +471,7 @@ module mod_atm_stub
       call allocate_v3dbound(dvb,kz,dot)
       if ( idynamic == 3 ) then
         call allocate_v3dbound(xpaib,kz,cross)
+        call allocate_v3dbound(xwwb,kzp1,cross)
       end if
       if ( idynamic == 3 ) then
         call getmem(zeta,jce1,jce2,ice1,ice2,'lm:zeta')

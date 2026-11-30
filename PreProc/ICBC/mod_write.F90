@@ -20,14 +20,16 @@ module mod_write
   use mod_dynparam, only : cmip6_experiment, cmip6_grid, cmip6_model, &
     cmip6_variant, dattyp, dirglob, domname, ds, i_band, i_crm, idynamic, iy, &
     jx, kz, kzm1, pmip4_experiment, pmip4_grid, pmip4_model, pmip4_variant, &
-    pthsep, ptop
+    pthsep, ptop, iproj, mo_ztop, mo_h, mo_a0
   use mod_grid, only : dlat, dlat_bnds, dlon, dlon_bnds, dsigma, mask, msfd, &
-    msfx, pr0, ps0, sigmaf, sigmah, t0, topogm, ulat, ulat_bnds, ulon, &
+    msfx, msfu, msfv, topou, topov, pr0, ps0, sigmaf, sigmah, t0, topogm, &
+    ulat, ulat_bnds, ulon, &
     ulon_bnds, vlat, vlat_bnds, vlon, vlon_bnds, xlat, xlat_bnds, xlon, &
     xlon_bnds, z0
   use mod_memutil, only : getmem
   use mod_message, only : die
   use mod_ncstream_types, only : cpd, cpovr, d_10, d_1000, d_four, d_one, &
+    d_zero, &
     d_r100, d_two, egrav, ep1, ep2, govcp, govr, lrate, nc_output_stream, &
     ncattribute_string, ncoutstream_params, ncvariable2d_mixed, &
     ncvariable3d_mixed, p00, rcm_time_and_date, rgas, rovcp, rtice, rtwat, &
@@ -41,6 +43,8 @@ module mod_write
   use mod_vectutil, only : crs2dot, meandiv
   use mod_stdio, only : stderr
   use mod_wavelet, only : wavelet_denoise
+  use mod_zita, only : model_zitaf, model_zitah, md_fmz_h, gzita
+  use mod_constants, only : d_half
   implicit none
 
   private
@@ -349,9 +353,10 @@ module mod_write
       call getmem(tvd4,1,jx,1,iy,1,kz,'mod_write:tvd4')
     else if ( idynamic == 3 ) then
       nvar2d = 10
-      nvar3d = 5
+      nvar3d = 6
       nvar_bnds = 6
       call getmem(pai4,1,jx,1,iy,1,kz,'mod_write:pai4')
+      call getmem(ww4,1,jx,1,iy,1,kz,'mod_write:ww4')
       call getmem(p4,1,jx,1,iy,1,kz,'mod_write:p4')
       call getmem(qs,1,jx,1,iy,1,kz,'mod_write:qs')
     end if
@@ -470,6 +475,12 @@ module mod_write
       v3dvar_icbc(i3i)%long_name = 'Exner Function'
       v3dvar_icbc(i3i)%standard_name = 'dimensionless_exner_function'
       v3dvar_icbc(i3i)%lrecords = .true.
+      v3dvar_icbc(i3i+1)%vname = 'w'
+      v3dvar_icbc(i3i+1)%vunit = 'm s-1'
+      v3dvar_icbc(i3i+1)%long_name = &
+        'Hydrostatic vertical wind at the layer bottom interface'
+      v3dvar_icbc(i3i+1)%standard_name = 'upward_air_velocity'
+      v3dvar_icbc(i3i+1)%lrecords = .true.
       v2dvar_icbc(7)%vname = 'ulon'
       v2dvar_icbc(7)%vunit = 'degrees_east'
       v2dvar_icbc(7)%long_name = 'Longitude on U Points'
@@ -757,6 +768,7 @@ module mod_write
     end if
     if ( idynamic == 3 ) then
       v3dvar_icbc(i3i)%rval => pai4
+      v3dvar_icbc(i3i+1)%rval => ww4
       v2dvar_icbc(7)%rval => ulon
       v2dvar_icbc(8)%rval => ulat
       v2dvar_icbc(9)%rval => vlon
@@ -897,6 +909,7 @@ module mod_write
       q4(:,:,:) = max(min(q4(:,:,:),0.9999_rkx*qs(:,:,:)),1.0E-8_rkx)
       call extrapolate_surface_pressure(jx,iy,kz,p4,z0,t4,q4,ps4)
       ps4(:,:) = ps4(:,:)*d_r100
+      call hydrostatic_w(jx,iy,kz,u4,v4,t4,q4,p4,ww4)
     end if
 
     call outstream_addrec(ncout,idate)
@@ -983,6 +996,116 @@ module mod_write
       end do
     end if
   end subroutine pai_compute
+
+  !
+  ! Hydrostatic vertical wind on the MOLOCH interfaces, from the
+  ! horizontal wind with the mass flux operators of the model sound loop.
+  ! The column mass change from the horizontal mass flux divergence is
+  ! spread over the layers in proportion to their mass (density changing
+  ! at the same rate at all heights, i.e. no virtual temperature change
+  ! at fixed height, as for the hydrostatic omega). The vertical mass
+  ! flux rho*(w - V.grad z) is integrated from the ground, where it is
+  ! zero, and vanishes at the top. The value at the bottom interface of
+  ! each layer is returned: interface k+1 in level k, the ground value
+  ! (the kinematic V.grad h) in level nz. The top interface w is zero.
+  !
+  subroutine hydrostatic_w(nx,ny,nz,u,v,t,q,p,w)
+    implicit none
+    integer(ik4), intent(in) :: nx, ny, nz
+    real(rkx), dimension(nx,ny,nz), intent(in) :: u, v, t, q, p
+    real(rkx), dimension(nx,ny,nz), intent(out) :: w
+    real(rkx), dimension(nx,ny,nz) :: rho, fu, fv
+    real(rkx), dimension(nx,ny) :: hx, hy, rmyu, rmxv, mxt2
+    real(rkx), dimension(nz) :: zitah, dzita, rj, hdiv
+    real(rkx), dimension(nz+1) :: zitaf, gzf
+    real(rkx) :: rdx, colm, cold, c, g, rhof, zuh, zvh, spart
+    integer(ik4) :: i, j, k
+
+    rdx = d_one / (ds * d_1000)
+    call model_zitaf(zitaf,mo_ztop,mo_h)
+    call model_zitah(zitah,mo_ztop,mo_h)
+    do k = 1, nz
+      dzita(k) = zitaf(k) - zitaf(k+1)
+    end do
+    gzf = gzita(zitaf,mo_ztop,mo_a0)
+    ! Map factors as in the MOLOCH core
+    if ( iproj == 'ROTLLR' ) then
+      rmyu = d_one
+      mxt2 = msfx
+    else
+      rmyu = d_one / msfu
+      mxt2 = msfx * msfx
+    end if
+    rmxv = d_one / msfv
+    ! Terrain slopes on the u and v points, as in the model
+    do i = 1, ny
+      hx(1,i) = d_two * rdx * msfu(1,i) * (topogm(1,i) - topou(1,i))
+      do j = 2, nx
+        hx(j,i) = rdx * msfu(j,i) * (topogm(j,i) - topogm(j-1,i))
+      end do
+    end do
+    do j = 1, nx
+      hy(j,1) = d_two * rdx * (topogm(j,1) - topov(j,1))
+      do i = 2, ny
+        hy(j,i) = rdx * (topogm(j,i) - topogm(j,i-1))
+      end do
+    end do
+    if ( iproj /= 'ROTLLR' ) then
+      hy = hy * msfv
+    end if
+    rho = p / (rgas * t * (d_one + ep1 * q))
+    ! Horizontal mass fluxes on the faces (rho*J*u/m), face density the
+    ! mean of the two cells, the outer faces taking the boundary cell
+    do k = 1, nz
+      do i = 1, ny - 1
+        do j = 1, nx
+          rhof = d_half * (rho(max(j-1,1),i,k) + rho(min(j,nx-1),i,k))
+          fu(j,i,k) = u(j,i,k) * rhof * rmyu(j,i) / &
+                  md_fmz_h(zitah(k),topou(j,i),mo_ztop,mo_h,mo_a0)
+        end do
+      end do
+      do i = 1, ny
+        do j = 1, nx - 1
+          rhof = d_half * (rho(j,max(i-1,1),k) + rho(j,min(i,ny-1),k))
+          fv(j,i,k) = v(j,i,k) * rhof * rmxv(j,i) / &
+                  md_fmz_h(zitah(k),topov(j,i),mo_ztop,mo_h,mo_a0)
+        end do
+      end do
+    end do
+    do i = 1, ny - 1
+      do j = 1, nx - 1
+        colm = d_zero
+        cold = d_zero
+        do k = 1, nz
+          rj(k) = d_one / md_fmz_h(zitah(k),topogm(j,i),mo_ztop,mo_h,mo_a0)
+          hdiv(k) = mxt2(j,i) * rdx * &
+                  ((fu(j+1,i,k) - fu(j,i,k)) + (fv(j,i+1,k) - fv(j,i,k)))
+          colm = colm + rho(j,i,k) * rj(k) * dzita(k)
+          cold = cold + hdiv(k) * dzita(k)
+        end do
+        ! Rate of change of the column mass, the same for all layers
+        c = -cold / colm
+        ! Ground interface: w = V.grad h, zero mass flux
+        zuh = u(j,i,nz) * hx(j,i) + u(j+1,i,nz) * hx(j+1,i)
+        zvh = v(j,i,nz) * hy(j,i) + v(j,i+1,nz) * hy(j,i+1)
+        w(j,i,nz) = d_half * (zuh + zvh)
+        g = d_zero
+        do k = nz, 2, -1
+          ! Mass flux rho*(w - V.grad z) at the top interface of layer k
+          g = g - dzita(k) * (hdiv(k) + c * rho(j,i,k) * rj(k))
+          rhof = d_half * (rho(j,i,k-1) + rho(j,i,k))
+          zuh = (u(j,i,k)   + u(j,i,k-1))   * hx(j,i) + &
+                (u(j+1,i,k) + u(j+1,i,k-1)) * hx(j+1,i)
+          zvh = (v(j,i,k)   + v(j,i,k-1))   * hy(j,i) + &
+                (v(j,i+1,k) + v(j,i+1,k-1)) * hy(j,i+1)
+          spart = -0.25_rkx * (zuh + zvh) * gzf(k)
+          w(j,i,k-1) = g / rhof - spart
+        end do
+      end do
+    end do
+    w(nx,:,:) = w(nx-1,:,:)
+    w(:,ny,:) = w(:,ny-1,:)
+  end subroutine hydrostatic_w
 
   subroutine extrapolate_surface_pressure(nx,ny,nz,p,z,t,q,ps)
     implicit none

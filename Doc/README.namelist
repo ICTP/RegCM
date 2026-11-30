@@ -518,7 +518,7 @@
  mo_nsound = 5,              ! Number of sound loops for advection loop
  mo_divfilter = .true.       ! Do horizontal divergence diffusion
  mo_divdamp = .true.         ! Do damping of divergence
- mo_top_nudge = .true.,      ! Perform top nudging towards the BC
+ mo_top_nudge = .false.,     ! Perform top nudging towards the BC
  mo_spectral_nudge = .true., ! Use spectral top relaxation towards the BC
  /
 !

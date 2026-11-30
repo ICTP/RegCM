@@ -19,7 +19,7 @@ module mod_grid
   use mod_realkinds, only : rkx
   use mod_constants, only : d_half
   use mod_memutil, only : getmem
-  use mod_nchelper, only : closefile, openfile_withname
+  use mod_nchelper, only : closefile, openfile_withname, read_var2d_static
   use mod_domain, only : read_domain, read_reference_surface_temp
   use mod_nhinterp, only : nhbase, nhsetup
   use mod_zita, only : md_zeta_h, model_zitah, sigmazita
@@ -51,6 +51,8 @@ module mod_grid
   real(rkx), public, pointer, contiguous, dimension(:,:) :: landuse
   real(rkx), public, pointer, contiguous, dimension(:,:) :: msfx
   real(rkx), public, pointer, contiguous, dimension(:,:) :: msfd
+  real(rkx), public, pointer, contiguous, dimension(:,:) :: msfu
+  real(rkx), public, pointer, contiguous, dimension(:,:) :: msfv
   real(rkx), public, pointer, contiguous, dimension(:,:) :: pa
   real(rkx), public, pointer, contiguous, dimension(:,:) :: tlayer
   real(rkx), public, pointer, contiguous, dimension(:,:) :: za
@@ -135,6 +137,9 @@ module mod_grid
       call getmem(z0,1,nx,1,ny,1,nz,'mod_write:z0')
       call getmem(zetau,1,nx,1,ny,1,nz,'mod_write:zetau')
       call getmem(zetav,1,nx,1,ny,1,nz,'mod_write:zetav')
+      call getmem(msfx,1,nx,1,ny,'mod_write:msfx')
+      call getmem(msfu,1,nx,1,ny,'mod_write:msfu')
+      call getmem(msfv,1,nx,1,ny,'mod_write:msfv')
     end if
     call read_domain_info
   end subroutine init_grid
@@ -183,6 +188,9 @@ module mod_grid
                        xlat_bnds=xlat_bnds,xlon_bnds=xlon_bnds,    &
                        ulat_bnds=ulat_bnds,ulon_bnds=ulon_bnds,    &
                        vlat_bnds=vlat_bnds,vlon_bnds=vlon_bnds)
+      call read_var2d_static(incin,'xmap',msfx)
+      call read_var2d_static(incin,'umap',msfu)
+      call read_var2d_static(incin,'vmap',msfv)
       call model_zitah(zitah,mo_ztop,mo_h)
       sigmah = sigmazita(zitah,mo_ztop)
       do k = 1, kz

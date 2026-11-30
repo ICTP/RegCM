@@ -61,7 +61,8 @@ module mod_init
   use rrtmg_sw_init, only : rrtmg_sw_ini
   use rrtmg_lw_init, only : rrtmg_lw_ini
   use mod_diffusion, only : initialize_diffusion
-  use mod_bdycod, only : init_bdy, initideal, is_present_qc, is_present_qi
+  use mod_bdycod, only : init_bdy, initideal, is_present_qc, is_present_qi, &
+    is_present_w
   use mod_mpmessage, only : vprntv
   use mod_sun, only : zenitm
   use mod_ncio, only : read_ccn, tccn_data
@@ -254,9 +255,16 @@ module mod_init
             mo_atm%pf(j,i,1) = mo_atm%p(j,i,1)**2/mo_atm%pf(j,i,2)
           end do
         end if
-        do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kzp1 )
-          mo_atm%w(j,i,k) = d_zero
-        end do
+        if ( is_present_w( ) ) then
+          ! hydrostatic w of the driving fields
+          do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kzp1 )
+            mo_atm%w(j,i,k) = xwwb%b0(j,i,k)
+          end do
+        else
+          do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kzp1 )
+            mo_atm%w(j,i,k) = d_zero
+          end do
+        end if
       end if
 
       do concurrent ( j = jci1:jci2, i = ici1:ici2 )

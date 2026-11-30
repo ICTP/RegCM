@@ -24,9 +24,9 @@ module mod_moloch
     jcross2, jde1, jde1ga, jde2, jde2ga, jdi1, jdi2, jdii1, jdii2, kz, kzm1, &
     kzp1, mo_a0, mo_divdamp, mo_divfilter, mo_lcap, mo_nadv, mo_nsound, &
     mo_spectral_nudge, mo_top_nudge, mo_ztop, myid, ntr
-  use mod_constants, only : cpd, cpovr, d_half, d_one, d_r100, d_two, d_zero, &
-    degrad, egrav, eomeg2, ep1, ep2, govcp, govr, lrate, p00, rdrcv, rgas, &
-    rovcp, rtice, rtwat, rtwat_rtice_r, rwat, tzero, wlhs, wlhv
+  use mod_constants, only : cpd, cpovr, cvd, d_half, d_one, d_r100, d_two, &
+    d_zero, degrad, egrav, eomeg2, ep1, ep2, govcp, govr, lrate, p00, rdrcv, &
+    rgas, rovcp, rtice, rtwat, rtwat_rtice_r, rwat, tzero, wlhs, wlhv
   use mod_runparams, only : alarm_day, alarm_out_rad, declin, dtrad, dtsec, &
     dx, ffilt, &
     ibltyp, ichcumtra, ichdiag, ichem, icldfrac, iclimaaer, iclimao3, icup, &
@@ -43,8 +43,8 @@ module mod_moloch
 #endif
   use mod_memutil, only : assignpnt, getmem
   use mod_atm_interface, only : ba_cr, ba_ud, ba_vd, cldfra, cldlwc, coszrs, &
-    dub, dvb, heatrt, mddom, mo_atm, qdiag, sfs, tdiag, xib, xlb, xpaib, xqb, &
-    xtb
+    dub, dvb, heatrt, mddom, mo_atm, qdiag, sfs, tdiag, xib, xlb, xqb, &
+    xtb, xwwb
   use mod_che_interface, only : cadvhdiag, cbdydiag, cconvdiag, convcldfra, &
     ctbldiag, cumtran, morelax_chiten, tractend2
   use mod_cu_interface, only : cucloud, cumulus, shallow_convection, &
@@ -55,7 +55,7 @@ module mod_moloch
   use mod_pbl_interface, only : pblscheme, tkemin
   use mod_micro_interface, only : cldfrac, microscheme
   use mod_bdycod, only : bdyval, is_present_qc, is_present_qi, morelax, &
-    mospectral_nudge, motopnudge
+    mospectral_nudge, motopnudge, is_present_w, morelax_dens
   use mod_slice, only : mkslice
   use mod_sun, only : zenitm
   use mod_zita, only : gzita
@@ -189,6 +189,8 @@ module mod_moloch
   logical :: do_divfilter = .true.
 
   ! Base damping coefficients
+  ! Physics heating rates are Q/cp, applied at constant volume
+  real(rkx), parameter :: cpovcv = cpd/cvd
   real(rkx), parameter :: numax = 0.125_rkx
   real(rkx), parameter :: ddamp = 0.850_rkx
 
@@ -590,9 +592,16 @@ module mod_moloch
     call morelax(jdi1,jdi2,ici1,ici2,ba_ud,u,dub)
     call morelax(jci1,jci2,idi1,idi2,ba_vd,v,dvb)
     call morelax(jci1,jci2,ici1,ici2,ba_cr,t,xtb)
-    call morelax(jci1,jci2,ici1,ici2,ba_cr,pai,xpaib)
+    ! Density, not the Exner function: the mass convergence of the relaxed
+    ! winds acts on the pressure, which drives the vertical wind.
+    call morelax_dens(jci1,jci2,ici1,ici2,ba_cr,dens)
     call morelax(jci1,jci2,ici1,ici2,ba_cr,qv,xqb)
-    call morelax(jci1,jci2,ici1,ici2,ba_cr,w,0.0_rkx)
+    if ( is_present_w( ) ) then
+      ! towards the hydrostatic w of the driving fields
+      call morelax(jci1,jci2,ici1,ici2,ba_cr,w,xwwb)
+    else
+      call morelax(jci1,jci2,ici1,ici2,ba_cr,w,0.0_rkx)
+    end if
     if ( ipptls > 0 ) then
       if ( is_present_qc( ) ) then
         call morelax(jci1,jci2,ici1,ici2,ba_cr,qc,xlb)
@@ -648,10 +657,11 @@ module mod_moloch
 
     call temp_to_tvirt( )
 
-    ! Relaxation zone and boundary ring: density of the relaxed state.
-    ! Elsewhere the nudging acts at constant density (volume).
+    ! Boundary ring: density of the driving state. Elsewhere the Exner
+    ! function from the equation of state: the relaxation zone has the
+    ! relaxed density, the nudging acts at constant density (volume).
     do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
-      if ( is_relaxed(j,i) ) then
+      if ( is_ring(j,i) ) then
         dens(j,i,k) = p00*pai(j,i,k)**cpovr/(rgas*tvirt(j,i,k))
       else
         pai(j,i,k) = (rgas*dens(j,i,k)*tvirt(j,i,k)/p00)**rovcp
@@ -662,16 +672,15 @@ module mod_moloch
     !@acc call nvtxEndRange
   end subroutine boundary
 
-  pure logical function is_relaxed(j,i)
+  pure logical function is_ring(j,i)
 !$acc routine seq
     implicit none
     integer(ik4), intent(in) :: j, i
-    is_relaxed = ( ba_cr%ibnd(j,i) > 0 ) .or. &
-      ( ma%has_bdyleft .and. j == jce1 ) .or. &
+    is_ring = ( ma%has_bdyleft .and. j == jce1 ) .or. &
       ( ma%has_bdyright .and. j == jce2 ) .or. &
       ( ma%has_bdybottom .and. i == ice1 ) .or. &
       ( ma%has_bdytop .and. i == ice2 )
-  end function is_relaxed
+  end function is_ring
 
   subroutine sound(dts)
     !@acc use nvtx
@@ -1333,7 +1342,7 @@ module mod_moloch
         !@acc call nvtxEndRange
         if ( idiag > 0 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-            tdiag%con(j,i,k) = tten(j,i,k) - ten0(j,i,k)
+            tdiag%con(j,i,k) = (tten(j,i,k) - ten0(j,i,k)) * cpovcv
             qdiag%con(j,i,k) = qvten(j,i,k) - qen0(j,i,k)
           end do
         end if
@@ -1350,7 +1359,7 @@ module mod_moloch
           !@acc call nvtxEndRange
           if ( idiag > 0 ) then
             do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-              tdiag%con(j,i,k) = tten(j,i,k) - ten0(j,i,k)
+              tdiag%con(j,i,k) = (tten(j,i,k) - ten0(j,i,k)) * cpovcv
               qdiag%con(j,i,k) = qvten(j,i,k) - qen0(j,i,k)
             end do
           end if
@@ -1405,7 +1414,7 @@ module mod_moloch
         !@acc call nvtxEndRange
         if ( idiag > 0 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-            tdiag%lsc(j,i,k) = tten(j,i,k) - ten0(j,i,k)
+            tdiag%lsc(j,i,k) = (tten(j,i,k) - ten0(j,i,k)) * cpovcv
             qdiag%lsc(j,i,k) = qvten(j,i,k) - qen0(j,i,k)
           end do
         end if
@@ -1468,7 +1477,7 @@ module mod_moloch
       end do
       if ( idiag > 0 ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-          tdiag%rad(j,i,k) = heatrt(j,i,k)
+          tdiag%rad(j,i,k) = heatrt(j,i,k) * cpovcv
         end do
       end if
     end if
@@ -1511,7 +1520,7 @@ module mod_moloch
         !@acc call nvtxEndRange
         if ( idiag > 0 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-            tdiag%tbl(j,i,k) = tten(j,i,k) - ten0(j,i,k)
+            tdiag%tbl(j,i,k) = (tten(j,i,k) - ten0(j,i,k)) * cpovcv
             qdiag%tbl(j,i,k) = qvten(j,i,k) - qen0(j,i,k)
           end do
         end if
@@ -1543,7 +1552,8 @@ module mod_moloch
     !@acc call nvtxStartRange("status_update")
 
     do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-      t(j,i,k)  = t(j,i,k)  + dtinc * tten(j,i,k)
+      ! Heating Q/cp at constant volume: dT = Q/cv
+      t(j,i,k)  = t(j,i,k)  + dtinc * tten(j,i,k) * cpovcv
       ux(j,i,k) = ux(j,i,k) + dtinc * uten(j,i,k)
       vx(j,i,k) = vx(j,i,k) + dtinc * vten(j,i,k)
     end do

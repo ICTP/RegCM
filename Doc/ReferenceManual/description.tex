@@ -887,6 +887,13 @@ steps:
     $T$, the water species and the winds at constant density (volume): the
     new $\Pi$ follows from the equation of state with the new $T_v$,
     $\Pi = (R_d \rho T_v / P_0)^{R_d/c_{p_d}}$, and $\Theta_v = T_v/\Pi$.
+    The parametrizations give the heating rate $Q/c_{p_d}$; at constant
+    volume the temperature change is $\Delta T = \Delta t\,Q/c_{v_d}$, so
+    the physics temperature tendency is multiplied by $c_{p_d}/c_{v_d}$.
+    The following adjustment of the column to the hydrostatic balance
+    expands the heated air and leaves the net warming $Q/c_{p_d}$. The
+    temperature tendency diagnostics of the physics report the applied
+    change $Q/c_{v_d}$.
 \end{itemize}
 
 The user defines the ratios $\Delta t/\Delta t_a$ (\texttt{mo\_nadv}) and
@@ -2896,13 +2903,33 @@ variables are relaxed toward the driving values:
 \end{equation}
 where $n$ is the distance from the boundary and the weights $\alpha(n,k)$ are
 precomputed at initialisation, decaying exponentially from 1 on the ring to 0
-at the inner edge of the zone. Wind, temperature, Exner function, water
-vapour and condensates if available are relaxed, and the vertical velocity is
-relaxed toward zero. The density of the ring and of the relaxation zone is then
-computed from the relaxed state, $\rho = P/(R_d T_v)$: the boundary relaxation
-changes the mass of the domain, as the driving model does. In the rest of the
-domain the nudging described below changes the temperature at constant
-density, and the Exner function follows from the equation of state.
+at the inner edge of the zone. Wind, temperature, density, water
+vapour, condensates if available and the vertical velocity are relaxed. The
+driving vertical velocity is the hydrostatic one, computed by the ICBC
+program from the horizontal wind with the discrete mass fluxes of the model
+continuity equation. With $M_k = \rho_k\,\Delta\zeta_k/F_{z,k}$ the mass of
+layer $k$ per unit area and $D_k$ the divergence of its horizontal mass
+flux, all the layers of a column change their mass at the same relative
+rate,
+\begin{equation}
+  \frac{\partial M_k}{\partial t} = c\,M_k, \qquad
+  c = -\frac{\sum_k D_k}{\sum_k M_k},
+\end{equation}
+that is the density changes at the same rate at all heights and the virtual
+temperature at fixed height does not change, as for the hydrostatic
+$\omega$. The vertical mass flux $\rho\,(w - \mathbf{V}\cdot\nabla z)$ at
+the interfaces follows integrating the continuity equation from the ground,
+where it is zero, and it vanishes at the top. The files store $w$ at the
+bottom interface of each layer; with input files that do not have it the
+vertical velocity is relaxed toward zero. The driving density follows from
+the driving Exner function, temperature and water through the equation of
+state, $\rho = P/(R_d T_v)$, and the density of the ring is the driving one:
+the boundary relaxation changes the mass of the domain, as the driving model
+does. The Exner function is not relaxed: in the relaxation zone and in the
+rest of the domain it follows from the equation of state, so that the mass
+convergence of the relaxed winds acts on the pressure, which drives the
+vertical velocity. In the rest of the domain the nudging described below
+changes the temperature at constant density.
 
 An optional Lehmann optimal-coefficient variant \citep{Vannitsem_05} can be
 activated via \texttt{bdy\_use\_lehmann}, which computes the coefficients
@@ -2914,7 +2941,8 @@ interior forcing mechanisms, controlled independently from \texttt{iboudy}:
 
 \paragraph{Model-top sponge (\texttt{mo\_top\_nudge}).}
 A Rayleigh-damping layer is applied to temperature, $u$, $v$ and $w$ in the
-uppermost model levels above the height $z_\mathrm{top}=18$~km.
+uppermost model levels above the height $z_\mathrm{top}=18$~km
+(off by default).
 The damping coefficient follows a squared-sine profile:
 \begin{equation}
   \tau_\mathrm{top}(k) = \sin^2\!\left[
