@@ -242,6 +242,9 @@ module mod_micro_nogtom
   real(rkx), parameter :: ramin = 1.0e-8_rkx
   real(rkx), parameter :: rlmin = 1.0e-8_rkx
   real(rkx), parameter :: rkooptau = 10800.0_rkx
+  ! turbulent erosion coefficient (1/s) of the liquid prognostic cloud
+  ! (IFS RCLDIFF); the ice cloud uses the namelist rcldiffp
+  real(rkx), parameter :: rcldiffl = 6.0e-6_rkx
   real(rkx), parameter :: maxsat  = 0.5_rkx
 
   real(rkx), parameter :: dens0 = 1.225_rkx ! kg m-3
@@ -1086,8 +1089,10 @@ module mod_micro_nogtom
               ! 2012), proportional to a(1-a) and to the saturation
               ! deficit of the clear air, enhanced at the detraining
               ! levels of convection; the cover decreases half as fast
-              ! as the condensate.
-              ldifdt = rcldiffp*dt
+              ! as the condensate. The coefficient is rcldiffl for the
+              ! liquid and rcldiffp for the ice, weighted by the phase
+              ! fractions of the condensate.
+              ldifdt = (rcldiffl + qicefrac*(rcldiffp-rcldiffl))*dt
               if ( cfdetr(k,j,i) > d_zero ) ldifdt = ldifdt*cfero(j,i)
               qexc = max((qxfg(iqqv)-acov*qsmixv) / &
                          max(d_one-acov,dlowval),d_zero)

@@ -3902,7 +3902,7 @@ module mod_ncout
             ncattribute_real8('micro_evap_rate',rpecons))
           if ( icldfrac == 8 ) then
             call outstream_addatt(outstream(i)%ncout(j), &
-              ncattribute_real8('micro_cloud_cover_erosion_coeff',rcldiffp))
+              ncattribute_real8('micro_ice_cloud_erosion_coeff',rcldiffp))
           end if
         end if
         if ( any(icup == 2) ) then

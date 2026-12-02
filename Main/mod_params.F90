@@ -2867,7 +2867,7 @@ module mod_params
           '  Cloud diffusion (rcldiff)         : ', rcldiff
         if ( icldfrac == 8 ) then
           write(stdout,'(a,es11.4)') &
-            '  Cloud cover erosion (rcldiffp)    : ', rcldiffp
+            '  Ice cloud erosion (rcldiffp)      : ', rcldiffp
         end if
       end if
     end if
