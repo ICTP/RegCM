@@ -76,7 +76,7 @@ module mod_micro_nogtom
   use mod_runparams, only : ichem, iaerosol, iindirect, rcrit
   use mod_runparams, only : budget_compute, iautoconv
   use mod_runparams, only : auto_rate_khair, auto_rate_kessl, &
-                             auto_rate_klepi, rcldiff
+                             auto_rate_klepi, rcldiff, rcldiffp
   use mod_runparams, only : rkconv, skconv, rcovpmin, rpecons
   use mod_runparams, only : vfqs, vfqi
   use mod_runparams, only : icldfrac
@@ -242,9 +242,6 @@ module mod_micro_nogtom
   real(rkx), parameter :: ramin = 1.0e-8_rkx
   real(rkx), parameter :: rlmin = 1.0e-8_rkx
   real(rkx), parameter :: rkooptau = 10800.0_rkx
-  ! turbulent erosion coefficient (1/s) of the prognostic cloud fraction
-  ! (IFS RCLDIFF, Morcrette 2012 formulation)
-  real(rkx), parameter :: rcldiffp = 6.0e-6_rkx
   real(rkx), parameter :: maxsat  = 0.5_rkx
 
   real(rkx), parameter :: dens0 = 1.225_rkx ! kg m-3

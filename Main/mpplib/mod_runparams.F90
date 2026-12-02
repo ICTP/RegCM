@@ -514,6 +514,7 @@ module mod_runparams
   real(rkx), public :: rkconv
   real(rkx), public :: skconv
   real(rkx), public :: rcldiff
+  real(rkx), public :: rcldiffp
   ! limit values
   real(rkx), public :: rcovpmin
   ! evaporation values

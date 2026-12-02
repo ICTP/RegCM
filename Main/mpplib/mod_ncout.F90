@@ -63,15 +63,17 @@ module mod_ncout
     lsctop, lsrfhack, lstand, lsync, mincld, minorig, &
     mixed_layer_depth, nhbet, nhxkd, nradfo, nsplit, nuk, omtrain, &
     omtsnow, pbcmax, q_rel_extrema, rad_max, rad_min, &
-    rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcovpmin, &
-    rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rh0land, &
-    rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, ricr_ocn, rkconv, &
+    rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, &
+    rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, &
+    rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
+    ricr_ocn, rkconv, &
     rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, rtaufac, &
     scenario, shrmax, shrmax_ocn, shrmin, shrmin_ocn, sigd, sigd_max, &
     sigd_min, sigs, sigs_max, sigs_min, skbmax, skconv, solar_tweak, &
     sst_restore_timescale, sst_tweak, stability_enhance, stats, t_extrema, &
     temp_tend_maxval, temperature_tweak, tlcrit, uoffc, upstream_mode, &
-    ustarmax, uvrotate, vfqs, wind_tend_maxval, year_offset, zhnew_fac, zomax
+    ustarmax, uvrotate, vfqi, vfqs, wind_tend_maxval, year_offset, &
+    zhnew_fac, zomax
   use mod_mppparam, only : grid_collect, iocpu, italk, ma, ncout_mpi_info
   use mod_ncstream_types, only : d_zero, dmissval, nc_output_stream, &
     nc_varlist, ncattribute_integer, ncattribute_logical, ncattribute_real8, &
@@ -3881,6 +3883,8 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_fall_speed_snow',vfqs))
           call outstream_addatt(outstream(i)%ncout(j), &
+            ncattribute_real8('micro_fall_speed_ice_factor',vfqi))
+          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_autoconv_khair',auto_rate_khair))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_autoconv_kessl',auto_rate_kessl))
@@ -3896,6 +3900,10 @@ module mod_ncout
             ncattribute_real8('micro_min_cloud_coverage',rcovpmin))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_evap_rate',rpecons))
+          if ( icldfrac == 8 ) then
+            call outstream_addatt(outstream(i)%ncout(j), &
+              ncattribute_real8('micro_cloud_cover_erosion_coeff',rcldiffp))
+          end if
         end if
         if ( any(icup == 2) ) then
           call outstream_addatt(outstream(i)%ncout(j), &

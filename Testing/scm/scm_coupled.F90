@@ -175,7 +175,7 @@ program scm_coupled
     lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, &
     mvelp, &
-    mvelpp, nqx, obliq, obliqr, qxcheckval, qxzeroval, rcldiff, &
+    mvelpp, nqx, obliq, obliqr, qxcheckval, qxzeroval, rcldiff, rcldiffp, &
     rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rdt, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, ricr_ocn, &
     rkconv, rpecons, rprc_lnd, rprc_ocn, rtaufac, scenario, scon, &
@@ -320,7 +320,7 @@ program scm_coupled
     rh0oce, rh0land, rhmin, rhmax, larcticcorr
   namelist /microparam/ iautoconv, vfqs, vfqi, auto_rate_khair, &
     auto_rate_kessl, auto_rate_klepi, rkconv, skconv, rcovpmin,   &
-    rpecons, rcldiff
+    rpecons, rcldiff, rcldiffp
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
     lmoistn2, lsctop
   namelist /uwparam/ atwo, rstbl, czero, nuk
@@ -414,6 +414,7 @@ program scm_coupled
   rkconv = 0.833e-4_rkx
   skconv = 1.0e-3_rkx
   rcldiff = 1.0e-6_rkx
+  rcldiffp = 6.0e-6_rkx
   rcovpmin = 0.1_rkx
   rpecons = 5.547e-5_rkx
   budget_compute = .false.

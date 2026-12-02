@@ -1045,6 +1045,8 @@ This namelist controls the NoTo microphysics scheme
  rkconv = 0.833e-4,         ! Autoconversion coefficient for iautoconv=4
  skconv = 1.0-3,            ! Autoconversion coefficient for snow
  rcldiff = 1.0e-6,          ! Diffusion coefficient for evaporation
+ rcldiffp = 6.0e-6,         ! Turbulent erosion coefficient (1/s) of the
+                            ! prognostic cloud cover (icldfrac = 8)
  rcovpmin = 0.1,            ! Minimum precipitation coverage
  rpecons = 5.547e-5,        ! Evaporation constant Kessler
  /

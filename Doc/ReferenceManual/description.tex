@@ -2495,7 +2495,8 @@ the liquid fraction of the mixed phase and $\tau_K = 3$\,h the time scale
 of the ice supersaturated clear air;
 \item minus the turbulent erosion \citep{Morcrette_12}: the condensate
 $\delta l = 0.333\,a(1-a)\,D\,\Delta t\,(q_s - q_e)$, with $q_e$ the
-humidity of the clear air and $D = 6\times10^{-6}$\,s$^{-1}$, multiplied by
+humidity of the clear air and $D$ the erosion coefficient (namelist
+parameter \texttt{rcldiffp}, default $6\times10^{-6}$\,s$^{-1}$), multiplied by
 200 at the detraining levels of shallow and mid level convection with an
 estimated inversion strength \citep{Wood_06} below 10\,K and by 20 at those
 of deep convection, reduces the cover by $0.5\,\delta l$ over the in-cloud

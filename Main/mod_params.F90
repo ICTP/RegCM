@@ -57,7 +57,7 @@ module mod_params
     namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, &
     omtrain, omtsnow, pbcmax, q_rel_extrema, qcon, &
     rad_max, rad_min, rad_sigma, radclimpath, rayalpha0, rayhd, rayndamp, &
-    rayzd, rcldiff, rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, &
+    rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, &
     rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, rdxsq, rh0land, rh0oce, &
     rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, ricr_ocn, rkconv, rocemfac, &
     rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, rtaufac, &
@@ -224,7 +224,7 @@ module mod_params
     namelist /microparam/ stats, budget_compute, &
       iautoconv, vfqs, vfqi, auto_rate_khair,            &
       auto_rate_kessl, auto_rate_klepi, rkconv, skconv,  &
-      rcovpmin, rpecons, rcldiff
+      rcovpmin, rpecons, rcldiff, rcldiffp
 
     namelist /grellparam/ igcc, shrmin, shrmax, edtmin,   &
       edtmax, edtmino, edtmaxo, edtminx, edtmaxx, pbcmax, &
@@ -492,6 +492,7 @@ module mod_params
     rkconv = 0.833e-4_rkx ! 1.0/12000.0
     skconv = 1.0e-3_rkx
     rcldiff = 1.0e-6_rkx
+    rcldiffp = 6.0e-6_rkx
     rcovpmin = 0.1_rkx
     rpecons = 5.547e-5_rkx
     !
@@ -1755,6 +1756,7 @@ module mod_params
       call bcast(rkconv)
       call bcast(skconv)
       call bcast(rcldiff)
+      call bcast(rcldiffp)
     end if
 
     ! Water vapour, cloud water, ice, rain and snow are always present,
@@ -2863,6 +2865,8 @@ module mod_params
           '  Rain evaporation (rpecons)        : ', rpecons
         write(stdout,'(a,es11.4)') &
           '  Cloud diffusion (rcldiff)         : ', rcldiff
+        write(stdout,'(a,es11.4)') &
+          '  Cloud cover erosion (rcldiffp)    : ', rcldiffp
       end if
     end if
     !
