@@ -179,7 +179,7 @@ program scm_coupled
     rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rdt, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, ricr_ocn, &
     rkconv, rpecons, rprc_lnd, rprc_ocn, rtaufac, scenario, scon, &
-    skconv, solcon, vfqs, zhnew_fac
+    skconv, solcon, vfqs, vfqi, zhnew_fac
   use mod_memutil, only : getmem, memory_init
   use mod_regcm_types, only : ik4, ik8, micro_2_mod, mod_2_cum, mod_2_micro, &
     mod_2_pbl, mod_2_rad, pbl_2_mod, rad_2_mod, rk8, rkx
@@ -318,7 +318,7 @@ program scm_coupled
     kf_min_dtcape, kf_max_dtcape, kf_tkemax, kf_convrate, kf_wthreshold
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
     rh0oce, rh0land, rhmin, rhmax, larcticcorr
-  namelist /microparam/ iautoconv, vfqs, auto_rate_khair, &
+  namelist /microparam/ iautoconv, vfqs, vfqi, auto_rate_khair, &
     auto_rate_kessl, auto_rate_klepi, rkconv, skconv, rcovpmin,   &
     rpecons, rcldiff
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
@@ -407,6 +407,7 @@ program scm_coupled
   larcticcorr = .true.
   iautoconv = 4
   vfqs = 1.0_rkx
+  vfqi = 1.0_rkx
   auto_rate_khair = 0.355_rkx
   auto_rate_kessl = 1.e-3_rkx
   auto_rate_klepi = 0.5e-3_rkx

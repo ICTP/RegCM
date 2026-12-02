@@ -72,7 +72,7 @@ GROUPS = {
     'cldparam': ['kfac_deep', 'kfac_shal', 'k2_const', 'iconvcf',
                  'rh0oce', 'rh0land', 'rhmin', 'rhmax',
                  'larcticcorr'],
-    'microparam': ['iautoconv', 'vfqs', 'auto_rate_khair',
+    'microparam': ['iautoconv', 'vfqs', 'vfqi', 'auto_rate_khair',
                    'auto_rate_kessl', 'auto_rate_klepi', 'rkconv',
                    'skconv', 'rcovpmin', 'rpecons', 'rcldiff'],
     'holtslagparam': ['ricr_ocn', 'ricr_lnd', 'zhnew_fac', 'lmoistn2',
