@@ -29,7 +29,8 @@ module mod_output
     alarm_out_nwf, alarm_out_opt, alarm_out_rad, alarm_out_sav, &
     alarm_out_shf, alarm_out_srf, alarm_out_sts, alarm_out_sub, cqc, cqn, &
     cqr, diaghf, diaghfs, do_parallel_save, do_restore_sst, doing_restart, &
-    dsigma, dtsrf, dx, iaerosol, ibltyp, ichdrdepo, ichem, iclimao3, icosp, &
+    dsigma, dtsrf, dx, iaerosol, ibltyp, ichdrdepo, ichem, icldfrac, &
+    iclimao3, icosp, &
     icup, idate2, idcsst, idiag, iindirect, ioasiscpl, iocncpl, ipptls, iqc, &
     iqg, iqh, iqi, iqlst, iqr, iqs, iqv, irrtm, iseaice, islab_ocean, &
     iwavcpl, lakemod, nqx, nsplit, rcmtimer, rhmax, rhmin, rnrad_for_optfrq, &
@@ -120,6 +121,7 @@ module mod_output
     atm1_tke_io, atm1_u_io, atm1_v_io, atm1_w_io, atm2_pp_io, atm2_qx_io, &
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
     atm_qx_io, atm_t_io, atm_tke_io, atm_u_io, atm_v_io, atm_w_io, br_io, &
+    atm_cfp_io, &
     cbmf2d_io, cu_avg_ww_io, deltas_io, dstor_io, dtrnof_io, &
     emisv_io, eta_io, flw_io, flwd_io, fsw_io, gwet_io, heatrt_io, hfx_io, &
     hi_io, hstor_io, kpbl_io, ldew_io, ldmsk1_io, ldmsk_io, lwdifalb_io, &
@@ -1811,6 +1813,11 @@ module mod_output
                 atm_tke_io(j,i,k) = mo_atm%tke(j,i,k)
               end do
             end if
+            if ( icldfrac == 8 ) then
+              do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
+                atm_cfp_io(j,i,k) = mo_atm%cfp(j,i,k)
+              end do
+            end if
             if ( ichem == 1 ) then
               do concurrent ( j = jce1:jce2, i = ice1:ice2, &
                               k = 1:kz, n = 1:ntr )
@@ -2008,6 +2015,10 @@ module mod_output
             if ( ibltyp == 2 ) then
               call grid_collect(mo_atm%tke,atm_tke_io, &
                                 jce1,jce2,ice1,ice2,1,kzp1)
+            end if
+            if ( icldfrac == 8 ) then
+              call grid_collect(mo_atm%cfp,atm_cfp_io, &
+                                jce1,jce2,ice1,ice2,1,kz)
             end if
             if ( ichem == 1 ) then
               call grid_collect(mo_atm%trac,trac_io, &

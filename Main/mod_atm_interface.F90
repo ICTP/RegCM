@@ -28,9 +28,9 @@ module mod_atm_interface
     jdi2, jdi2ga, jdi2gb, jdi2gc, jdi2sl, jdii1, jdii2, jdot1, jdot2, jx, &
     jxsg, kz, kzp1, myid, nnsg, nsg, nspgd, nspgx, ntr, num_soil_layers
   use mod_constants, only : d_1000, d_half, d_rfour, egrav, rkx
-  use mod_runparams, only : iaerosol, ibltyp, ichem, icldmstrat, iclimaaer, &
-    icup, idiag, idiffu, iindirect, iocncpl, ipptls, isladvec, iwavcpl, &
-    lakemod, nqx, nsplit, number_of_prognostic_components
+  use mod_runparams, only : iaerosol, ibltyp, ichem, icldfrac, icldmstrat, &
+    iclimaaer, icup, idiag, idiffu, iindirect, iocncpl, ipptls, isladvec, &
+    iwavcpl, lakemod, nqx, nsplit, number_of_prognostic_components
   use mod_mppparam, only : exchange, global_cross_iend, global_cross_istart, &
     global_cross_jend, global_cross_jstart, global_dot_iend, &
     global_dot_istart, global_dot_jend, global_dot_jstart, ma
@@ -164,6 +164,11 @@ module mod_atm_interface
 
   ! Cumulus
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: q_detr => null( )
+  ! Prognostic cloud fraction: cover detrained by the convection over the
+  ! step and net convective mass flux
+  real(rkx), public, pointer, contiguous, dimension(:,:,:) :: a_detr => null( )
+  real(rkx), public, pointer, contiguous, dimension(:,:,:) :: mfcon => null( )
+  real(rkx), public, pointer, contiguous, dimension(:,:) :: cfero => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: rain_cc => null( )
 
   ! Surface for chemistry
@@ -641,6 +646,10 @@ module mod_atm_interface
       if ( ibltyp == 2 ) then
         call getmem(atm%tke,jce1,jce2,ice1,ice2,1,kzp1,'atmstate:tke')
         call getmem(atm%tketen,jci1,jci2,ici1,ici2,1,kzp1,'atmstate:tketen')
+      end if
+      if ( icldfrac == 8 ) then
+        call getmem(atm%cfp,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'atmstate:cfp')
+        call getmem(atm%cfpten,jci1,jci2,ici1,ici2,1,kz,'atmstate:cfpten')
       end if
       if ( ichem == 1 ) then
         call getmem(atm%trac,jce1ga,jce2ga, &
@@ -1207,6 +1216,11 @@ module mod_atm_interface
       call getmem(zpbl,jci1,jci2,ici1,ici2,'storage:zpbl')
       call getmem(kpbl,jci1,jci2,ici1,ici2,'storage:kpbl')
       call getmem(q_detr,jci1,jci2,ici1,ici2,1,kz,'storage:q_detr')
+      if ( icldfrac == 8 ) then
+        call getmem(a_detr,jci1,jci2,ici1,ici2,1,kz,'storage:a_detr')
+        call getmem(mfcon,jci1,jci2,ici1,ici2,1,kz,'storage:mfcon')
+        call getmem(cfero,jci1,jci2,ici1,ici2,'storage:cfero')
+      end if
       if ( any(icup == 5) ) then
         call getmem(rain_cc,jci1,jci2,ici1,ici2,1,kz,'storage:rain_cc')
       end if

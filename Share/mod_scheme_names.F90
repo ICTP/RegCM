@@ -23,7 +23,7 @@
 !   microphysics     ipptls   none 0, noto 2, wsm5 3, wsm7 4, wdm7 5
 !   cloud_fraction   icldfrac sundqvist 0, xu-randall 1, thompson 2,
 !                             gultepe-isaac 3, teixeira 4, tompkins 5,
-!                             echam5 6, digital 7
+!                             echam5 6, digital 7, prognostic 8
 !   radiation_scheme irrtm    ccm 0, rrtmg 1
 !
 ! The names are case insensitive, with '-' or '_'. The codes of the
@@ -60,11 +60,12 @@ module mod_scheme_names
     scheme_entry('none',0), scheme_entry('noto',2), &
     scheme_entry('wsm5',3), scheme_entry('wsm7',4), &
     scheme_entry('wdm7',5) ]
-  type(scheme_entry), dimension(8), parameter :: cloud = [ &
+  type(scheme_entry), dimension(9), parameter :: cloud = [ &
     scheme_entry('sundqvist',0), scheme_entry('xu-randall',1), &
     scheme_entry('thompson',2), scheme_entry('gultepe-isaac',3), &
     scheme_entry('teixeira',4), scheme_entry('tompkins',5), &
-    scheme_entry('echam5',6), scheme_entry('digital',7) ]
+    scheme_entry('echam5',6), scheme_entry('digital',7), &
+    scheme_entry('prognostic',8) ]
   type(scheme_entry), dimension(2), parameter :: rad = [ &
     scheme_entry('ccm',0), scheme_entry('rrtmg',1) ]
 

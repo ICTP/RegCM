@@ -143,7 +143,8 @@ profile file as radiative heating): the CCM scheme of the model
 (colmod3) every dtrad (1800 s), absorptivities every dtabem (64800 s),
 sun of the time of the step, GHG of the built in table of scenario
 (RCP4.5), built in ozone, no aerosol, clouds as in the model (Tiedtke
-convective cloud overlapped with the NoTo cloud), ocean albedo of the
+convective cloud overlapped with the NoTo cloud, in cloud water times
+cldinhom, 0.4), ocean albedo of the
 model or albland (0.13) on land. Its heating replaces the input T
 tendency, its net surface radiation drives the COARE cool skin.
 
@@ -173,7 +174,8 @@ Options of &scmparam beyond the forcing above:
                      tendencies of the physics before it (IFS)
   cloud_fraction     large scale cloud fraction of NoTo and the
                      radiation: 'sundqvist' (default), 'xu-randall' on
-                     the cloud water and ice
+                     the cloud water and ice, 'prognostic' (NoTo only,
+                     updated by NoTo, no large scale advection)
   lgeos              with tauwind = 0, Coriolis around the target winds
                      (the geostrophic wind) instead of the initial ones
   ustarfix           friction velocity (m/s) of the surface drag of land

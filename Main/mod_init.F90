@@ -31,8 +31,9 @@ module mod_init
     operator(>=)
   use mod_runparams, only : cqc, cqn, cqr, declin, do_parallel_save, &
     do_restore_sst, dt, dt2, dtcb, dtsq, dtsrf, ffilt, hsigma, iaerosol, &
-    ibltyp, ichdrdepo, ichecold, ichem, iclimao3, icup, idcsst, idif, ifrest, &
-    ifupr, iindirect, ioasiscpl, iocncpl, ipptls, iqc, iqi, iqr, iqs, iqv, &
+    ibltyp, ichdrdepo, ichecold, ichem, icldfrac, iclimao3, icup, idcsst, &
+    idif, ifrest, ifupr, iindirect, ioasiscpl, iocncpl, ipptls, iqc, iqi, &
+    iqr, iqs, iqv, &
     irceideal, irrtm, iseaice, islab_ocean, iwavcpl, lakemod, mo_dzita, nqx, &
     nsplit, rayzd, rcmtimer, rdt, scenario, solcon, stepcount
   use mod_memutil, only : assignpnt
@@ -70,6 +71,7 @@ module mod_init
     atm1_tke_io, atm1_u_io, atm1_v_io, atm1_w_io, atm2_pp_io, atm2_qx_io, &
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
     atm_qx_io, atm_t_io, atm_tke_io, atm_u_io, atm_v_io, atm_w_io, br_io, &
+    atm_cfp_io, &
     cbmf2d_io, cu_avg_ww_io, deltas_io, dstor_io, dtrnof_io, &
     emisv_io, eta_io, flw_io, flwd_io, fsw_io, gwet_io, heatrt_io, hfx_io, &
     hi_io, hstor_io, kpbl_io, ldew_io, ldmsk1_io, ldmsk_io, lwdifalb_io, &
@@ -479,6 +481,11 @@ module mod_init
               mo_atm%tke(j,i,k) = atm_tke_io(j,i,k)
             end do
           end if
+          if ( icldfrac == 8 ) then
+            do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
+              mo_atm%cfp(j,i,k) = atm_cfp_io(j,i,k)
+            end do
+          end if
           if ( ichem == 1 .and. ichecold == 0 ) then
             do concurrent ( j = jce1:jce2, i = ice1:ice2, &
                             k = 1:kz, n = 1:ntr )
@@ -674,6 +681,10 @@ module mod_init
           if ( ibltyp == 2 ) then
             call grid_distribute(atm_tke_io,mo_atm%tke, &
                                  jce1,jce2,ice1,ice2,1,kzp1)
+          end if
+          if ( icldfrac == 8 ) then
+            call grid_distribute(atm_cfp_io,mo_atm%cfp, &
+                                 jce1,jce2,ice1,ice2,1,kz)
           end if
           if ( ichem == 1 .and. ichecold == 0 ) then
             call grid_distribute(trac_io,mo_atm%trac, &

@@ -165,6 +165,8 @@ module mod_runparams
   integer(ik4), public :: icldfrac
   ! Marine stratocumulus considered
   integer(ik4), public :: icldmstrat
+  ! Factor on the in-cloud water seen by the radiation (inhomogeneity)
+  real(rkx), public :: cldinhom
   ! Aerosol effects
   real(rkx), public :: rcrit
   real(rkx), public :: coef_ccn

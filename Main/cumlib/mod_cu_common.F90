@@ -22,7 +22,7 @@ module mod_cu_common
     idi2, idynamic, jce1ga, jce1gb, jce2ga, jce2gb, jci1, jci2, jdi1, jdi2, &
     kz, ntr
   use mod_runparams, only : clfrcv, nqx
-  use mod_runparams, only : icup, ipptls, ichem
+  use mod_runparams, only : icup, ipptls, ichem, icldfrac
   use mod_memutil, only : getmem
   use mod_regcm_types, only : mod_2_cum
 
@@ -39,6 +39,16 @@ module mod_cu_common
   real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_prate
   real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_srate
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_qdetr
+  ! Prognostic cloud fraction: cover detrained by the updraft [1/s]
+  ! (detrained over updraft condensate) and net convective mass flux
+  ! (updraft plus downdraft) at the top interface of the layer
+  ! [kg m-2 s-1], Tiedtke only
+  real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_adetr
+  real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_mfcon
+  ! factor of the erosion of the detraining levels (IFS cloudsc): 200 for
+  ! shallow and mid level convection with estimated inversion strength
+  ! below 10 K, 20 for deep convection, 1 otherwise
+  real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_cfero
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_raincc
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_convpr
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_cldfrc
@@ -89,6 +99,11 @@ module mod_cu_common
     end if
     if ( any(icup == 5) ) then
       call getmem(cu_raincc,jdi1,jdi2,idi1,idi2,1,kz,'cumulus:raincc')
+      if ( icldfrac == 8 ) then
+        call getmem(cu_adetr,jdi1,jdi2,idi1,idi2,1,kz,'cumulus:adetr')
+        call getmem(cu_mfcon,jdi1,jdi2,idi1,idi2,1,kz,'cumulus:mfcon')
+        call getmem(cu_cfero,jdi1,jdi2,idi1,idi2,'cumulus:cfero')
+      end if
     end if
     if ( any(icup == 5) .or. any(icup == 6) ) then
       call getmem(avg_ww,jci1,jci2,ici1,ici2,1,kz,'cumulus:avg_ww')

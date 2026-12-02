@@ -25,9 +25,10 @@
 !
 ! The columns of the profile file are laid out as a 1 x ncol grid. Every
 ! time step the schemes are called through their model entry points,
-! tiedtkedrv or kfdrv, sundqvist_cldfrac (cloud_fraction = 'sundqvist', or
+! tiedtkedrv or kfdrv, sundqvist_cldfrac (cloud_fraction = 'sundqvist',
 ! xuran_cldfrac with cloud_fraction = 'xu-randall', on the cloud water and
-! ice) and nogtom, colmod3
+! ice, or the column cover updated by NoTo with cloud_fraction =
+! 'prognostic') and nogtom, colmod3
 ! (every dtrad), the boundary layer scheme, on the same state, as the
 ! MOLOCH core does (idynamic
 ! = 3, no chemistry), and the state is advanced with the sum of their
@@ -108,7 +109,8 @@
 ! of the year of the case; GHG of the built in table of scenario
 ! (RCP4.5); built in ozone profile; no aerosol; clouds as cucloud and
 ! cldfrac of the model (convective cloud at most cu_cfmax(dxkm) overlapped
-! with the NoTo cloud); surface albedo of the model ocean (iwhitecap =
+! with the NoTo cloud, in cloud water times cldinhom, default 0.4);
+! surface albedo of the model ocean (iwhitecap =
 ! 0) or albland on land, emissivity 0.98 (ocean) or 0.96 (land), ground
 ! temperature the SST or the one of the boundary layer input. Its net
 ! surface radiation replaces ocnsw and ocnlw for the ocean scheme, and
@@ -151,7 +153,8 @@ program scm_coupled
     jci2, jci2ga, jdi1, jdi2, kz, kzm1, kzm2, kzp1, kzp2, kzp3, kzp4, ntr, &
     sixteenth_dayspy, vernal_equinox
   use mod_runparams, only : auto_rate_kessl, auto_rate_khair, &
-    auto_rate_klepi, budget_compute, clfrcv, cu_cfmax, declin, detrpen_lnd, &
+    auto_rate_klepi, budget_compute, cldinhom, clfrcv, cu_cfmax, declin, &
+    detrpen_lnd, &
     detrpen_ocn, dt, dtabem, dtcum, dtrad, dtsec, dx, dxsq, eccen, eccf, &
     entrdd, entrpen_lnd, entrpen_ocn, entshalp, iaerosol, &
     atwo, czero, iautoconv, ibltyp, ichem, iclimaaer, iclimao3, icldfrac, &
@@ -182,7 +185,8 @@ program scm_coupled
     mod_2_pbl, mod_2_rad, pbl_2_mod, rad_2_mod, rk8, rkx
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_kbot, cu_ktop, &
     cu_prate, cu_qdetr, cu_qten, cu_raincc, cu_srate, cu_tten, cu_uten, &
-    cu_vten, cuscheme, init_mod_cumulus, total_precip_points
+    cu_vten, cuscheme, init_mod_cumulus, total_precip_points, cu_adetr, &
+    cu_mfcon, cu_cfero
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
                              pmean, ktype, pmfu
   use mod_cu_kf, only : allocate_mod_cu_kf, kfdrv, kf_lutab
@@ -270,6 +274,8 @@ program scm_coupled
   type(rad_2_mod) :: r2m
   real(rkx), allocatable, dimension(:,:,:) :: qcnd
   real(rkx), pointer, contiguous, dimension(:,:,:) :: qvp, totcp
+  ! prognostic cloud fraction of the columns (cloud_fraction = 'prognostic')
+  real(rkx), allocatable, dimension(:,:) :: cfpc
   real(rkx), pointer, contiguous, dimension(:,:) :: rh0p
   logical :: lnoto
   ! Radiation comparison (lradcmp): CCM and RRTMG on idealised cloud
@@ -292,7 +298,7 @@ program scm_coupled
     omfac, lgeos, ustarfix, ladvt, isplit, csplit, &
     iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
-    radiation_scheme, rrtmdir, lradcmp, radcmpfile
+    radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom
   namelist /rrtmparam/ inflgsw, iceflgsw, liqflgsw, inflglw, iceflglw, &
     liqflglw, icld, irng, imcica
   namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
@@ -387,6 +393,7 @@ program scm_coupled
   imcica = 1
   irng = 0
   irad = 1
+  cldinhom = 0.4_rkx
   lradcmp = .false.
   radcmpfile = 'scm_radcmp.txt'
   dtrad = 1800.0_rkx
@@ -413,7 +420,7 @@ program scm_coupled
   ricr_lnd = 0.250_rkx
   zhnew_fac = 0.25_rkx
   lmoistn2 = .true.
-  lsctop = .true.
+  lsctop = .false.
   cumulus = 'tiedtke'
   cloud_fraction = 'sundqvist'
   minorig = 1
@@ -519,6 +526,9 @@ program scm_coupled
   if ( imicro == unknown_scheme ) call scm_error(trim(msg))
   icldfrac = scheme_code('cloud_fraction',cloud_fraction,msg)
   if ( icldfrac == unknown_scheme ) call scm_error(trim(msg))
+  if ( icldfrac == 8 .and. (imicro /= 2 .or. .not. lnoto) ) then
+    call scm_error('the prognostic cloud fraction needs NoTo')
+  end if
   irrtm = scheme_code('radiation',radiation_scheme,msg)
   if ( irrtm == unknown_scheme ) call scm_error(trim(msg))
   if ( icumulus /= 2 .and. icumulus /= 4 .and. icumulus /= 5 .and. &
@@ -1154,6 +1164,11 @@ program scm_coupled
     cu_cldlwc(:,:,:) = d_zero
     cu_qdetr(:,:,:) = d_zero
     cu_raincc(:,:,:) = d_zero
+    if ( associated(cu_adetr) ) then
+      cu_adetr(:,:,:) = d_zero
+      cu_mfcon(:,:,:) = d_zero
+      cu_cfero(:,:) = d_one
+    end if
     total_precip_points = 0
     select case ( icumulus )
       case ( 2 )
@@ -1609,6 +1624,17 @@ program scm_coupled
     call getmem(mc2mo%rainls,1,ncol,1,1,1,nk,'scm:crainls')
     call getmem(mc2mo%remrat,1,ncol,1,1,1,nk,'scm:cremrat')
     call getmem(mc2mo%rembc,1,ncol,1,1,1,nk,'scm:crembc')
+    if ( icldfrac == 8 ) then
+      ! prognostic cloud fraction: no cloud at the start, no large scale
+      ! advection (as the condensate)
+      call getmem(mo2mc%adetr,1,ncol,1,1,1,nk,'scm:madetr')
+      call getmem(mo2mc%mfcon,1,ncol,1,1,1,nk,'scm:mmfcon')
+      call getmem(mo2mc%cfero,1,ncol,1,1,'scm:mcfero')
+      call getmem(mo2mc%cfp,1,ncol,1,1,1,nk,'scm:mcfp')
+      call getmem(mc2mo%cfpten,1,ncol,1,1,1,nk,'scm:ccfpten')
+      allocate(cfpc(ncol,nk))
+      cfpc(:,:) = d_zero
+    end if
     do j = 1, ncol
       mo2mc%xlat(j,1) = col_lat(j)
       mo2mc%psb(j,1) = col_ps(j)
@@ -1649,6 +1675,21 @@ program scm_coupled
         mo2mc%pverv(j,1,k) = omls(j,k)
         mo2mc%heatrt(j,1,k) = hrad(j,k)
         mo2mc%qdetr(j,1,k) = cu_qdetr(j,1,k)*dt
+        if ( icldfrac == 8 ) then
+          ! cover detrained over the step and net convective mass flux,
+          ! as mod_cu_interface
+          mo2mc%adetr(j,1,k) = d_zero
+          mo2mc%mfcon(j,1,k) = d_zero
+          mo2mc%cfero(j,1) = d_one
+          if ( icumulus == 5 ) then
+            mo2mc%adetr(j,1,k) = cu_adetr(j,1,k)*dt
+            mo2mc%mfcon(j,1,k) = cu_mfcon(j,1,k)
+            mo2mc%cfero(j,1) = cu_cfero(j,1)
+          else if ( icumulus == 4 ) then
+            mo2mc%adetr(j,1,k) = cu_qdetr(j,1,k)*dt/1.0e-3_rkx
+          end if
+          mo2mc%cfp(j,1,k) = cfpc(j,k)
+        end if
         mo2mc%qxx(j,1,k,iqv) = q(j,k)
         do n = iqc, nqx
           mo2mc%qxx(j,1,k,n) = qcnd(j,k,n)
@@ -1690,12 +1731,20 @@ program scm_coupled
           mo2mc%cldf)
       case (1)
         call xuran_cldfrac(totcp,mo2mc%qs,mo2mc%rh,mo2mc%cldf)
+      case (8)
+        mo2mc%cldf(:,1,:) = min(max(cfpc(:,:),d_zero),d_one)
       case default
-        call scm_error('cloud_fraction must be sundqvist or xu-randall')
+        call scm_error('cloud_fraction must be sundqvist, xu-randall '// &
+          'or prognostic')
     end select
     select case ( imicro )
       case ( 2 )
         call nogtom(mo2mc,mc2mo)
+        if ( icldfrac == 8 ) then
+          ! prognostic cover at the end of the step
+          cfpc(:,:) = min(max(cfpc(:,:) + dt*mc2mo%cfpten(:,1,:), &
+                      d_zero),d_one)
+        end if
       case ( 3 )
         call wsm5(mo2mc,mc2mo)
       case ( 4 )
@@ -1968,7 +2017,7 @@ program scm_coupled
   ! scale cloud of the microphysics, with the Liang (2005) scaling.
   subroutine rad_clouds
     implicit none
-    real(rkx) :: cuf, cwc, fls, totc, w2, cfq
+    real(rkx) :: cuf, cwc, fls, totc, w2
     do j = 1, ncol
       do k = 1, nk
         cuf = min(cu_cldfrc(j,1,k),clfrcv)
@@ -1998,11 +2047,7 @@ program scm_coupled
           cfrad(j,k) = d_zero
           lwcrad(j,k) = d_zero
         end if
-        if ( lwcrad(j,k) > d_zero ) then
-          cfq = real(int(cfrad(j,k)*255.0_rkx),rkx)/255.0_rkx
-          lwcrad(j,k) = lwcrad(j,k) * &
-            (0.97_rkx*exp(-((cfq-0.098_rkx)**2)/0.0365_rkx)+0.255_rkx)
-        end if
+        lwcrad(j,k) = lwcrad(j,k) * cldinhom
       end do
     end do
   end subroutine rad_clouds

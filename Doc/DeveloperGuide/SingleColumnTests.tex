@@ -328,7 +328,7 @@ RCP4.5, no data file), the ozone the built in profile of \code{o3data}
 \code{cucloud} and \code{cldfrac} of the model with a cumulus scheme:
 the convective cloud of Tiedtke, at most the
 grid spacing dependent maximum of the model (\code{cu\_cfmax}), overlapped with the NoTo cloud, with the in cloud water
-of both and the scaling of Liang (2005). The surface albedo over the
+of both times \code{cldinhom} (0.4, namelist of the program). The surface albedo over the
 ocean is the one of the model with \code{iwhitecap} = 0,
 $0.05/(\cos\zeta+0.15)$ for the direct and 0.08 for the diffuse
 radiation, over land \code{albland} (0.13); the emissivity is 0.98 over
@@ -348,7 +348,8 @@ The namelist has a \code{scmparam} group (\code{infile},
 \code{csplit}, \code{omfac},
 \code{iocnflux}, \code{izengrough}, \code{ocnsw}, \code{ocnlw},
 \code{lnoto}, \code{irad}, \code{dtrad}, \code{dtabem},
-\code{albland}, \code{scenario}, \code{rrtmdir} and the scheme names
+\code{albland}, \code{cldinhom}, \code{scenario}, \code{rrtmdir} and
+the scheme names
 \code{pbl\_scheme}, \code{cumulus}, \code{microphysics},
 \code{cloud\_fraction}, \code{radiation\_scheme}) and the model groups
 \code{tiedtkeparam}, \code{kfparam}, \code{emanparam},
@@ -361,7 +362,8 @@ model codes with \code{scheme\_code} of \verb=mod_scheme_names=
 layer, \code{tiedtke} (default), \code{kain-fritsch}, \code{emanuel},
 \code{grell} for the cumulus, \code{noto} (default), \code{wsm5},
 \code{wsm7}, \code{wdm7} for the microphysics, \code{sundqvist}
-(default), \code{xu-randall} for the cloud fraction and \code{ccm}
+(default), \code{xu-randall}, \code{prognostic} (NoTo only) for the
+cloud fraction and \code{ccm}
 (default), \code{rrtmg} for the radiation. Every \code{nout} steps (default one hour)
 the output has per column a \verb=STEP= line (time, local hour, surface
 fluxes, PBL height and top level, the moisture factor of the eddy
@@ -374,10 +376,11 @@ schemes, the large scale $\omega$, the temperature and humidity
 tendencies of NoTo, cloud water plus ice, the cloud fraction seen by the
 radiation, the radiative heating rate, the in-cloud water seen by the
 radiation and the large scale cloud fraction of the cloud scheme
-(\code{cloud\_fraction} = \code{'sundqvist'}, the default, or
+(\code{cloud\_fraction} = \code{'sundqvist'}, the default,
 \code{'xu-randall'} on the cloud water and ice, as \code{cldfrac} of the
-model), which is also the cloud
-cover of NoTo.
+model, or \code{'prognostic'}, the cover of the start of the step updated
+by NoTo, with no large scale advection as the condensate), which is also
+the cloud cover of NoTo.
 
 \section{Amazon and ITCZ cases}
 

@@ -22,7 +22,7 @@ module mod_params
     alphae, atwo, auto_rate_kessl, auto_rate_khair, auto_rate_klepi, &
     base_state_ts0, bdydate1, betae, bk, budget_compute, &
     carb_aging_control, chechgact, chemsimtype, chtrname, &
-    ckh, clfrcv, coef_ccn, coeffr, coeffs, cpldt, cu, cu_cfmax, &
+    ckh, cldinhom, clfrcv, coef_ccn, coeffr, coeffs, cpldt, cu, cu_cfmax, &
     czero, damp, detrpen_lnd, detrpen_ocn, diaghf, diaghfs, diffu_hgtf, &
     do_parallel_netcdf_in, do_parallel_netcdf_out, do_parallel_save, &
     do_qflux_adj, do_restore_sst, doing_restart, dsigma, dt, dt2, dtabem, &
@@ -219,7 +219,7 @@ module mod_params
 
     namelist /cldparam/ rhmax, rhmin, rh0oce, rh0land,  &
       kfac_shal, kfac_deep, k2_const, &
-      iconvcf, lsrfhack, larcticcorr, rcrit, coef_ccn, abulk
+      iconvcf, lsrfhack, larcticcorr, cldinhom, rcrit, coef_ccn, abulk
 
     namelist /microparam/ stats, budget_compute, &
       iautoconv, vfqs, vfqi, auto_rate_khair,            &
@@ -465,6 +465,7 @@ module mod_params
     iconvcf   = 0          ! Conv. cf formula: 0 log of mfu, 1 Xu-Krueger
     lsrfhack  = .false.    ! Surface radiation hack
     larcticcorr = .true.   ! Vavrus and Waliser Arctic cloud correction
+    cldinhom  = 0.4_rkx    ! Factor on the in-cloud water seen by radiation
     rcrit     = 13.5_rkx   ! Mean critical radius
     coef_ccn  = 2.5e+20_rkx ! Coefficient determined by assuming a lognormal PMD
     abulk     = 0.9_rkx    ! Bulk activation ratio
@@ -607,7 +608,7 @@ module mod_params
     ricr_lnd = 0.250_rkx
     zhnew_fac = 0.25_rkx
     lmoistn2 = .true.
-    lsctop = .true.
+    lsctop = .false.
     !
     ! slabocparam ;
     !
@@ -861,6 +862,21 @@ module mod_params
           'needs a microphysics scheme (its subgrid condensation is '// &
           'the one of the cloud water of the microphysics)'
         call fatal(__FILE__,__LINE__,'INPUT NAMELIST SCHEME NAME')
+      end if
+      if ( icldfrac == 8 ) then
+        ! The prognostic cloud fraction is advected by MOLOCH and its
+        ! sources and sinks are the NoTo processes
+        if ( idynamic /= 3 .or. ipptls /= 2 ) then
+          write(stderr,*) 'ERROR in physicsparam: the prognostic '// &
+            'cloud fraction needs the MOLOCH core (idynamic = 3) '// &
+            'and the NoTo microphysics'
+          call fatal(__FILE__,__LINE__,'INPUT NAMELIST SCHEME NAME')
+        end if
+        if ( icldmstrat /= 0 ) then
+          write(stderr,*) 'ERROR in physicsparam: icldmstrat must be 0 '// &
+            'with the prognostic cloud fraction'
+          call fatal(__FILE__,__LINE__,'INPUT NAMELIST SCHEME NAME')
+        end if
       end if
 
       if ( idynamic < 3 ) then
@@ -1714,6 +1730,7 @@ module mod_params
     call bcast(rhmin)
     call bcast(rh0oce)
     call bcast(rh0land)
+    call bcast(cldinhom)
     call bcast(rcrit)
     call bcast(coef_ccn)
     call bcast(abulk)
@@ -2805,6 +2822,8 @@ module mod_params
           '  Conv. CF UMF factor deep cumulus  : ', kfac_deep
       write(stdout,'(a,f11.6)') &
           '  Conv. CF UMF factor shallow cumul.: ', kfac_shal
+      write(stdout,'(a,f11.6)') &
+          '  In-cloud water factor (radiation) : ', cldinhom
       write(stdout,'(a,f11.6)') &
           '  CCN mean critical radius          : ', rcrit
       write(stdout,'(a,es11.4)') &

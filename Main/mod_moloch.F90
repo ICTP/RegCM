@@ -159,6 +159,7 @@ module mod_moloch
   real(rkx), dimension(:,:,:), pointer, contiguous :: qs => null( )
   real(rkx), dimension(:,:,:), pointer, contiguous :: qsat => null( )
   real(rkx), dimension(:,:,:), pointer, contiguous :: tke => null( )
+  real(rkx), dimension(:,:,:), pointer, contiguous :: cfp => null( )
   real(rkx), dimension(:,:,:,:), pointer, contiguous :: qx => null( )
   real(rkx), dimension(:,:,:,:), pointer, contiguous :: trac => null( )
   real(rkx), dimension(:,:,:), pointer, contiguous :: uten => null( )
@@ -166,6 +167,7 @@ module mod_moloch
   real(rkx), dimension(:,:,:), pointer, contiguous :: tten => null( )
   real(rkx), dimension(:,:,:), pointer, contiguous :: qvten => null( )
   real(rkx), dimension(:,:,:), pointer, contiguous :: tketen => null( )
+  real(rkx), dimension(:,:,:), pointer, contiguous :: cfpten => null( )
   real(rkx), dimension(:,:,:,:), pointer, contiguous :: chiten => null( )
   real(rkx), dimension(:,:,:,:), pointer, contiguous :: qxten => null( )
 
@@ -308,6 +310,10 @@ module mod_moloch
     if ( ibltyp == 2 ) then
       call assignpnt(mo_atm%tke,tke)
       call assignpnt(mo_atm%tketen,tketen)
+    end if
+    if ( icldfrac == 8 ) then
+      call assignpnt(mo_atm%cfp,cfp)
+      call assignpnt(mo_atm%cfpten,cfpten)
     end if
     if ( ichem == 1 ) then
       call assignpnt(mo_atm%trac,trac)
@@ -609,6 +615,10 @@ module mod_moloch
       if ( is_present_qi( ) ) then
         call morelax(jci1,jci2,ici1,ici2,ba_cr,qi,xib)
       end if
+    end if
+    ! Prognostic cloud fraction: no cloud in the driving fields
+    if ( icldfrac == 8 ) then
+      call morelax(jci1,jci2,ici1,ici2,ba_cr,cfp,0.0_rkx)
     end if
 
     if ( ichem == 1 ) then
@@ -971,6 +981,9 @@ module mod_moloch
     if ( ibltyp == 2 ) then
       call wafone(tkex,dta)
     end if
+    if ( icldfrac == 8 ) then
+      call wafone(cfp,dta)
+    end if
     if ( ichem == 1 ) then
       do n = 1, ntr
         call assignpnt(trac,ptr,n)
@@ -1221,6 +1234,11 @@ module mod_moloch
     if ( ibltyp == 2 ) then
       do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kzp1 )
         tketen(j,i,k) = d_zero
+      end do
+    end if
+    if ( icldfrac == 8 ) then
+      do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+        cfpten(j,i,k) = d_zero
       end do
     end if
 
@@ -1565,6 +1583,12 @@ module mod_moloch
       do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kzp1 )
         tke(j,i,k) = tke(j,i,k) + dtinc * tketen(j,i,k)
         if ( tke(j,i,k) < tkemin ) tke(j,i,k) = tkemin
+      end do
+    end if
+    if ( icldfrac == 8 ) then
+      do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+        cfp(j,i,k) = min(max(cfp(j,i,k) + dtinc * cfpten(j,i,k), &
+                         d_zero),d_one)
       end do
     end if
     if ( ichem == 1 ) then

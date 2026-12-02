@@ -22,7 +22,7 @@
 #   scm_holtslag.py                             one call, RegCM defaults
 #   scm_holtslag.py --set nsteps=90             6 hours with dtpbl = 240 s
 #   scm_holtslag.py --list                      show the parameters
-#   scm_holtslag.py --set lmoistn2=.false. --set lsctop=.false.
+#   scm_holtslag.py --set lmoistn2=.false. --set lsctop=.true.
 #   scm_holtslag.py --sweep ricr_ocn=0.25,0.275,0.3
 #   scm_holtslag.py --plot holtslag.png         profiles (needs matplotlib)
 #   scm_holtslag.py --save run.out --compare reference/scm_holtslag.out

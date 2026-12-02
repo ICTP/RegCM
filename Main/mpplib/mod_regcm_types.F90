@@ -172,6 +172,9 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:,:) :: tketen => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:,:) :: qxten => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:,:) :: chiten => null( )
+    ! prognostic cloud fraction and its tendency
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: cfp => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: cfpten => null( )
   end type atmosphere
 
   type reference_atmosphere
@@ -820,6 +823,9 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:,:) :: cldfrc => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: cldlwc => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: q_detr => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: a_detr => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: mfcon => null( )
+    real(rkx), pointer, contiguous, dimension(:,:) :: cfero => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: rain_cc => null( )
     integer(ik4), pointer, contiguous, dimension(:,:) :: kcumtop => null( )
     integer(ik4), pointer, contiguous, dimension(:,:) :: kcumbot => null( )
@@ -962,6 +968,14 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:,:) :: &
         qdetr => null( )  ! conv. detr.
     real(rkx), pointer, contiguous, dimension(:,:,:) :: &
+        adetr => null( )  ! conv. detr. cover (prognostic cloud fraction)
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
+        mfcon => null( )  ! net conv. mass flux (prognostic cloud fraction)
+    real(rkx), pointer, contiguous, dimension(:,:) :: &
+        cfero => null( )  ! conv. erosion factor (prognostic cloud fraction)
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
+        cfp => null( )    ! prognostic cloud fraction
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
         ccn => null( )    ! CCN from chem
     real(rkx), pointer, contiguous, dimension(:,:,:) :: &
         qvn => null( )    ! qxx(iqv)
@@ -986,6 +1000,8 @@ module mod_regcm_types
   type micro_2_mod
     real(rkx), pointer, contiguous, dimension(:,:,:) :: &
         fcc => null( )   ! Cloud cover
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
+        cfpten => null( ) ! prognostic cloud fraction tendency
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         trrate => null( )  ! trrate
     real(rkx), pointer, contiguous, dimension(:,:) :: rainnc => null( )  ! sfc

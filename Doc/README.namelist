@@ -427,6 +427,9 @@
                         !   'echam5'        : Echam5 like scheme
                         !   'digital'       : cloud/no cloud on total
                         !                     condensate
+                        !   'prognostic'    : prognostic cloud fraction
+                        !                     (Tiedtke 1993, IFS), MOLOCH
+                        !                     core and NoTo only
                         ! ===================================================
                         ! NOTE: Using the NoTo microphysics the Xu-Randall
                         !       scheme (cloud_fraction = 'xu-randall') is
@@ -579,6 +582,9 @@
                       ! of cloud effects.
  larcticcorr = .true. ! Vavrus and Waliser Arctic cloud correction
                       ! Modifies low cloud fraction when temperature is low
+ cldinhom  = 0.4,     ! Factor on the in-cloud water seen by the radiation
+                      ! (cloud inhomogeneity, Cahalan et al. 1994, plus
+                      ! tuning to CERES/MODIS); 1.0 for homogeneous clouds
                       !--------------------- CCN PARAMETERS-------------------
  rcrit     = 13.5,    ! Mean critical radius ! 
  coef_ccn  = 2.5e+20, ! Coefficient determined by assuming a lognormal PMD
@@ -731,7 +737,7 @@
  lmoistn2 = .true.,  ! Use the moist Brunt-Vaisala frequency in cloudy
                    ! layers for the free atmosphere Richardson number
                    ! (Lenderink and Holtslag, 2004)
- lsctop = .true.,  ! Add the mixing driven by the radiative cooling
+ lsctop = .false., ! Add the mixing driven by the radiative cooling
                    ! at the top of boundary layer clouds (Lock et al.,
                    ! 2000, as in the GFS PBL)
  /

@@ -777,6 +777,9 @@ cumulus schemes and the SUBEX microphysics are no longer available.
                         !   'echam5'        : Echam5 like scheme
                         !   'digital'       : cloud/no cloud on total
                         !                     condensate
+                        !   'prognostic'    : prognostic cloud fraction
+                        !                     (Tiedtke 1993, IFS), MOLOCH
+                        !                     core and NoTo only
  icldmstrat =        0, ! Simulate stratocumulus clouds
  radiation_scheme = 'ccm', ! Radiation scheme
                         !   'ccm'   => CCM3 radiation (NCAR CCSM)
@@ -1008,6 +1011,9 @@ This namelist controls the cloud fraction algorithms.
                       ! 2 Xu-Krueger + area overlap (mass flux schemes)
  lsrfhack  = .false.  ! Surface radiation hack
  larcticcorr = .true. ! Vavrus and Waliser Arctic cloud correction
+ cldinhom  = 0.4,     ! Factor on the in-cloud water seen by the radiation
+                      ! (cloud inhomogeneity, Cahalan et al. 1994, plus
+                      ! tuning to CERES/MODIS); 1.0 for homogeneous clouds
  rcrit     = 13.5,    ! Mean critical radius ! 
  coef_ccn  = 2.5e+20, ! Coefficient determined by assuming a lognormal PMD
  abulk     = 0.9,     ! Bulk activation ratio
@@ -1193,7 +1199,7 @@ You are allowed here to tune the Holtslag PBL scheme selected above in
  lmoistn2 = .true.,  ! Use the moist Brunt-Vaisala frequency in cloudy
                    ! layers for the free atmosphere Richardson number
                    ! (Lenderink and Holtslag, 2004)
- lsctop = .true.,  ! Add the mixing driven by the radiative cooling
+ lsctop = .false., ! Add the mixing driven by the radiative cooling
                    ! at the top of boundary layer clouds (Lock et al.,
                    ! 2000, as in the GFS PBL)
  /

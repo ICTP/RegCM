@@ -24,7 +24,7 @@ module mod_cu_interface
     idi2ga, idynamic, iout1, iout2, jci1, jci2, jdi1, jdi1ga, jdi2, jdi2ga, &
     jout1, jout2, kz, myid, ntr
   use mod_runparams, only : clfrcv, dt, dtcum, dtsec, ichem, icup, icup_lnd, &
-    icup_ocn, ipptls, iqc, iqi, iqv, isocean, nqx, pc_physic, &
+    icup_ocn, ipptls, iqc, iqi, iqv, isocean, nqx, pc_physic, icldfrac, &
     pc_total, rcmtimer, syncro_cum
   use mod_memutil, only : assignpnt, getmem
   use mod_regcm_types, only : cum_2_mod, mod_2_cum
@@ -36,7 +36,8 @@ module mod_cu_interface
       init_mod_cumulus
   use mod_cu_common, only : cu_uten, cu_vten, cu_tten, cu_qten, &
       cu_prate, cu_ktop, cu_kbot, cu_cldfrc, cu_qdetr, cu_raincc, &
-      cu_convpr, cu_chiten, avg_ww, cu_srate, cu_cldlwc
+      cu_convpr, cu_chiten, avg_ww, cu_srate, cu_cldlwc, cu_adetr, &
+      cu_mfcon, cu_cfero
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
       pmean, nmctop
   use mod_cu_em, only : allocate_mod_cu_em, cupemandrv, cbmf2d
@@ -102,7 +103,7 @@ module mod_cu_interface
   subroutine init_cumulus
     use mod_atm_interface, only : aten, atm1, atm2, atms, ccn, cldfra, &
       cldlwc, convpr, crrate, heatrt, icumbot, icumtop, ktrop, mddom, mo_atm, &
-      pptc, q_detr, qdot, rain_cc, sfs, sptc, zpbl
+      pptc, q_detr, qdot, rain_cc, sfs, sptc, zpbl, a_detr, mfcon, cfero
     implicit none
     integer(ik4) :: i, j
     ! Scheme of each point, from the land categories of the domain: the
@@ -197,6 +198,11 @@ module mod_cu_interface
     call assignpnt(icumbot,c2m%kcumbot)
     if ( ichem == 1 ) call assignpnt(convpr,c2m%convpr)
     call assignpnt(q_detr,c2m%q_detr)
+    if ( icldfrac == 8 ) then
+      call assignpnt(a_detr,c2m%a_detr)
+      call assignpnt(mfcon,c2m%mfcon)
+      call assignpnt(cfero,c2m%cfero)
+    end if
     call assignpnt(rain_cc,c2m%rain_cc)
     call assignpnt(crrate,c2m%trrate)
     call init_mod_cumulus
@@ -302,6 +308,13 @@ module mod_cu_interface
         if ( any(icup == 5) .or. any(icup == 4) ) then
           !$acc kernels
           cu_qdetr(:,:,:) = d_zero
+          !$acc end kernels
+        end if
+        if ( any(icup == 5) .and. icldfrac == 8 ) then
+          !$acc kernels
+          cu_adetr(:,:,:) = d_zero
+          cu_mfcon(:,:,:) = d_zero
+          cu_cfero(:,:) = d_one
           !$acc end kernels
         end if
 
@@ -435,6 +448,27 @@ module mod_cu_interface
       if ( ipptls == 2 .and. (any(icup == 5) .or. any(icup == 4)) ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           c2m%q_detr(j,i,k) = cu_qdetr(j,i,k) * dt
+        end do
+      end if
+      ! Prognostic cloud fraction: cover detrained over the step and net
+      ! convective mass flux. Tiedtke gives the updraft condensate; for
+      ! Emanuel the detrained condensate is spread on a cover with an
+      ! assumed in-cloud water of 1 g/kg. No source from the other schemes.
+      if ( icldfrac == 8 ) then
+        do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+          if ( cuscheme(j,i) == 5 ) then
+            c2m%a_detr(j,i,k) = cu_adetr(j,i,k) * dt
+            c2m%mfcon(j,i,k) = cu_mfcon(j,i,k)
+            c2m%cfero(j,i) = cu_cfero(j,i)
+          else if ( cuscheme(j,i) == 4 ) then
+            c2m%a_detr(j,i,k) = cu_qdetr(j,i,k) * dt / 1.0e-3_rkx
+            c2m%mfcon(j,i,k) = d_zero
+            c2m%cfero(j,i) = d_one
+          else
+            c2m%a_detr(j,i,k) = d_zero
+            c2m%mfcon(j,i,k) = d_zero
+            c2m%cfero(j,i) = d_one
+          end if
         end do
       end if
       if ( any(icup == 5) ) then

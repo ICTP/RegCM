@@ -56,7 +56,7 @@ GROUPS = {
                  'irad', 'dtrad', 'dtabem', 'albland', 'scenario',
                  'cumulus', 'lgeos', 'ustarfix', 'cloud_fraction', 'ladvt',
                  'isplit', 'csplit', 'pbl_scheme', 'microphysics',
-                 'radiation_scheme', 'rrtmdir'],
+                 'radiation_scheme', 'rrtmdir', 'cldinhom'],
     'rrtmparam': ['inflgsw', 'iceflgsw', 'liqflgsw', 'inflglw', 'iceflglw',
                   'liqflglw', 'icld', 'irng', 'imcica'],
     'kfparam': ['kf_min_pef', 'kf_max_pef', 'kf_entrate', 'kf_dpp',

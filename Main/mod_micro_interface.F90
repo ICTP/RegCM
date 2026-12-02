@@ -24,9 +24,9 @@ module mod_micro_interface
   use mod_memutil, only : assignpnt, getmem
   use mod_mppparam, only : italk
   use mod_regcm_types, only : ik4, micro_2_mod, mod_2_micro, nogtom_stats
-  use mod_runparams, only : dt, hsigma, iaerosol, ibltyp, ichem, icldfrac, &
-    icldmstrat, icup, idiag, iindirect, ipptls, iqc, iqi, iqr, iqs, &
-    iqv, pc_physic, pc_total, rcmtimer, rhmax, rhmin, stats
+  use mod_runparams, only : cldinhom, dt, hsigma, iaerosol, ibltyp, ichem, &
+    icldfrac, icldmstrat, icup, idiag, iindirect, ipptls, iqc, iqi, iqr, &
+    iqs, iqv, pc_physic, pc_total, rcmtimer, rhmax, rhmin, stats
   use mod_micro_nogtom, only : allocate_mod_nogtom, init_nogtom, nogtom
   use mod_micro_wsm5, only : allocate_mod_wsm5, init_wsm5, wsm5
   use mod_micro_wsm7, only : allocate_mod_wsm7, init_wsm7, wsm7
@@ -54,22 +54,12 @@ module mod_micro_interface
   real(rkx), pointer, contiguous, dimension(:,:) :: rh0 => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: totc => null( )
 
-  integer(ik4), parameter :: nchi = 256
-  ! Allocate through getmem so GPU stdpar can access the table in managed mode.
-  real(rkx), pointer, contiguous, dimension(:) :: chis => null()
-  real(rkx), parameter :: xchi = nchi-1
-  real(rkx), parameter :: rchi = 1.0_rkx/xchi
-
-  logical, parameter :: do_cfscaling = .true.
-
   public :: rh0
 
   contains
 
   subroutine allocate_micro
     implicit none
-    integer(ik4) :: i
-    real(rkx) :: cf
     if ( ipptls == 2 ) then
       call allocate_mod_nogtom
 #ifdef DEBUG
@@ -119,17 +109,12 @@ module mod_micro_interface
     end if
     call getmem(rh0,jci1,jci2,ici1,ici2,'micro:rh0')
     call getmem(totc,jci1,jci2,ici1,ici2,1,kz,'micro:totc')
-    call getmem(chis,0,nchi-1,'micro:chis')
-    do i = 1, nchi
-      cf = real(i-1,rkx)*rchi
-      chis(i-1) = 0.97_rkx*exp(-((cf-0.098_rkx)**2)/0.0365_rkx)+0.255_rkx
-    end do
   end subroutine allocate_micro
 
   subroutine init_micro
     use mod_atm_interface, only : aten, atms, ccn, fcc, heatrt, mddom, &
       mo_atm, ncrrate, pptnc, q_detr, qdiag, rain_ls, rembc, remrat, &
-      rhcrit, sfs
+      rhcrit, sfs, a_detr, mfcon, cfero
     implicit none
 
     call assignpnt(mddom%ldmsk,mo2mc%ldmsk)
@@ -152,6 +137,14 @@ module mod_micro_interface
     call assignpnt(q_detr,mo2mc%qdetr)
     call assignpnt(fcc,mo2mc%cldf)
     call assignpnt(rhcrit,mo2mc%rhcrit)
+    if ( icldfrac == 8 ) then
+      ! Prognostic cloud fraction (MOLOCH only)
+      call assignpnt(a_detr,mo2mc%adetr)
+      call assignpnt(mfcon,mo2mc%mfcon)
+      call assignpnt(cfero,mo2mc%cfero)
+      call assignpnt(mo_atm%cfp,mo2mc%cfp)
+      call assignpnt(mo_atm%cfpten,mc2mo%cfpten)
+    end if
 
     call assignpnt(atms%qxb3d,mo2mc%qvn,iqv)
     call assignpnt(atms%qxb3d,mo2mc%qcn,iqc)
@@ -231,9 +224,8 @@ module mod_micro_interface
     implicit none
     real(rkx), pointer, contiguous, &
       dimension(:,:,:), intent(inout) :: cldlwc, cldfra
-    real(rkx) :: w1, w2, liq, ice, fcc_ls, cwc
+    real(rkx) :: w1, w2, liq, ice, fcc_ls, cwc, finh
     integer(ik4) :: i, j, k
-    integer(ik4) :: ichi
 
     if ( icldfrac == 3 ) then
       do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
@@ -286,6 +278,12 @@ module mod_micro_interface
             mc2mo%fcc(j,i,k) = 0.0_rkx
           end if
         end do
+      case (8)
+        ! Prognostic cloud fraction (Tiedtke 1993, IFS): the cover of the
+        ! start of the step, updated by the NoTo microphysics
+        do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+          mc2mo%fcc(j,i,k) = min(max(mo2mc%cfp(j,i,k),d_zero),d_one)
+        end do
       case default
         mc2mo%fcc = d_zero
         if ( myid == italk ) then
@@ -324,8 +322,12 @@ module mod_micro_interface
 
     !-----------------------------------------------------------------
     ! 2.  Combine large-scale and convective fraction and liquid water
-    !     to be passed into radiation.
+    !     to be passed into radiation. The in-cloud water is scaled by
+    !     cldinhom for the subgrid inhomogeneity of the cloud (plane
+    !     parallel albedo bias, Cahalan et al. 1994, JAS 51, 2434).
     !-----------------------------------------------------------------
+
+    finh = cldinhom
 
     if ( any(icup > 1) ) then
 #ifdef STDPAR_FIXED
@@ -362,13 +364,8 @@ module mod_micro_interface
             cldlwc(j,i,k) = 0.0_rkx
           end if
         end if
-        ! Scaling for CF
-        ! Implements CF scaling as in Liang GRL 32, 2005
-        ! doi: 10.1029/2004GL022301
-        if ( cldlwc(j,i,k) > 0.0_rkx .and. do_cfscaling ) then
-          ichi = int(cldfra(j,i,k)*xchi)
-          cldlwc(j,i,k) = cldlwc(j,i,k) * chis(ichi)
-        end if
+        ! Effective in-cloud water of the inhomogeneous cloud
+        cldlwc(j,i,k) = cldlwc(j,i,k) * finh
 #ifndef STDPAR_FIXED
       end do
       end do
@@ -381,14 +378,8 @@ module mod_micro_interface
         ! kg gq / kg dry air * kg dry air / m3 * 1000 = g qc / m3
         if ( cldfra(j,i,k) > lowcld ) then
           ! NOTE : IN CLOUD HERE IS NEEDED !!!
-          cldlwc(j,i,k) = totc(j,i,k)/cldfra(j,i,k)
-          ! Scaling for CF
-          ! Implements CF scaling as in Liang GRL 32, 2005
-          ! doi: 10.1029/2004GL022301
-          if ( do_cfscaling ) then
-            ichi = int(cldfra(j,i,k)*xchi)
-            cldlwc(j,i,k) = cldlwc(j,i,k) * chis(ichi)
-          end if
+          ! Effective in-cloud water of the inhomogeneous cloud
+          cldlwc(j,i,k) = finh * totc(j,i,k)/cldfra(j,i,k)
         else
           cldfra(j,i,k) = d_zero
           cldlwc(j,i,k) = d_zero

@@ -1525,7 +1525,7 @@ is then neutral, whereas the dry formula treats it as stable and suppresses
 the mixing inside clouds.  Momentum and heat have the same free atmosphere
 diffusivity (Prandtl number 1).
 
-With \verb=lsctop= (on by default) the turbulence driven by the longwave
+With \verb=lsctop= (off by default) the turbulence driven by the longwave
 cooling at the top of boundary layer clouds \citep{Lock_00} is added, with
 the formulation of the GFS scheme below.  It acts on a cloud layer (condensate
 at least $3.5\times10^{-5}$~kg~kg$^{-1}$) whose top is below 2500~m, with
@@ -2077,7 +2077,11 @@ lateral entrainment and detrainment rates. The downdraft originates at the
 level of minimum moist static energy within the cloud layer and is driven by
 the evaporation of precipitation. Precipitation is formed by a bulk
 auto-conversion of condensed water above a critical threshold, with the
-residual falling as rain or snow.
+residual falling as rain or snow. As in the IFS, the conversion rate
+(\texttt{rprc\_lnd}, \texttt{rprc\_ocn}) is increased by 30\% for the liquid
+phase and, below $-5^\circ$C, by the Bergeron-Findeisen enhancement up to the
+homogeneous freezing at $-38^\circ$C, which also lowers the threshold
+($3\times10^{-4}$ kg/kg over land and ocean).
 
 The convective precipitation is liquid or frozen with the liquid fraction of
 the saturation; above the melting level all of it falls as snow, with the
@@ -2329,9 +2333,20 @@ provided by the cumulus scheme where it computes it (Tiedtke), otherwise it is
 a temperature-based estimate. Both radiation schemes (CCM and RRTMG) see
 the merged cloud of each model layer, at full levels, where its in-cloud water
 path is at least 0.01~g\,m$^{-2}$, with the same ice fraction and effective
-radii. The scheme-weighted LWC is optionally scaled following the
-observational constraint of \citet{Liang_05} to account for the systematic
-relationship between cloud fraction and optical depth at the grid scale.
+radii. The scheme-weighted LWC is multiplied by the constant factor
+\texttt{cldinhom}, the effective water of an inhomogeneous
+cloud that gives the albedo of the plane-parallel cloud with the same
+mean optical depth \citep{Cahalan_94}; with 1 the cloud is homogeneous.
+The plane-parallel bias of a stratocumulus deck gives about 0.7
+\citep{Cahalan_94}, while cloud resolving simulations give 0.9 for a
+homogeneous stratocumulus and 0.4 for broken trade cumulus
+\citep{Baeuml_02}; the latter is also the factor of the thick clouds in
+the liquid water path dependent scaling of ECHAM5, which applies it to
+both the shortwave and the longwave transfer
+\citep{Roeckner_03,Baeuml_02}. The default 0.4 is the factor of the
+thick convective clouds, which dominate the cloud radiative effects,
+and brings them close to CERES and the cloud optical depth and water
+paths close to MODIS.
 The eight large-scale schemes, selected by the name given in brackets
 (internally the integer \texttt{icldfrac} from 0 to 7), are described
 below.\\
@@ -2453,6 +2468,44 @@ $10^{-2}$\,kg\,m$^{-2}$ (10\,g\,m$^{-2}$), and $FC = 0$ otherwise. This
 scheme is intended for process studies and idealized experiments rather than
 operational climate simulations.\\
 
+\item {\bf Prognostic (\texttt{prognostic}, \texttt{icldfrac}=8):} The cloud
+fraction $a$ is a prognostic variable \citep{tiedtke:93}, advected by the
+MOLOCH dynamical core and relaxed to zero in the lateral boundary zone, with
+the sources and sinks of the IFS cloud scheme computed in the NoTo
+microphysics (it requires \texttt{idynamic}=3 and \texttt{noto}). At each
+level, from the top, the cover of the start of the step is set to zero, with
+its condensate evaporated, if $a < 10^{-8}$ or $q_l+q_i < 10^{-8}$; then
+\begin{equation}
+  a^{n+1} = \min\left(1, \frac{a + A}{1 + B}\right), \qquad
+  a^{n+1} = 0 \ \textrm{if} \ a^{n+1} < 10^{-8},
+\end{equation}
+where the explicit term $A$ sums
+\begin{itemize}
+\item the cover detrained by the convection, the condensate detrained over
+the step divided by the updraft condensate of the level below (Tiedtke; for
+Emanuel an updraft condensate of 1\,g\,kg$^{-1}$ is assumed);
+\item the cover of the level above brought down by the subsidence
+compensating the net convective mass flux $M_c$ at the top of the layer,
+$M_c\,g\,\Delta t/\Delta p\,a_{k-1}^{n+1}$, if its cloud survives;
+\item the new cloud of the NoTo condensation in the clear part of the box
+(the formation of new clouds of the NoTo scheme below);
+\item the cover of a supersaturated box,
+$(1-a)\,[\alpha + (1-\alpha)\min(1,\Delta t/\tau_K)]$, with $\alpha$
+the liquid fraction of the mixed phase and $\tau_K = 3$\,h the time scale
+of the ice supersaturated clear air;
+\item minus the turbulent erosion \citep{Morcrette_12}: the condensate
+$\delta l = 0.333\,a(1-a)\,D\,\Delta t\,(q_s - q_e)$, with $q_e$ the
+humidity of the clear air and $D = 6\times10^{-6}$\,s$^{-1}$, multiplied by
+200 at the detraining levels of shallow and mid level convection with an
+estimated inversion strength \citep{Wood_06} below 10\,K and by 20 at those
+of deep convection, reduces the cover by $0.5\,\delta l$ over the in-cloud
+condensate,
+\end{itemize}
+and the implicit term $B = M_c^{k+1}\,g\,\Delta t/\Delta p$ is the
+subsidence to the level below. The evaporation of the cloud by the
+saturation deficit leaves the cover unchanged. The same cover is used by the
+microphysics, the radiation and the boundary layer.\\
+
 \end{enumerate}
 }
 
@@ -2460,9 +2513,8 @@ operational climate simulations.\\
 supplied to radiation is computed as a weighted combination of the
 grid-mean condensate $q_c$ (normalized by the large-scale cloud fraction)
 and a temperature-dependent parameterization for the convective part. The
-merged cloud fraction and LWC are optionally scaled following the
-observational constraint of \citet{Liang_05} to account for the systematic
-relationship between cloud fraction and optical depth at the grid scale.
+merged LWC is multiplied by \texttt{cldinhom} for the subgrid inhomogeneity
+of the cloud \citep{Cahalan_94,Baeuml_02}.
 
 \subsection{Microphysics Schemes}
 

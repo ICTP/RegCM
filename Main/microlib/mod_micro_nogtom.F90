@@ -79,6 +79,7 @@ module mod_micro_nogtom
                              auto_rate_klepi, rcldiff
   use mod_runparams, only : rkconv, skconv, rcovpmin, rpecons
   use mod_runparams, only : vfqs, vfqi
+  use mod_runparams, only : icldfrac
 
 #ifdef DEBUG
   use mod_runparams, only : stats
@@ -187,6 +188,13 @@ module mod_micro_nogtom
   real(rkx), pointer, contiguous, dimension(:,:,:) :: pverv
   real(rkx), pointer, contiguous, dimension(:,:,:) :: heatrt
   real(rkx), pointer, contiguous, dimension(:,:,:) :: fcc
+  ! Prognostic cloud fraction: cover detrained over the step, net
+  ! convective mass flux at the top of the layer, cover at the step end
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: cfdetr
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: cfmfc
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: cfnew
+  ! erosion factor of the detraining levels of the column
+  real(rkx), pointer, contiguous, dimension(:,:) :: cfero
   real(rkx), pointer, contiguous, dimension(:,:,:) :: remrat
   ! saturation mixing ratio with respect to water
   real(rkx), pointer, contiguous, dimension(:,:,:) :: qsliq
@@ -228,6 +236,15 @@ module mod_micro_nogtom
   real(rkx), parameter :: iceinit = 1.e-12_rkx
 #endif
   real(rkx), parameter :: activcf = 2.0_rkx*zerocf
+  ! Prognostic cloud fraction (IFS cloudsc): least cover and condensate of
+  ! a cloud, and time scale of the cover increase of ice supersaturated
+  ! clear air (IFS RAMIN, RLMIN, RKOOPTAU)
+  real(rkx), parameter :: ramin = 1.0e-8_rkx
+  real(rkx), parameter :: rlmin = 1.0e-8_rkx
+  real(rkx), parameter :: rkooptau = 10800.0_rkx
+  ! turbulent erosion coefficient (1/s) of the prognostic cloud fraction
+  ! (IFS RCLDIFF, Morcrette 2012 formulation)
+  real(rkx), parameter :: rcldiffp = 6.0e-6_rkx
   real(rkx), parameter :: maxsat  = 0.5_rkx
 
   real(rkx), parameter :: dens0 = 1.225_rkx ! kg m-3
@@ -253,6 +270,12 @@ module mod_micro_nogtom
     call getmem(pverv,1,kz,jci1,jci2,ici1,ici2,'cmicro:pverv')
     call getmem(heatrt,1,kz,jci1,jci2,ici1,ici2,'cmicro:heatrt')
     call getmem(fcc,1,kz,jci1,jci2,ici1,ici2,'cmicro:fcc')
+    if ( icldfrac == 8 ) then
+      call getmem(cfdetr,1,kz,jci1,jci2,ici1,ici2,'cmicro:cfdetr')
+      call getmem(cfmfc,1,kz,jci1,jci2,ici1,ici2,'cmicro:cfmfc')
+      call getmem(cfnew,1,kz,jci1,jci2,ici1,ici2,'cmicro:cfnew')
+      call getmem(cfero,jci1,jci2,ici1,ici2,'cmicro:cfero')
+    end if
     if ( ichem == 1 ) then
       call getmem(remrat,1,kz,jci1,jci2,ici1,ici2,'cmicro:remrat')
       if ( iaerosol == 1 .and. iindirect == 2 ) then
@@ -363,6 +386,10 @@ module mod_micro_nogtom
     real(rkx) :: totcond, qliqfrac, qicefrac, qicetot
     real(rkx) :: gdp, dtgdp, rdtgdp, alpha1, ldefr
     real(rkx) :: facl, faci, facw, corr, acond, zdl, infactor
+    ! prognostic cloud fraction: cover, explicit and implicit budget
+    ! terms, solution, cover and condensate of the level above
+    real(rkx) :: acov, cfsola, cfsolb, anew, anewm1, licm1
+    logical :: lprogcf, ltidy
     real(rkx) :: alfaw, phases, qexc, rhc, preclr, arg
     real(rkx) :: rexplicit, xlcondlim, tmpa, zrh, beta, beta1
     real(rkx) :: cond, dtdp, cdmax, tdiff, cons1, qvnew
@@ -431,6 +458,16 @@ module mod_micro_nogtom
       fcc(k,j,i) = mo2mc%cldf(j,i,k)
       rhcrit(k,j,i) = mo2mc%rhcrit(j,i,k)
     end do
+    lprogcf = ( icldfrac == 8 )
+    if ( lprogcf ) then
+      do concurrent ( k = 1:kz, j = jci1:jci2, i = ici1:ici2 )
+        cfdetr(k,j,i) = mo2mc%adetr(j,i,k)
+        cfmfc(k,j,i) = mo2mc%mfcon(j,i,k)
+      end do
+      do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+        cfero(j,i) = mo2mc%cfero(j,i)
+      end do
+    end if
 
     if ( lccn .and. associated(mo2mc%ccn) ) then
       do concurrent ( k = 1:kz, j = jci1:jci2, i = ici1:ici2 )
@@ -629,6 +666,8 @@ module mod_micro_nogtom
       pbot = pf(kzp1,j,i)
       covptot = d_zero
       covpclr = d_zero
+      anewm1 = d_zero
+      licm1 = d_zero
 
       ! Loop over levels
       !$acc loop seq
@@ -691,6 +730,19 @@ module mod_micro_nogtom
           qx0(n)  = qx(n,k,j,i)
           qxfg(n) = qx0(n)
         end do
+
+        ! Prognostic cloud fraction: cover of the start of the step, no
+        ! cloud with too small cover or condensate (the condensate is
+        ! evaporated below)
+        ltidy = .false.
+        acov = d_zero
+        cfsola = d_zero
+        cfsolb = d_zero
+        if ( lprogcf ) then
+          acov = fcc(k,j,i)
+          ltidy = ( qx0(iqql)+qx0(iqqi) < rlmin .or. acov < ramin )
+          if ( ltidy ) acov = d_zero
+        end if
 
         ldetr = ( abs(qdetr(k,j,i)) > activqx )
         totcond = qxfg(iqql)+qxfg(iqqi)
@@ -819,13 +871,13 @@ module mod_micro_nogtom
           ! Evaporate very small amounts of liquid and ice
           !------------------------------------------------
 
-          if ( qx0(iqql) < activqx ) then
+          if ( qx0(iqql) < activqx .or. ltidy ) then
             qsexp(iqqv,iqql) = qsexp(iqqv,iqql) + qx0(iqql)
             qsexp(iqql,iqqv) = qsexp(iqql,iqqv) - qx0(iqql)
             qxfg(iqql) = qxfg(iqql) - qx0(iqql)
             qxfg(iqqv) = qxfg(iqqv) + qx0(iqql)
           end if
-          if ( qx0(iqqi) < activqx ) then
+          if ( qx0(iqqi) < activqx .or. ltidy ) then
             qsexp(iqqv,iqqi) = qsexp(iqqv,iqqi) + qx0(iqqi)
             qsexp(iqqi,iqqv) = qsexp(iqqi,iqqv) - qx0(iqqi)
             qxfg(iqqi) = qxfg(iqqi) - qx0(iqqi)
@@ -914,6 +966,12 @@ module mod_micro_nogtom
           ! e < esi, because for e > esi ice still present
           subsat = min((qxfg(iqqv)-facl*qsmixv)*corqsmix,d_zero)
           if ( supsat > dlowval ) then
+            ! Prognostic cloud fraction: the supersaturated box becomes
+            ! cloudy, the ice clear air on the Koop time scale
+            if ( lprogcf .and. acov < d_one-ramin ) then
+              cfsola = cfsola + (d_one-acov) * &
+                (alfaw + (d_one-alfaw)*min(dt/rkooptau,d_one))
+            end if
             if ( ltkgthomo ) then
               ! turn supersaturation into liquid water
               qsexp(iqql,iqqv) = qsexp(iqql,iqqv) + supsat
@@ -1002,6 +1060,23 @@ module mod_micro_nogtom
 #endif
           end if
 
+          !------------------------------------------------------------------
+          ! Prognostic cloud fraction: convective sources and sinks
+          !------------------------------------------------------------------
+          ! Detrained cover (detrained condensate over the updraft
+          ! condensate, IFS cloudsc 3.2) and subsidence compensating the
+          ! convective mass flux: cover from the layer above if its cloud
+          ! survives, implicit sink to the layer below (IFS cloudsc 3.3).
+          if ( lprogcf ) then
+            cfsola = cfsola + cfdetr(k,j,i)
+            if ( k > 1 .and. licm1 > rlmin ) then
+              cfsola = cfsola + max(cfmfc(k,j,i),d_zero)*dtgdp*anewm1
+            end if
+            if ( k < kz ) then
+              cfsolb = cfsolb + max(cfmfc(k+1,j,i),d_zero)*dtgdp
+            end if
+          end if
+
           !---------------------------------------
           ! EROSION OF CLOUDS BY TURBULENT MIXING
           !--------------------------------------
@@ -1009,9 +1084,26 @@ module mod_micro_nogtom
           ! mixing (IBID., EQU. 30) rcldiff = 1.0e-6_rkx
           ldifdt = rcldiff*dt
           if ( totcond > activqx ) then
-            leros = ccover * ldifdt * max(qsmixv-qxfg(iqqv),d_zero)
+            if ( lprogcf ) then
+              ! Prognostic cloud fraction: IFS cloudsc 3.4 (Morcrette,
+              ! 2012), proportional to a(1-a) and to the saturation
+              ! deficit of the clear air, enhanced at the detraining
+              ! levels of convection; the cover decreases half as fast
+              ! as the condensate.
+              ldifdt = rcldiffp*dt
+              if ( cfdetr(k,j,i) > d_zero ) ldifdt = ldifdt*cfero(j,i)
+              qexc = max((qxfg(iqqv)-acov*qsmixv) / &
+                         max(d_one-acov,dlowval),d_zero)
+              leros = 0.333_rkx*acov*(d_one-acov)*ldifdt * &
+                      max(qsmixv-qexc,d_zero)
+            else
+              leros = ccover * ldifdt * max(qsmixv-qxfg(iqqv),d_zero)
+            end if
             leros = min(leros,evaplimmix)
             leros = min(leros,totcond)
+            if ( lprogcf ) then
+              cfsola = cfsola - d_half*leros*acov/totcond
+            end if
             facl = qliqfrac*leros
             faci = qicefrac*leros
             qsexp(iqql,iqqv) = qsexp(iqql,iqqv) - facl
@@ -1181,6 +1273,10 @@ module mod_micro_nogtom
                   chng = min(chng,xlcondlim)
                 end if
                 chng = max(chng,d_zero)
+                ! Prognostic cloud fraction: new cloud cover
+                if ( lprogcf .and. chng >= rlmin ) then
+                  cfsola = cfsola + acond
+                end if
                 !-------------------------------------------------------------
                 ! all increase goes into liquid unless so cold cloud
                 ! homogeneously freezes
@@ -1789,6 +1885,18 @@ module mod_micro_nogtom
             ttendc(k,j,i) = ttendc(k,j,i)+wlhsocp*(chng-fluxq)*rdt
           end if
         end do
+
+        !------------------------------------------------------------------
+        ! Prognostic cloud fraction: implicit solution (IFS cloudsc 5.1)
+        !------------------------------------------------------------------
+        if ( lprogcf ) then
+          anew = (acov + cfsola)/(d_one + cfsolb)
+          anew = min(anew,d_one)
+          if ( anew < ramin ) anew = d_zero
+          cfnew(k,j,i) = anew
+          anewm1 = anew
+          licm1 = qxn(iqql) + qxn(iqqi)
+        end if
       end do  ! kz : end of vertical loop
 #ifndef STDPAR_FIXED
       end do
@@ -1802,6 +1910,12 @@ module mod_micro_nogtom
       do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
         mc2mo%tten(j,i,k) = ttendc(k,j,i)
       end do
+      if ( lprogcf ) then
+        ! Cover tendency from the advected cover of the step start
+        do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+          mc2mo%cfpten(j,i,k) = (cfnew(k,j,i) - mo2mc%cfp(j,i,k))*rdt
+        end do
+      end if
     else
       !
       ! Couple tendencies with pressure

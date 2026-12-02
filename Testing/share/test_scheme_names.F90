@@ -48,6 +48,8 @@ program test_scheme_names
     'cloud xu-randall')
   call check(scheme_code('cloud_fraction','digital',msg) == 7, &
     'cloud digital')
+  call check(scheme_code('cloud_fraction','prognostic',msg) == 8, &
+    'cloud prognostic')
   call check(scheme_code('radiation','ccm',msg) == 0,'radiation ccm')
   call check(scheme_code('radiation','rrtmg',msg) == 1,'radiation rrtmg')
   ! case, separators, blanks and aliases

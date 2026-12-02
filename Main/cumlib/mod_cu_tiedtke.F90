@@ -27,12 +27,13 @@ module mod_cu_tiedtke
   use mod_cu_common, only : avg_ww, cu_chiten, cu_cldfrc, cu_cldlwc, &
     cu_cloud_fraction, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qdetr, &
     cu_qten, cu_raincc, cu_srate, cu_tten, cu_uten, cu_vten, cuscheme, &
-    total_precip_points
+    total_precip_points, cu_adetr, cu_mfcon, cu_cfero
 #ifdef DEBUG
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
   use mod_runparams, only : iqc, iqv, iqi, dx, ichem, iaerosol, &
          iindirect, ipptls, ichcumtra, rcmtimer, icup, dtcum, io3
+  use mod_runparams, only : icldfrac
   use mod_runparams, only : k2_const, kfac_deep, kfac_shal, iconvcf
   use mod_runparams, only : rcrit
   use mod_runparams, only : entrdd, entshalp, entrpen_lnd, entrpen_ocn
@@ -110,7 +111,7 @@ module mod_cu_tiedtke
   real(rkx), pointer, contiguous, dimension(:) :: prsfc, pssfc, &
         ptopmax, xphfx, xpqfx, xpzpbl, xpust
   real(rkx), pointer, contiguous, dimension(:,:) :: ptte, pvom, pvol, pqte, &
-        pxlte, pverv, pmfu, xpg, xpgh, plu, pwu
+        pxlte, pverv, pmfu, xpg, xpgh, plu, pwu, pmfd
   integer(ik4), pointer, contiguous, dimension(:) :: kctop, kcbot
   integer(ik4) :: nipoi
   integer(ik4), pointer, contiguous, dimension(:) :: imap, jmap
@@ -174,6 +175,7 @@ module mod_cu_tiedtke
     call getmem(pxlte,1,nipoi,1,kz,'mod_cu_tiedtke:pxlte')
     call getmem(pverv,1,nipoi,1,kz,'mod_cu_tiedtke:pverv')
     call getmem(pmfu,1,nipoi,1,kz,'mod_cu_tiedtke:pmfu')
+    call getmem(pmfd,1,nipoi,1,kz,'mod_cu_tiedtke:pmfd')
     call getmem(plu,1,nipoi,1,kz,'mod_cu_tiedtke:plu')
     call getmem(pwu,1,nipoi,1,kz,'mod_cu_tiedtke:pwu')
     call getmem(xpg,1,nipoi,1,kz,'mod_cu_tiedtke:xpg')
@@ -349,13 +351,14 @@ module mod_cu_tiedtke
     end do
     do concurrent ( ii = 1:nipoi, k = 1:kz )
       pmfu(ii,k) = d_zero
+      pmfd(ii,k) = d_zero
     end do
 
     call cucall(nipoi,nipoi,kz,kzp1,kzm1,ilab,ntr,pxtm1,pxtte,ptm1,   &
                 pqm1,pum1,pvm1,pxlm1,pxim1,ptte,pqte,pvom,pvol,pxlte, &
                 pxite,pverv,pxtec,pqtec,xphfx,xpqfx,papp1,paphp1,xpg, &
                 xpgh,prsfc,pssfc,pmflxr,pmfu,plu,zlude,ktype,ldland,  &
-                kctop,kcbot,ptopmax,pccn,zcvrout,pwu)
+                kctop,kcbot,ptopmax,pccn,zcvrout,pwu,pmfd)
     !
     ! postprocess some fields including precipitation fluxes
     !
@@ -413,6 +416,37 @@ module mod_cu_tiedtke
         cu_raincc(j,i,k) = pmflxr(ii,k)
       end if
     end do
+    if ( icldfrac == 8 ) then
+      ! Prognostic cloud fraction (IFS cloudsc): cover detrained by the
+      ! updraft, the detrained condensate over the updraft condensate of
+      ! the level below [1/s], and the net convective mass flux at the
+      ! top interface of the layer [kg m-2 s-1].
+      do concurrent ( ii = 1:nipoi )
+        if ( ktype(ii) > 0 ) then
+          i = imap(ii)
+          j = jmap(ii)
+          if ( ktype(ii) == 1 ) then
+            cu_cfero(j,i) = 20.0_rkx
+          else if ( column_eis(ii) < 10.0_rkx ) then
+            cu_cfero(j,i) = 200.0_rkx
+          else
+            cu_cfero(j,i) = d_one
+          end if
+        end if
+      end do
+      do concurrent ( ii = 1:nipoi, k = 1:kz )
+        if ( ktype(ii) > 0 ) then
+          i = imap(ii)
+          j = jmap(ii)
+          cu_mfcon(j,i,k) = pmfu(ii,k) + pmfd(ii,k)
+          if ( k < kz ) then
+            if ( zlude(ii,k) > d_zero .and. plu(ii,k+1) > 1.0e-14_rkx ) then
+              cu_adetr(j,i,k) = cu_qdetr(j,i,k)/plu(ii,k+1)
+            end if
+          end if
+        end if
+      end do
+    end if
     if ( idynamic == 3 ) then
       do concurrent ( ii = 1:nipoi, k = 1:kz )
         if ( ktype(ii) > 0 ) then
@@ -530,6 +564,43 @@ module mod_cu_tiedtke
 
   end subroutine tiedtkedrv
   !
+  ! Estimated inversion strength (K) of the column ii (Wood and
+  ! Bretherton, 2006, J. Climate 19, 6425): lower tropospheric stability
+  ! between the lowest level and 700 hPa minus the moist adiabatic lapse
+  ! rate at 850 hPa times the depth from the lifting condensation level
+  ! (125 m per K of dew point depression) to 700 hPa.
+  !
+  pure real(rkx) function column_eis(ii) result(eis)
+    !$acc routine seq
+    implicit none
+    integer(ik4), intent(in) :: ii
+    integer(ik4) :: k, k7
+    real(rkx) :: t0, p0, q0, t7, p7, th0, th7, tm, es, qs, gm, e0, x, td
+    real(rkx) :: zlcl
+    k7 = 1
+    do k = 2, kz
+      if ( abs(papp1(ii,k)-70000.0_rkx) < &
+           abs(papp1(ii,k7)-70000.0_rkx) ) k7 = k
+    end do
+    t0 = ptm1(ii,kz)
+    p0 = papp1(ii,kz)
+    q0 = max(pqm1(ii,kz),1.0e-6_rkx)
+    t7 = ptm1(ii,k7)
+    p7 = papp1(ii,k7)
+    th0 = t0*(1.0e5_rkx/p0)**(rgas/cpd)
+    th7 = t7*(1.0e5_rkx/p7)**(rgas/cpd)
+    tm = d_half*(t0+t7)
+    es = 611.2_rkx*exp(17.67_rkx*(tm-tzero)/(tm-29.65_rkx))
+    qs = ep2*es/(85000.0_rkx-es)
+    gm = egrav/cpd*(d_one-(d_one+wlhv*qs/(rgas*tm)) / &
+         (d_one+wlhv*wlhv*qs/(cpd*rwat*tm*tm)))
+    e0 = q0*p0/(ep2+(d_one-ep2)*q0)
+    x = log(max(e0,d_one)/611.2_rkx)
+    td = tzero + 243.5_rkx*x/(17.67_rkx-x)
+    zlcl = 125.0_rkx*max(t0-td,d_zero)
+    eis = (th7-th0) - gm*((xpg(ii,k7)-xpg(ii,kz))*regrav-zlcl)
+  end function column_eis
+  !
   ! - MASTER ROUTINE - PROVIDES INTERFACE FOR:
   !        *CUMASTRX* (CUMULUS PARAMETERIZATION)
   !
@@ -541,7 +612,7 @@ module mod_cu_tiedtke
                     ptte,pqte,pvom,pvol,pxlte,pxite,pverv,pxtec, &
                     pqtec,pshfla,pqhfla,papp1,paphp1,pgeo,pgeoh, &
                     prsfc,pssfc,pmflxr,pmfu,plu,zlude,ktype,     &
-                    ldland,kctop,kcbot,ptopmax,pccn,zcvrout,pwu)
+                    ldland,kctop,kcbot,ptopmax,pccn,zcvrout,pwu,pmfd)
     implicit none
     integer(ik4), intent(in) :: kbdim, klev, klevm1, klevp1, kproma, ktrac
     integer(ik4), dimension(kbdim,klev), intent(inout) :: ilab
@@ -554,6 +625,8 @@ module mod_cu_tiedtke
     real(rkx), dimension(kbdim,klev), intent(in) :: papp1, pgeo,   &
            pqm1, pqtec, ptm1, pum1, pverv, pvm1, pxim1, pxlm1, pxtec, pccn
     real(rkx), dimension(kbdim,klev), intent(out) :: zlude, plu, pwu
+    ! downdraft mass flux (negative) at the top of the layer
+    real(rkx), dimension(kbdim,klev), intent(out) :: pmfd
     real(rkx), dimension(kbdim), intent(in) :: pqhfla, pshfla
     real(rkx), dimension(kbdim), intent(inout) :: prsfc, pssfc
     real(rkx), dimension(kbdim), intent(inout) :: ptopmax
@@ -563,7 +636,7 @@ module mod_cu_tiedtke
     integer(ik4), dimension(kbdim) :: itopec2
     integer(ik4) :: ilevmin, jk, jl, jt
     logical, dimension(kbdim) :: locum
-    real(rkx), dimension(kbdim,klev) :: zmfd, zqp1, zqu, &
+    real(rkx), dimension(kbdim,klev) :: zqp1, zqu, &
       zqude, ztp1, ztu, zup1, zvp1, zxp1, zcvrout
     real(rkx), dimension(kbdim) :: zrain, ztopmax
     integer(ik4), dimension(kbdim) :: kbotsc
@@ -679,7 +752,7 @@ module mod_cu_tiedtke
                   zup1,zvp1,zxp1,pverv,pqhfl,pahfs,papp1,paphp1, &
                   pgeo,pgeoh,ptte,pqte,pvom,pvol,pxlte,pxite,    &
                   locum,ktype,kcbot,kctop,kbotsc,ldsc,ztu,zqu,   &
-                  plu,pmflxr,pmflxs,zrain,pmfu,zmfd,zlude,       &
+                  plu,pmflxr,pmflxs,zrain,pmfu,pmfd,zlude,       &
                   pmfude_rate,pmfdde_rate,pcape,ktrac,pxtm1,     &
                   pxtte,pccn,zcvrout,pwu)
     !$acc kernels
@@ -1670,6 +1743,8 @@ module mod_cu_tiedtke
                    zvi, zvv, zvw, zwu, zco, arg, entrpen
       real(rkx) :: change, zxs, zxe
       logical, dimension(np) :: llklab
+      ! Homogeneous freezing: end of the Bergeron-Findeisen range
+      real(rkx), parameter :: rticecu = tzero - 38.0_rkx
       !----------------------
       ! 1. Specify parameters
       ! ---------------------
@@ -1973,7 +2048,7 @@ module mod_cu_tiedtke
                 end if
               else
                 if ( ldland(n) ) then
-                  dnoprc = 5.e-4_rkx
+                  dnoprc = 3.e-4_rkx
                   prcdgw = rprc_lnd*regrav
                 else
                   dnoprc = 3.e-4_rkx
@@ -1982,9 +2057,12 @@ module mod_cu_tiedtke
               end if
               if ( lu(n,k) > dnoprc ) then
                 zwu = min(15.0_rkx,sqrt(d_two*max(0.1_rkx,kineu(n,k+1))))
-                prcon = prcdgw/(0.75_rkx*zwu)
-                ! Parameters for bergeron-findeisen process (T < -5C)
-                zdt = min(rtber-rtice,max(rtber-tu(n,k),d_zero))
+                ! Conversion increased by 30% for the liquid phase
+                zco = d_one + 0.3_rkx*xalpha(tu(n,k))
+                prcon = prcdgw/(0.75_rkx*zwu)*zco
+                ! Parameters for bergeron-findeisen process (T < -5C),
+                ! enhancement up to the homogeneous freezing (-38C)
+                zdt = min(rtber-rticecu,max(rtber-tu(n,k),d_zero))
                 cbf = d_one + cprc2*sqrt(zdt)
                 zco = prcon*cbf
                 lcrit = dnoprc/cbf

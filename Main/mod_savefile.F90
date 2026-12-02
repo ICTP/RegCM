@@ -28,9 +28,10 @@ module mod_savefile
     myid, ncfilter, ncfilter_nparams, ncfilter_params, ndpmax, nnsg, ntr, &
     num_soil_layers, prestr, pthsep
   use mod_runparams, only : declin, do_parallel_save, do_restore_sst, &
-    iaerosol, ibltyp, ichdrdepo, ichecold, ichem, iclimao3, icup, idcsst, &
-    ifupr, iindirect, ioasiscpl, iocncpl, ipptls, irrtm, iseaice, &
-    islab_ocean, iwavcpl, lakemod, nqx, nsplit, rcmtimer, solcon, stepcount
+    iaerosol, ibltyp, ichdrdepo, ichecold, ichem, icldfrac, iclimao3, &
+    icup, idcsst, ifupr, iindirect, ioasiscpl, iocncpl, ipptls, irrtm, &
+    iseaice, islab_ocean, iwavcpl, lakemod, nqx, nsplit, rcmtimer, solcon, &
+    stepcount
   use mod_mpmessage, only : fatal
   use mod_mppparam, only : get_cartcomm, iocpu, ncout_mpi_info
   use mod_memutil, only : getmem
@@ -104,6 +105,8 @@ module mod_savefile
       atm_t_io => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
       atm_tke_io => null( )
+  real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
+      atm_cfp_io => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:,:,:) :: &
       atm_qx_io => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:) :: ps_io => null( )
@@ -276,6 +279,9 @@ module mod_savefile
         if ( ibltyp == 2 ) then
           call getmem(atm_tke_io,jce1,jce2,ice1,ice2,1,kzp1,'atm_tke_io')
         end if
+        if ( icldfrac == 8 ) then
+          call getmem(atm_cfp_io,jce1,jce2,ice1,ice2,1,kz,'atm_cfp_io')
+        end if
         call getmem(ps_io,jce1,jce2,ice1,ice2,'ps_io')
       else
         call getmem(atm1_u_io,jde1,jde2,ide1,ide2,1,kz,'atm1_u_io')
@@ -425,6 +431,10 @@ module mod_savefile
           if ( ibltyp == 2 ) then
             call getmem(atm_tke_io,jcross1,jcross2, &
                           icross1,icross2,1,kzp1,'atm_tke_io')
+          end if
+          if ( icldfrac == 8 ) then
+            call getmem(atm_cfp_io,jcross1,jcross2, &
+                          icross1,icross2,1,kz,'atm_cfp_io')
           end if
           call getmem(ps_io,jcross1,jcross2,icross1,icross2,'ps_io')
         else
@@ -622,6 +632,9 @@ module mod_savefile
       call mygetvar(ncid,'atm_qx',atm_qx_io)
       if ( ibltyp == 2 ) then
         call mygetvar(ncid,'atm_tke',atm_tke_io)
+      end if
+      if ( icldfrac == 8 ) then
+        call mygetvar(ncid,'atm_cfp',atm_cfp_io)
       end if
       call mygetvar(ncid,'ps',ps_io)
     else
@@ -865,6 +878,10 @@ module mod_savefile
         wrkdim(3) = dimids(idkf)
         call savedefvar(ncid,'atm_tke',regcm_vartype,wrkdim,1,3,varids,ivcc)
       end if
+      if ( icldfrac == 8 ) then
+        wrkdim(3) = dimids(idkh)
+        call savedefvar(ncid,'atm_cfp',regcm_vartype,wrkdim,1,3,varids,ivcc)
+      end if
       call savedefvar(ncid,'ps',regcm_vartype,wrkdim,1,2,varids,ivcc)
     else
       wrkdim(1) = dimids(idjdot)
@@ -1107,6 +1124,9 @@ module mod_savefile
       call myputvar(ncid,'atm_qx',atm_qx_io,varids,ivcc)
       if ( ibltyp == 2 ) then
         call myputvar(ncid,'atm_tke',atm_tke_io,varids,ivcc)
+      end if
+      if ( icldfrac == 8 ) then
+        call myputvar(ncid,'atm_cfp',atm_cfp_io,varids,ivcc)
       end if
       call myputvar(ncid,'ps',ps_io,varids,ivcc)
     else

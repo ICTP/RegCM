@@ -76,7 +76,7 @@ program scm_holtslag
   ricr_lnd = 0.250_rkx
   zhnew_fac = 0.25_rkx
   lmoistn2 = .true.
-  lsctop = .true.
+  lsctop = .false.
 
   nmlfile = 'scm_holtslag.in'
   if ( command_argument_count( ) > 0 ) call get_command_argument(1,nmlfile)
