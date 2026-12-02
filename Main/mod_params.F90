@@ -2865,8 +2865,10 @@ module mod_params
           '  Rain evaporation (rpecons)        : ', rpecons
         write(stdout,'(a,es11.4)') &
           '  Cloud diffusion (rcldiff)         : ', rcldiff
-        write(stdout,'(a,es11.4)') &
-          '  Cloud cover erosion (rcldiffp)    : ', rcldiffp
+        if ( icldfrac == 8 ) then
+          write(stdout,'(a,es11.4)') &
+            '  Cloud cover erosion (rcldiffp)    : ', rcldiffp
+        end if
       end if
     end if
     !
