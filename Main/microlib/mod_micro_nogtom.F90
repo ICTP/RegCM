@@ -372,7 +372,7 @@ module mod_micro_nogtom
     real(rkx) :: availq, sinksum, sinkrat
     ! for sedimentation source/sink terms
     real(rkx), dimension(mxqx) :: fallsrce, fallsink
-    real(rkx), dimension(mxqx) :: convsrce
+    real(rkx), dimension(mxqx) :: convsrce, convsink
     ! n x n matrix storing the LHS of implicit solver
     real(rkx), dimension(mxqx,mxqx) :: qlhs
     ! explicit sources and sinks "q s exp"=q source explicit
@@ -387,8 +387,9 @@ module mod_micro_nogtom
     real(rkx) :: totcond, qliqfrac, qicefrac, qicetot
     real(rkx) :: gdp, dtgdp, rdtgdp, alpha1, ldefr
     real(rkx) :: facl, faci, facw, corr, acond, zdl, infactor
-    ! prognostic cloud fraction: cover, budget terms, solution
-    real(rkx) :: acov, cfsola, anew
+    ! prognostic cloud fraction: cover, explicit and implicit budget
+    ! terms, solution, cover and liquid of the level above, mass fluxes
+    real(rkx) :: acov, cfsola, cfsolb, anew, anewm1, qlm1, smfa, smfb
     logical :: lprogcf, ltidy
     real(rkx) :: alfaw, phases, qexc, rhc, preclr, arg
     real(rkx) :: rexplicit, xlcondlim, tmpa, zrh, beta, beta1
@@ -648,10 +649,12 @@ module mod_micro_nogtom
     !
 #ifdef STDPAR_FIXED
     do concurrent ( j = jci1:jci2, i = ici1:ici2 ) &
-      local(fallsrce,fallsink,convsrce,vqx,qlhs,qsexp,qsimp,qx0,qxfg,qxn)
+      local(fallsrce,fallsink,convsrce,convsink,vqx,qlhs,qsexp,qsimp, &
+            qx0,qxfg,qxn)
 #else
     !$acc parallel loop collapse(2) gang vector &
-    !$acc     private(fallsrce,fallsink,convsrce,vqx,qlhs,qsexp,qsimp, &
+    !$acc     private(fallsrce,fallsink,convsrce,convsink,vqx,qlhs, &
+    !$acc             qsexp,qsimp, &
     !$acc             qx0,qxfg,qxn)
     do i = ici1, ici2
     do j = jci1, jci2
@@ -666,6 +669,8 @@ module mod_micro_nogtom
       pbot = pf(kzp1,j,i)
       covptot = d_zero
       covpclr = d_zero
+      anewm1 = d_zero
+      qlm1 = d_zero
 
       ! Loop over levels
       !$acc loop seq
@@ -679,6 +684,7 @@ module mod_micro_nogtom
           fallsrce(n) = d_zero
           fallsink(n) = d_zero
           convsrce(n) = d_zero
+          convsink(n) = d_zero
         end do
 
         !-------------------------------------------------------
@@ -735,6 +741,7 @@ module mod_micro_nogtom
         ltidy = .false.
         acov = d_zero
         cfsola = d_zero
+        cfsolb = d_zero
         if ( lprogcf ) then
           acov = fcc(k,j,i)
           ltidy = ( qx0(iqql)+qx0(iqqi) < rlmin .or. acov < ramin )
@@ -1065,12 +1072,26 @@ module mod_micro_nogtom
           ! Prognostic cloud fraction: convective sources and sinks
           !------------------------------------------------------------------
           ! Detrained cover (detrained condensate over the updraft
-          ! condensate, IFS cloudsc 3.2). The cover is not moved by the
-          ! subsidence compensating the convective mass flux (IFS
-          ! cloudsc 3.3), as the convection does not move the condensate:
-          ! the cover would reach the surface below the shallow clouds.
+          ! condensate, IFS cloudsc 3.2). The subsidence compensating the
+          ! convective mass flux moves the cover and the cloud liquid
+          ! (not the falling species) together: source from the layer
+          ! above, implicit sink to the layer below (IFS cloudsc 3.3).
           if ( lprogcf ) then
             cfsola = cfsola + cfdetr(k,j,i)
+            if ( k > 1 ) then
+              smfa = max(cfmfc(k,j,i),d_zero)*dtgdp
+              convsrce(iqql) = convsrce(iqql) + smfa*qlm1
+              qsexp(iqql,iqql) = qsexp(iqql,iqql) + smfa*qlm1
+              qxfg(iqql) = qxfg(iqql) + smfa*qlm1
+              if ( qlm1 > rlmin ) then
+                cfsola = cfsola + smfa*anewm1
+              end if
+            end if
+            if ( k < kz ) then
+              smfb = max(cfmfc(k+1,j,i),d_zero)*dtgdp
+              convsink(iqql) = smfb
+              cfsolb = cfsolb + smfb
+            end if
           end if
 
           !---------------------------------------
@@ -1839,7 +1860,7 @@ module mod_micro_nogtom
           do jn = 1, nqx
             ! Diagonals: microphysical sink terms+transport
             if ( jn == n ) then
-              qlhs(jn,n) = d_one + fallsink(n)
+              qlhs(jn,n) = d_one + fallsink(n) + convsink(n)
               !$acc loop seq
               do jo = 1, nqx
                 qlhs(jn,n) = qlhs(jn,n) + qsimp(jo,jn)
@@ -1891,7 +1912,8 @@ module mod_micro_nogtom
           ! Generalized precipitation flux
           ! this will be the source for the k
           ! Calculate fluxes in and out of box for conservation of TL
-          fluxq = convsrce(n) + fallsrce(n) - fallsink(n)*qxn(n)
+          fluxq = convsrce(n) + fallsrce(n) - &
+                  (fallsink(n)+convsink(n))*qxn(n)
           ! Calculate the water variables tendencies
           qxtendc(n,k,j,i) = qxtendc(n,k,j,i) + chng*rdt
           ! Calculate the temperature tendencies
@@ -1903,13 +1925,15 @@ module mod_micro_nogtom
         end do
 
         !------------------------------------------------------------------
-        ! Prognostic cloud fraction: solution (IFS cloudsc 5.1)
+        ! Prognostic cloud fraction: implicit solution (IFS cloudsc 5.1)
         !------------------------------------------------------------------
         if ( lprogcf ) then
-          anew = acov + cfsola
+          anew = (acov + cfsola)/(d_one + cfsolb)
           anew = min(anew,d_one)
           if ( anew < ramin ) anew = d_zero
           cfnew(k,j,i) = anew
+          anewm1 = anew
+          qlm1 = qxn(iqql)
         end if
       end do  ! kz : end of vertical loop
 #ifndef STDPAR_FIXED

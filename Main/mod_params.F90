@@ -489,7 +489,7 @@ module mod_params
     auto_rate_khair = 0.355_rkx
     auto_rate_kessl = 1.e-3_rkx
     auto_rate_klepi = 0.5e-3_rkx
-    rkconv = 0.833e-4_rkx ! 1.0/12000.0
+    rkconv = 0.5e-4_rkx ! 1.0/20000.0
     skconv = 1.0e-3_rkx
     rcldiff = 1.0e-6_rkx
     rcldiffp = 6.0e-6_rkx
