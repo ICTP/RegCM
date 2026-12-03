@@ -1148,10 +1148,10 @@ module mod_clm_snicar
             write (stderr,"(a,a)") &
                "SNICAR ERROR: Energy conservation at : ", &
                        trim(rcmtimer%str( ))
-#endif
-            write (stderr,"(a,e14.7,i6,a,i6)") &
+            write (stderr,"(a,e14.7,a,i6)") &
                "SNICAR ERROR: Energy conservation error of : ", energy_sum, &
                " at column: ", c_idx
+#endif
 #ifndef OPENACC
             call fatal(__FILE__,__LINE__,'clm now stopping')
 #else
