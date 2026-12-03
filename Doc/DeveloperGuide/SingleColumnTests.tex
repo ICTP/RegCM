@@ -208,7 +208,29 @@ and the rain with the budget precipitation
 $E + (c_p/L)\int Q_2\,dp/g$, with the assumed evaporation $E$. It
 prints the mean, standard deviation and correlation over the soundings of
 the rain, the correlation and root mean square difference of $H$ and $D$
-over all soundings and levels, and the mean profiles. \code{make check}
+over all soundings and levels, and the mean profiles. It also prints the
+column integrals (W~m$^{-2}$) of $Q_1-Q_R$, $Q_2$, $H$ and $D$, the
+precipitation of the heat side of the budget,
+$(\int (Q_1-Q_R)\,c_p\,dp/g - SH)/L$, and the residuals of the scheme:
+the frozen moist static energy
+$\int (c_p\,\partial T/\partial t + L_v\,\partial q/\partial t -
+L_f\,\partial q_i/\partial t)\,dp/g - L_f\,P_s$ ($P_s$ the snow at
+the surface) and the water
+$\int (\partial q/\partial t + \partial q_c/\partial t +
+\partial q_i/\partial t)\,dp/g + P$, the tendencies of the mixing ratios
+integrated over the mass of dry air.
+
+Two properties of the test limit what it measures. The observed budget does
+not close with the assumed surface fluxes: over the 161 soundings
+$\langle Q_1-Q_R\rangle = 537$ and $\langle Q_2\rangle = 278$~W~m$^{-2}$,
+so $SH+LE = \langle Q_1\rangle-\langle Q_2\rangle-\langle Q_R\rangle$
+is about 260~W~m$^{-2}$, twice the assumed 135, and the precipitation of the
+$Q_1$ side (18.2~mm~day$^{-1}$) exceeds that of the $Q_2$ side (13.9): a
+scheme that conserves energy cannot match both. And one call on the
+observed state is not an equilibrium: the CAPE closure removes the observed
+CAPE without the column adjusting to it, so the rain and heating measure
+the adjustment rate of the closure, not the heating of the scheme in a
+forced column. \code{make check}
 runs the soundings 1, 21, \ldots, 141 with the \code{advrad} forcing.
 
 \section{The coupled driver}

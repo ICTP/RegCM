@@ -2085,11 +2085,13 @@ homogeneous freezing at $-38^\circ$C, which also lowers the threshold
 
 The convective precipitation is liquid or frozen with the liquid fraction of
 the saturation; above the melting level all of it falls as snow, with the
-latent heat of freezing of half of the liquid part formed in the updraft and
-of all the part formed in the downdraft (glaciation of precipitation, as in the
-ECMWF IFS).  Snow melts where the wet-bulb temperature, approximated as in
-\citet{Wilson_99}, is above 0°C, at the rate that relaxes the layer to 0°C in
-7.5~h, limited by the snow flux.
+latent heat of freezing of all the liquid part (glaciation of precipitation,
+as in the ECMWF IFS).  Snow melts where the wet-bulb temperature $T_w$,
+approximated as in \citet{Wilson_99}, is above 0°C, over the layer down to
+$T_w = 5$°C: of the snow reaching the wet-bulb zero the fraction
+$1-T_w/5$\,K is left at $T_w$, so each layer melts the part of the incoming
+snow between the wet-bulb temperature of the level above and its own, at most
+at the rate that relaxes the layer to 0°C in 7.5~h.
 
 The implementation in RegCM uses the ECMWF revision of the Tiedtke scheme
 described in \citet{Tiedtke_89}, with the CAPE-based convective trigger and

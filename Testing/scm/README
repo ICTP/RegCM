@@ -85,7 +85,13 @@ fluxes (constant --shf 10, --lhf 125 W/m2, assumed) and no PBL height
 semi-prognostic test: the wrapper compares the scheme heating and drying
 with Q1-QR and Q2 (detrained condensate counted as evaporated, as in the
 observed budget) and the rain with the budget precipitation
-E + cp/L int Q2 dp/g:
+E + cp/L int Q2 dp/g. It also prints the column integrals, the rain of the
+Q1 side of the budget, (int (Q1-QR) cp dp/g - SH)/L, and the energy and
+water residuals of the scheme. The observed budget does not close with
+the assumed fluxes (<Q1>-<Q2>-<QR> about 260 W/m2 against 135), so the Q1
+side gives 18.2 mm/day and the Q2 side 13.9, and one call on the observed
+state measures the adjustment rate of the CAPE closure, not the heating
+in equilibrium:
 
   ./scm_tiedtke.py --profiles scm_gate.txt --gate scm_gate_obs.txt
 

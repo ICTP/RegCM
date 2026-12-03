@@ -29,6 +29,16 @@
 #   scm_tiedtke.py --profiles scm_gate.txt --gate scm_gate_obs.txt
 #                                               GATE semi-prognostic test
 #
+# The GATE test is one call of the scheme on each observed sounding: the
+# CAPE closure removes the observed CAPE without the column adjusting,
+# so it is not a test of the heating in equilibrium. The observed budget
+# does not close with the assumed surface fluxes: the column integrals
+# give <Q1> - <Q2> - <QR> = SH + LE about twice the assumed 135 W/m2, so
+# the budget precipitation of the Q2 side (E + <Q2>/L, the listed one)
+# is lower than that of the Q1 side ((<Q1-QR> - SH)/L), and an energy
+# conserving scheme cannot match both. Both are printed, with the column
+# integrals and the energy and water residuals of the scheme.
+#
 # The program is looked for in --exe, $SCM_TIEDTKE, the current directory
 # and the directory of this script. Only the standard library is needed,
 # except for --plot.
@@ -206,6 +216,23 @@ def read_gate_obs(path):
     return obs
 
 
+def read_gate_columns(path):
+    """per column of a make_gate_profiles.py file: surface fluxes
+    (W/m2), half level pressures (Pa) and specific humidity (kg/kg)"""
+    with open(path) as f:
+        lines = [x for x in f.read().splitlines() if not x.startswith('#')]
+    ncol, nk = map(int, lines[0].split())
+    i, cols = 1, []
+    for _ in range(ncol):
+        w = lines[i].split(); i += 1
+        q = [float(lines[i + k].split()[3]) for k in range(nk)]; i += nk
+        ph = [float(lines[i + k].split()[1]) for k in range(nk + 1)]
+        i += nk + 1
+        cols.append({'shf': float(w[6]), 'lhf': float(w[7]),
+                     'ph': ph, 'q': q})
+    return cols
+
+
 def corr(a, b):
     n = len(a)
     ma, mb = sum(a) / n, sum(b) / n
@@ -215,12 +242,18 @@ def corr(a, b):
     return sab / (saa * sbb) ** 0.5 if saa > 0 and sbb > 0 else 0.0
 
 
-def gate_compare(cols, obsfile):
+def gate_compare(cols, obsfile, profiles):
     """scheme heating and drying against the observed apparent heat source
     minus radiation (Q1-QR) and moisture sink (Q2). The detrained
     condensate is taken as evaporated, as it is in the observed budget:
-    heating dT - L/cp (dqc+dqi), drying -L/cp (dq+dqc+dqi)."""
+    heating dT - L/cp (dqc+dqi), drying -L/cp (dq+dqc+dqi).
+    Column integrals (W/m2) of the observed and scheme terms, the rain
+    of the Q1 and Q2 sides of the observed budget, and the residuals of
+    the scheme: frozen moist static energy cp<dT> + Lv<dq> - Lf<dqi> -
+    Lf snow and water <dq+dqc+dqi> + rain (the tendencies of mixing
+    ratios integrated over the dry air mass)."""
     obs = read_gate_obs(obsfile)
+    prof = read_gate_columns(profiles)
     if [c['name'] for c in cols] != [c['name'] for c in obs]:
         sys.exit('the columns of %s do not match the run' % obsfile)
     lc = 2.501e6 / 1004.64 * 1.0e-3      # g/kg/day to K/day
@@ -247,6 +280,35 @@ def gate_compare(cols, obsfile):
           '%6.2f std %6.2f   corr %5.2f' % (mean(rain), std(rain),
                                             mean(prec), std(prec),
                                             corr(rain, prec)))
+    # column integrals (W/m2) and residuals
+    cp, lv, lf, g = 1004.64, 2.501e6, 3.337e5, 9.80665
+    kd = cp / g / 86400.0
+    iq1r, iq2, iheat, idry, p1, eres, wres = [], [], [], [], [], [], []
+    for c, o, pr, h, d, x1, x2 in zip(cols, obs, prof, heat, dry, q1r, q2):
+        dp = [pr['ph'][k + 1] - pr['ph'][k] for k in range(nk)]
+        dpd = [dp[k] * (1.0 - pr['q'][k]) for k in range(nk)]
+        iq1r.append(kd * sum(a * b for a, b in zip(x1, dp)))
+        iq2.append(kd * sum(a * b for a, b in zip(x2, dp)))
+        iheat.append(kd * sum(a * b for a, b in zip(h, dp)))
+        idry.append(kd * sum(a * b for a, b in zip(d, dpd)))
+        p1.append((iq1r[-1] - pr['shf']) / lv * 86400.0)
+        lv_ = c['levels']
+        e = sum((cp * lv_['dT'][k] * dp[k] +
+                 1.0e-3 * (lv * lv_['dq'][k] - lf * lv_['dqi'][k]) *
+                 dpd[k]) for k in range(nk)) / (g * 86400.0)
+        eres.append(e - lf * c['snow'] / 86400.0)
+        wres.append(sum(1.0e-3 * (lv_['dq'][k] + lv_['dqc'][k] +
+                                  lv_['dqi'][k]) * dpd[k]
+                        for k in range(nk)) / g + c['rain'])
+    flux = mean([pr['shf'] + pr['lhf'] for pr in prof])
+    print('  observed budget   <Q1-QR> %6.1f  <Q2> %6.1f W/m2: '
+          'SH+LE implied %6.1f, assumed %6.1f' % (
+              mean(iq1r), mean(iq2), mean(iq1r) - mean(iq2), flux))
+    print('  budget rain (mm/day)   Q2 side %6.2f   Q1 side %6.2f' %
+          (mean(prec), mean(p1)))
+    print('  scheme   <heating> %6.1f  <drying> %6.1f W/m2   residuals: '
+          'energy %6.2f W/m2, water %6.3f mm/day' % (
+              mean(iheat), mean(idry), mean(eres), mean(wres)))
     print('  heating vs Q1-QR  corr %5.2f  rms %6.2f K/day' %
           (corr(flat(heat), flat(q1r)), rms(heat, q1r)))
     print('  drying  vs Q2     corr %5.2f  rms %6.2f K/day' %
@@ -347,7 +409,7 @@ def main():
     if a.list:
         print('\n'.join(header))
     elif a.gate:
-        gate_compare(cols, a.gate)
+        gate_compare(cols, a.gate, a.profiles)
     else:
         summary(cols)
     if a.plot:
