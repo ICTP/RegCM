@@ -2476,36 +2476,44 @@ microphysics (it requires \texttt{idynamic}=3 and \texttt{noto}). At each
 level, from the top, the cover of the start of the step is set to zero, with
 its condensate evaporated, if $a < 10^{-8}$ or $q_l+q_i < 10^{-8}$; then
 \begin{equation}
-  a^{n+1} = \min\left(1, \frac{a + A}{1 + B}\right), \qquad
+  a^{n+1} = \min\left(1, a + A\right), \qquad
   a^{n+1} = 0 \ \textrm{if} \ a^{n+1} < 10^{-8},
 \end{equation}
-where the explicit term $A$ sums
+where the term $A$ sums
 \begin{itemize}
 \item the cover detrained by the convection, the condensate detrained over
 the step divided by the updraft condensate of the level below (Tiedtke; for
 Emanuel an updraft condensate of 1\,g\,kg$^{-1}$ is assumed);
-\item the cover of the level above brought down by the subsidence
-compensating the net convective mass flux $M_c$ at the top of the layer,
-$M_c\,g\,\Delta t/\Delta p\,a_{k-1}^{n+1}$, if its cloud survives;
 \item the new cloud of the NoTo condensation in the clear part of the box
 (the formation of new clouds of the NoTo scheme below);
 \item the cover of a supersaturated box,
-$(1-a)\,[\alpha + (1-\alpha)\min(1,\Delta t/\tau_K)]$, with $\alpha$
-the liquid fraction of the mixed phase and $\tau_K = 3$\,h the time scale
-of the ice supersaturated clear air;
+$(1-a)\,[\alpha \min(1,\sqrt{s/w}) + (1-\alpha)\min(1,\Delta t/\tau_K)]$,
+with $\alpha$ the liquid fraction of the mixed phase, $s$ the
+supersaturation, $w = (1-RH_c)\,q_s$ the half width of a uniform subgrid
+distribution of total water, whose condensate $s$ fills the cover
+$\sqrt{s/w}$, and $\tau_K = 3$\,h the time scale of the ice supersaturated
+clear air;
 \item minus the turbulent erosion \citep{Morcrette_12}: the condensate
 $\delta l = 0.333\,a(1-a)\,D\,\Delta t\,(q_s - q_e)$, with $q_e$ the
-humidity of the clear air and $D$ the erosion coefficient (namelist
-parameter \texttt{rcldiffp}, default $6\times10^{-6}$\,s$^{-1}$), multiplied by
+humidity of the clear air and $D = (1-f_i)\,D_l + f_i\,D_i$ the erosion
+coefficient, weighted by the ice fraction $f_i$ of the condensate, with
+$D_l = 6\times10^{-6}$\,s$^{-1}$ for the liquid and $D_i$ for the ice
+(namelist parameter \texttt{rcldiffp}, default $6\times10^{-6}$\,s$^{-1}$),
+multiplied by
 200 at the detraining levels of shallow and mid level convection with an
 estimated inversion strength \citep{Wood_06} below 10\,K and by 20 at those
 of deep convection, reduces the cover by $0.5\,\delta l$ over the in-cloud
-condensate,
+condensate;
+\item minus the evaporation $\delta e$ of the cloud by the saturation
+deficit, which, as the erosion, reduces the cover by $0.5\,\delta e$ over
+the in-cloud condensate.
 \end{itemize}
-and the implicit term $B = M_c^{k+1}\,g\,\Delta t/\Delta p$ is the
-subsidence to the level below. The evaporation of the cloud by the
-saturation deficit leaves the cover unchanged. The same cover is used by the
-microphysics, the radiation and the boundary layer.\\
+The subsidence compensating the net convective mass flux $M_c$ (the mean
+of the layer interfaces, zero at the surface) is added to the large-scale
+vertical velocity of the condensation by the change of saturation
+specific humidity, $\omega + g\,M_c$, and warms the clouds; it does not
+move the cover, as the convection does not move the condensate. The same
+cover is used by the microphysics, the radiation and the boundary layer.\\
 
 \end{enumerate}
 }
