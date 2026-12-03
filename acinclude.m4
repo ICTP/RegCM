@@ -90,8 +90,12 @@ AC_DEFUN([RR_PATH_NETCDF],[
   AC_SUBST([AM_LDFLAGS])
 
 # Netcdf Fortran interface can be placed in a separate libnetcdff
+# (checked with the Fortran compiler)
 #
+  AC_LANG_POP([C])
+  CC="$save_CC"
   LDFLAGS="$LDFLAGS $NC_LDFLAGS"
+  AC_LANG_PUSH([Fortran])
   AC_CHECK_LIB([netcdf], [nf_close],
                [netcdf=yes], [netcdf=no])
   if test "x$netcdf" = xno; then
@@ -116,8 +120,7 @@ AC_DEFUN([RR_PATH_NETCDF],[
     AC_CHECK_LIB([netcdff], [$search],
                [netcdf=yes], [netcdf=no])
   fi
-  AC_LANG_POP([C])
-  CC="$save_CC"
+  AC_LANG_POP([Fortran])
   LDFLAGS="$save_LDFLAGS"
   AC_SUBST([netcdf])
 

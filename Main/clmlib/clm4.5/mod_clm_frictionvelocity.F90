@@ -105,6 +105,8 @@ module mod_clm_frictionvelocity
     real(rk8) :: zeta10 ! Used to diagnose the 10 meter wind
     real(rk8) :: vds_tmp  ! Temporary for dry deposition velocity
 
+    logical :: lndunit_present
+
     ! Assign local pointers to derived type members (gridcell-level)
 
     vds     => clm3%g%l%c%p%pps%vds
@@ -126,6 +128,8 @@ module mod_clm_frictionvelocity
 
     ! Adjustment factors for unstable (moz < 0) or stable (moz > 0) conditions.
 
+    lndunit_present = present(landunit_index)
+
 #if (!defined PERGRO)
 #ifdef OPENACC
     !$acc parallel loop gang vector async
@@ -137,7 +141,7 @@ module mod_clm_frictionvelocity
 
       ! Wind profile
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -167,7 +171,7 @@ module mod_clm_frictionvelocity
         vds_tmp = 2.e-3_rk8*ustar(n)
       end if
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n), pftf(n)
           vds(pp) = vds_tmp
@@ -189,7 +193,7 @@ module mod_clm_frictionvelocity
 
       ! If forcing height is less than or equal to 10m,
       ! then set 10-m wind to um
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n), pftf(n)
           if (zldis-z0m(n) <= 10._rk8) then
@@ -251,7 +255,7 @@ module mod_clm_frictionvelocity
 
       ! Temperature profile
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_t_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_t_pft(n)-displa(n)
@@ -276,7 +280,7 @@ module mod_clm_frictionvelocity
 
       ! Humidity profile
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         if (forc_hgt_q_pft(pfti(n)) == forc_hgt_t_pft(pfti(n)) .and. &
                 z0q(n) == z0h(n)) then
           temp2(n) = temp1(n)
@@ -376,7 +380,7 @@ module mod_clm_frictionvelocity
       ! Therefore d <= 0.034*z1 and may safely be neglected.
       ! Code from LSM routine SurfaceTemperature was used to obtain u10
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -405,12 +409,12 @@ module mod_clm_frictionvelocity
       else                ! not stable
         fm10 = -5.0_rk8 * zeta10
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(pfti(n)) / 10._rk8) )
       else
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(n) / 10._rk8) )
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n),pftf(n)
           u10(pp) = ur(n) - ustar(n)/vkc * (tmp4 - fm(n) + fm10)
@@ -437,7 +441,7 @@ module mod_clm_frictionvelocity
 #endif
       n = filtern(f)
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -466,7 +470,7 @@ module mod_clm_frictionvelocity
 
       ! If forcing height is less than or equal to 10m, then
       ! set 10-m wind to um
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n),pftf(n)
           if (zldis-z0m(n) <= 10._rk8) then
@@ -506,7 +510,7 @@ module mod_clm_frictionvelocity
         va(n) = um(n)
       end if
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_t_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_t_pft(n)-displa(n)
@@ -522,7 +526,7 @@ module mod_clm_frictionvelocity
         temp1(n)=vkc/log(obu(n)/z0h(n))
       end if
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_q_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_q_pft(n)-displa(n)
@@ -567,7 +571,7 @@ module mod_clm_frictionvelocity
       ! 0.0 <= d <= 0.34 m in dust source regions (i.e., regions w/o trees).
       ! Therefore d <= 0.034*z1 and may safely be neglected.
       ! Code from LSM routine SurfaceTemperature was used to obtain u10
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -596,12 +600,12 @@ module mod_clm_frictionvelocity
       else                ! not stable
         fm10 = -5.0_rk8 * zeta10
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(pfti(n)) / 10._rk8 ) )
       else
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(n) / 10._rk8 ) )
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n),pftf(n)
           u10(pp) = ur(n) - ustar(n)/vkc * (tmp4 - fm(n) + fm10)
@@ -691,6 +695,8 @@ module mod_clm_frictionvelocity
     real(rk8) :: zeta10 ! Used to diagnose the 10 meter wind
     real(rk8) :: vds_tmp  ! Temporary for dry deposition velocity
 
+    logical :: lndunit_present
+
     ! Assign local pointers to derived type members (gridcell-level)
 
     vds     => clm3%g%l%c%p%pps%vds
@@ -712,13 +718,15 @@ module mod_clm_frictionvelocity
 
     ! Adjustment factors for unstable (moz < 0) or stable (moz > 0) conditions.
 
+    lndunit_present = present(landunit_index)
+
 #if (!defined PERGRO)
     do concurrent ( f = 1:fn )
       n = filtern(f)
 
       ! Wind profile
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -748,7 +756,7 @@ module mod_clm_frictionvelocity
         vds_tmp = 2.e-3_rk8*ustar(n)
       end if
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n), pftf(n)
           vds(pp) = vds_tmp
@@ -770,7 +778,7 @@ module mod_clm_frictionvelocity
 
       ! If forcing height is less than or equal to 10m,
       ! then set 10-m wind to um
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n), pftf(n)
           if (zldis-z0m(n) <= 10._rk8) then
@@ -832,7 +840,7 @@ module mod_clm_frictionvelocity
 
       ! Temperature profile
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_t_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_t_pft(n)-displa(n)
@@ -857,7 +865,7 @@ module mod_clm_frictionvelocity
 
       ! Humidity profile
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         if (forc_hgt_q_pft(pfti(n)) == forc_hgt_t_pft(pfti(n)) .and. &
                 z0q(n) == z0h(n)) then
           temp2(n) = temp1(n)
@@ -957,7 +965,7 @@ module mod_clm_frictionvelocity
       ! Therefore d <= 0.034*z1 and may safely be neglected.
       ! Code from LSM routine SurfaceTemperature was used to obtain u10
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -986,12 +994,12 @@ module mod_clm_frictionvelocity
       else                ! not stable
         fm10 = -5.0_rk8 * zeta10
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(pfti(n)) / 10._rk8) )
       else
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(n) / 10._rk8) )
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n),pftf(n)
           u10(pp) = ur(n) - ustar(n)/vkc * (tmp4 - fm(n) + fm10)
@@ -1004,7 +1012,6 @@ module mod_clm_frictionvelocity
     end do
 #endif
 
-
 #if (defined PERGRO)
 
     !
@@ -1013,7 +1020,7 @@ module mod_clm_frictionvelocity
     do concurrent ( f = 1:fn )
       n = filtern(f)
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -1042,7 +1049,7 @@ module mod_clm_frictionvelocity
 
       ! If forcing height is less than or equal to 10m, then
       ! set 10-m wind to um
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n),pftf(n)
           if (zldis-z0m(n) <= 10._rk8) then
@@ -1082,7 +1089,7 @@ module mod_clm_frictionvelocity
         va(n) = um(n)
       end if
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_t_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_t_pft(n)-displa(n)
@@ -1098,7 +1105,7 @@ module mod_clm_frictionvelocity
         temp1(n)=vkc/log(obu(n)/z0h(n))
       end if
 
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_q_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_q_pft(n)-displa(n)
@@ -1143,7 +1150,7 @@ module mod_clm_frictionvelocity
       ! 0.0 <= d <= 0.34 m in dust source regions (i.e., regions w/o trees).
       ! Therefore d <= 0.034*z1 and may safely be neglected.
       ! Code from LSM routine SurfaceTemperature was used to obtain u10
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         zldis = forc_hgt_u_pft(pfti(n))-displa(n)
       else
         zldis = forc_hgt_u_pft(n)-displa(n)
@@ -1172,12 +1179,12 @@ module mod_clm_frictionvelocity
       else                ! not stable
         fm10 = -5.0_rk8 * zeta10
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(pfti(n)) / 10._rk8 ) )
       else
         tmp4 = log( max( 1.0_rk8, forc_hgt_u_pft(n) / 10._rk8 ) )
       end if
-      if (present(landunit_index)) then
+      if ( lndunit_present ) then
         !$acc loop seq
         do pp = pfti(n),pftf(n)
           u10(pp) = ur(n) - ustar(n)/vkc * (tmp4 - fm(n) + fm10)

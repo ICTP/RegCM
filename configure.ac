@@ -523,7 +523,7 @@ else
       ;;
     nvhpc)
       NOOPTFC="-O1 $FCFLAGS"
-      FCFLAGS="-O3 -fast -fastsse $FCFLAGS"
+      FCFLAGS="-O3 -fast $FCFLAGS"
       ;;
     cray)
       NOOPTFC="$FCFLAGS"

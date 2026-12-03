@@ -573,10 +573,7 @@ module mod_clm_snicar
                (snw_rds_lcl(i) > snw_rds_max_tbl) ) then
             write (stderr,*) "SNICAR ERROR: snow grain radius of ", &
                     snw_rds_lcl(i), " out of bounds."
-#ifdef OPENACC
-            !gpu does not allow "trim"
-            write (stderr,*) "date = ", rcmtimer%str( )
-#else
+#ifndef OPENACC
             write (stderr,*) "date = ", trim(rcmtimer%str( ))
 #endif
             write (stderr,*) "flg_snw_ice= ", flg_snw_ice
@@ -1147,15 +1144,14 @@ module mod_clm_snicar
           energy_sum = (mu_not*rpi*flx_slrd_lcl(bnd_idx)) + &
                   flx_slri_lcl(bnd_idx) - (F_abs_sum + F_btm_net + F_sfc_pls)
           if ( abs(energy_sum) > 0.00001_rk8 ) then
-#ifdef OPENACC
-            write (stderr,*) &
-               "SNICAR ERROR: Energy conservation error of : ", energy_sum, &
-               " at : ", rcmtimer%str( ), " at column: ", c_idx
-#else
-            write (stderr,"(a,e14.7,a,i6,a,i6)") &
-               "SNICAR ERROR: Energy conservation error of : ", energy_sum, &
-               " at : ", trim(rcmtimer%str( )), " at column: ", c_idx
+#ifndef OPENACC
+            write (stderr,"(a,a)") &
+               "SNICAR ERROR: Energy conservation at : ", &
+                       trim(rcmtimer%str( ))
 #endif
+            write (stderr,"(a,e14.7,i6,a,i6)") &
+               "SNICAR ERROR: Energy conservation error of : ", energy_sum, &
+               " at column: ", c_idx
 #ifndef OPENACC
             call fatal(__FILE__,__LINE__,'clm now stopping')
 #else
@@ -1167,15 +1163,13 @@ module mod_clm_snicar
 
           ! Check that albedo is less than 1
           if ( albout_lcl(bnd_idx) > 1.0 ) then
-#ifdef OPENACC
+#ifndef OPENACC
             write (stderr,*) &
-                 "SNICAR ERROR: Albedo > 1.0 at c: ", c_idx, " at ", &
-                 rcmtimer%str( )
-#else
-            write (stderr,*) &
-                 "SNICAR ERROR: Albedo > 1.0 at c: ", c_idx, " at ", &
+                 "SNICAR ERROR: Albedo > 1.0 at ", &
                  trim(rcmtimer%str( ))
 #endif
+            write (stderr,*) &
+                 "SNICAR ERROR: Albedo > 1.0 at c: ", c_idx
             write (stderr,*) "SNICAR STATS: bnd_idx= ",bnd_idx
             write (stderr,*) "SNICAR STATS: albout_lcl(bnd)= ", &
                     albout_lcl(bnd_idx), " albsfc_lcl(bnd_idx)= ", &
