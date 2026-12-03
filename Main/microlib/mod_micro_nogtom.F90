@@ -189,7 +189,8 @@ module mod_micro_nogtom
   real(rkx), pointer, contiguous, dimension(:,:,:) :: heatrt
   real(rkx), pointer, contiguous, dimension(:,:,:) :: fcc
   ! Prognostic cloud fraction: cover detrained over the step, net
-  ! convective mass flux at the top of the layer, cover at the step end
+  ! convective mass flux at the top of the layer (its compensating
+  ! subsidence warms the clouds), cover at the step end
   real(rkx), pointer, contiguous, dimension(:,:,:) :: cfdetr
   real(rkx), pointer, contiguous, dimension(:,:,:) :: cfmfc
   real(rkx), pointer, contiguous, dimension(:,:,:) :: cfnew
@@ -386,9 +387,8 @@ module mod_micro_nogtom
     real(rkx) :: totcond, qliqfrac, qicefrac, qicetot
     real(rkx) :: gdp, dtgdp, rdtgdp, alpha1, ldefr
     real(rkx) :: facl, faci, facw, corr, acond, zdl, infactor
-    ! prognostic cloud fraction: cover, explicit and implicit budget
-    ! terms, solution, cover and condensate of the level above
-    real(rkx) :: acov, cfsola, cfsolb, anew, anewm1, licm1
+    ! prognostic cloud fraction: cover, budget terms, solution
+    real(rkx) :: acov, cfsola, anew
     logical :: lprogcf, ltidy
     real(rkx) :: alfaw, phases, qexc, rhc, preclr, arg
     real(rkx) :: rexplicit, xlcondlim, tmpa, zrh, beta, beta1
@@ -666,8 +666,6 @@ module mod_micro_nogtom
       pbot = pf(kzp1,j,i)
       covptot = d_zero
       covpclr = d_zero
-      anewm1 = d_zero
-      licm1 = d_zero
 
       ! Loop over levels
       !$acc loop seq
@@ -737,7 +735,6 @@ module mod_micro_nogtom
         ltidy = .false.
         acov = d_zero
         cfsola = d_zero
-        cfsolb = d_zero
         if ( lprogcf ) then
           acov = fcc(k,j,i)
           ltidy = ( qx0(iqql)+qx0(iqqi) < rlmin .or. acov < ramin )
@@ -966,11 +963,15 @@ module mod_micro_nogtom
           ! e < esi, because for e > esi ice still present
           subsat = min((qxfg(iqqv)-facl*qsmixv)*corqsmix,d_zero)
           if ( supsat > dlowval ) then
-            ! Prognostic cloud fraction: the supersaturated box becomes
-            ! cloudy, the ice clear air on the Koop time scale
+            ! Prognostic cloud fraction: the liquid supersaturation is
+            ! the condensate of a uniform subgrid total water of half
+            ! width (1-rhcrit) qs, which holds condensate c in the cover
+            ! sqrt(c/width); the ice clear air on the Koop time scale
             if ( lprogcf .and. acov < d_one-ramin ) then
+              tmpa = max((d_one-rhcrit(k,j,i))*qsmixv,activqx)
+              tmpa = min(sqrt(supsat/tmpa),d_one)
               cfsola = cfsola + (d_one-acov) * &
-                (alfaw + (d_one-alfaw)*min(dt/rkooptau,d_one))
+                (alfaw*tmpa + (d_one-alfaw)*min(dt/rkooptau,d_one))
             end if
             if ( ltkgthomo ) then
               ! turn supersaturation into liquid water
@@ -1064,17 +1065,12 @@ module mod_micro_nogtom
           ! Prognostic cloud fraction: convective sources and sinks
           !------------------------------------------------------------------
           ! Detrained cover (detrained condensate over the updraft
-          ! condensate, IFS cloudsc 3.2) and subsidence compensating the
-          ! convective mass flux: cover from the layer above if its cloud
-          ! survives, implicit sink to the layer below (IFS cloudsc 3.3).
+          ! condensate, IFS cloudsc 3.2). The cover is not moved by the
+          ! subsidence compensating the convective mass flux (IFS
+          ! cloudsc 3.3), as the convection does not move the condensate:
+          ! the cover would reach the surface below the shallow clouds.
           if ( lprogcf ) then
             cfsola = cfsola + cfdetr(k,j,i)
-            if ( k > 1 .and. licm1 > rlmin ) then
-              cfsola = cfsola + max(cfmfc(k,j,i),d_zero)*dtgdp*anewm1
-            end if
-            if ( k < kz ) then
-              cfsolb = cfsolb + max(cfmfc(k+1,j,i),d_zero)*dtgdp
-            end if
           end if
 
           !---------------------------------------
@@ -1132,6 +1128,16 @@ module mod_micro_nogtom
           dtdp   = rovcp*tk/ph(k,j,i)
           dpmxdt = dp*rdt
           wtot   = pverv(k,j,i)
+          ! Prognostic cloud fraction: the subsidence compensating the
+          ! convective mass flux warms the clouds (IFS cloudsc), zero
+          ! mass flux at the surface
+          if ( lprogcf ) then
+            if ( k < kz ) then
+              wtot = wtot + d_half*egrav*(cfmfc(k,j,i)+cfmfc(k+1,j,i))
+            else
+              wtot = wtot + d_half*egrav*cfmfc(k,j,i)
+            end if
+          end if
           wtot   = min(dpmxdt,max(-dpmxdt,wtot))
           dtdiab = min(dpmxdt*dtdp, &
                    max(-dpmxdt*dtdp,heatrt(k,j,i)))*dt+wlhfocp*ldefr
@@ -1180,6 +1186,14 @@ module mod_micro_nogtom
             levap = ccover*min(dqs,qli_incld)
             levap = min(levap,evaplimmix)
             levap = min(levap,max(qsmixv-qxfg(iqqv),d_zero))
+            ! Prognostic cloud fraction: as for the erosion, the cover
+            ! decreases half as fast as the condensate
+            if ( lprogcf ) then
+              tmpa = qxfg(iqql)+qxfg(iqqi)
+              if ( tmpa > activqx ) then
+                cfsola = cfsola - d_half*min(levap,tmpa)*acov/tmpa
+              end if
+            end if
             facl = qliqfrac*levap
             faci = qicefrac*levap
             qsexp(iqqv,iqql) = qsexp(iqqv,iqql) + facl
@@ -1889,15 +1903,13 @@ module mod_micro_nogtom
         end do
 
         !------------------------------------------------------------------
-        ! Prognostic cloud fraction: implicit solution (IFS cloudsc 5.1)
+        ! Prognostic cloud fraction: solution (IFS cloudsc 5.1)
         !------------------------------------------------------------------
         if ( lprogcf ) then
-          anew = (acov + cfsola)/(d_one + cfsolb)
+          anew = acov + cfsola
           anew = min(anew,d_one)
           if ( anew < ramin ) anew = d_zero
           cfnew(k,j,i) = anew
-          anewm1 = anew
-          licm1 = qxn(iqql) + qxn(iqqi)
         end if
       end do  ! kz : end of vertical loop
 #ifndef STDPAR_FIXED

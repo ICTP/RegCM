@@ -825,7 +825,7 @@ module mod_dynparam
     nspgd = max(nspgd,6)
     if ( idynamic == 3 .and. bdy_use_lehmann ) then
       ! It must be a power of 2 + 2 points (first,last with weights 1,0)
-      nspgx = min(max(6, nint(20.0_rkx * (ds**(-0.35_rkx)))+1),34)
+      nspgx = min(max(nspgx, nint(20.0_rkx * (ds**(-0.35_rkx)))+1),34)
       isp = 1
       do while (isp < nspgx-2 )
         isp = isp * 2
