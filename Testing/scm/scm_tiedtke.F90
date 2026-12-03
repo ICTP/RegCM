@@ -232,11 +232,11 @@ program scm_tiedtke
       moist = moist + wlhv*cu_qten(j,1,k,iqv)*dp*regrav
     end do
     rain = cu_prate(j,1)*86400.0_rkx
-    write(iu,'(a,1x,a,i3,3i4,4es14.5,2es14.5)') 'COLUMN', &
+    write(iu,'(a,1x,a,i3,3i4,4es14.5e3,2es14.5e3)') 'COLUMN', &
       trim(col_name(j)), col_land(j), ktype(j), cu_ktop(j,1), cu_kbot(j,1), &
       rain, cu_srate(j,1)*86400.0_rkx, heat, moist, col_cape(j), col_crr(j)
     do k = 1, nk
-      write(iu,'(f10.2,f10.3,10es14.5)') m2c%zas(j,1,k), &
+      write(iu,'(f10.2,f10.3,10es14.5e3)') m2c%zas(j,1,k), &
         m2c%pas(j,1,k)*0.01_rkx, pmfu(j,k),                      &
         cu_tten(j,1,k)*86400.0_rkx, cu_qten(j,1,k,iqv)*8.64e7_rkx, &
         cu_qten(j,1,k,iqc)*8.64e7_rkx, cu_qten(j,1,k,iqi)*8.64e7_rkx, &

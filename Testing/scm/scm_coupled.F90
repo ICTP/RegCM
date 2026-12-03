@@ -975,14 +975,14 @@ program scm_coupled
         else
           kty = merge(1,0,cu_ktop(j,1) > 0)
         end if
-        write(io,'(a,1x,a,2f9.3,2f9.2,f9.1,i4,f7.3,3i4,4es13.5,f8.3,4f8.2)') &
+        write(io,'(a,1x,a,2f9.3,2f9.2,f9.1,i4,f7.3,3i4,4es14.5e3,f8.3,4f8.2)') &
           'STEP', trim(col_name(j)), time/3600.0_rkx, hour, &
           m2p%hfx(j,1), m2p%qfx(j,1)*wlhv, zpblj, p2m%kpbl(j,1), hqfac, &
           kty, cu_ktop(j,1), cu_kbot(j,1), rainc(j)*86400.0_rkx, &
           rainl(j)*86400.0_rkx, rainc_acc(j), rainl_acc(j), wspd, &
           rsut(j), rlut(j), rsutcs(j), rlutcs(j)
         do k = 1, nk
-          write(io,'(f10.2,f10.3,f9.3,15es13.5)') za(j,k), &
+          write(io,'(f10.2,f10.3,f9.3,15es14.5e3)') za(j,k), &
             pa(j,k)*0.01_rkx, t(j,k), q(j,k)/(d_one+q(j,k))*1.0e3_rkx, &
             mfu(j,k), ctt(j,k)*86400.0_rkx, ptt(j,k)*86400.0_rkx, &
             cqt(j,k)*8.64e7_rkx, pqt(j,k)*8.64e7_rkx, omls(j,k), &

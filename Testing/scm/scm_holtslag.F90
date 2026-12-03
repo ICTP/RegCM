@@ -220,11 +220,11 @@ program scm_holtslag
     end do
     wspd = sqrt(m2p%uxatm(j,1,nk)**2+m2p%vxatm(j,1,nk)**2)
     ust = sqrt(m2p%uvdrag(j,1)*wspd/m2p%rhox2d(j,1))
-    write(iu,'(a,1x,a,i3,i4,f10.2,7es14.5)') 'COLUMN', &
+    write(iu,'(a,1x,a,i3,i4,f10.2,7es14.5e3)') 'COLUMN', &
       trim(col_name(j)), col_land(j), p2m%kpbl(j,1), p2m%zpbl(j,1), &
       ust, heat, moist, col_shf(j), col_lhf(j), col_zpbl(j)
     do k = 1, nk
-      write(iu,'(f10.2,f10.3,9es14.5)') m2p%za(j,1,k),      &
+      write(iu,'(f10.2,f10.3,9es14.5e3)') m2p%za(j,1,k),      &
         m2p%patm(j,1,k)*0.01_rkx, dt1(j,k)*86400.0_rkx,       &
         dq1(j,k)*8.64e7_rkx, dqc1(j,k)*8.64e7_rkx,            &
         du1(j,k)*86400.0_rkx, dv1(j,k)*86400.0_rkx,           &

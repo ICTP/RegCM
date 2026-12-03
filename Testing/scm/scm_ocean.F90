@@ -132,7 +132,7 @@ program scm_ocean
   write(iu,'(i10)') n
   do i = 1, n
     wspd = sqrt(u10m(i)**2+v10m(i)**2)
-    write(iu,'(8es14.6)') sent(i), evpr(i)*wlhv, &
+    write(iu,'(8es15.6e3)') sent(i), evpr(i)*wlhv, &
       sqrt(taux(i)**2+tauy(i)**2), ustr(i), wspd, t2m(i), &
       q2m(i)*1000.0_rkx, drag(i)
   end do
