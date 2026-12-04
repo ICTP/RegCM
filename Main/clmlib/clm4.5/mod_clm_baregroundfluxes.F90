@@ -9,7 +9,7 @@ module mod_clm_baregroundfluxes
   use mod_clm_atmlnd, only : clm_a2l
   use mod_clm_varpar, only : nlevgrnd
   use mod_clm_varcon, only : cpair, vkc, grav, denice, denh2o, istsoil
-  use mod_clm_varcon, only : istcrop, rgas
+  use mod_clm_varcon, only : istcrop, rgas, yang_c, yang_beta, nu_air
   use mod_clm_frictionvelocity, only : FrictionVelocity, MoninObukIni
   use mod_clm_qsat, only : QSat
   use mod_clm_varctl, only : use_c13, use_c14
@@ -394,8 +394,9 @@ module mod_clm_baregroundfluxes
 
         tstar = temp1(p)*dth(p)
         qstar = temp2(p)*dqh(p)
-        z0hg_pft(p) = z0mg_pft(p) / &
-          exp(0.13_rk8 * (ustar(p)*z0mg_pft(p)/1.5e-5_rk8)**0.45_rk8)
+        ! Yang et al. (2008), as in Meier et al. (2022)
+        z0hg_pft(p) = yang_c * nu_air / ustar(p) * &
+          exp(-yang_beta * sqrt(ustar(p)) * sqrt(sqrt(abs(tstar))))
         z0qg_pft(p) = z0hg_pft(p)
         thvstar = tstar*(1._rk8+0.61_rk8*forc_q(c)) + 0.61_rk8*forc_th(c)*qstar
         zeta = zldis(p)*vkc*grav*thvstar/(ustar(p)**2*thv(c))

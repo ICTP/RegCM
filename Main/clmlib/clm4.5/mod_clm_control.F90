@@ -32,7 +32,8 @@ module mod_clm_control
           pertlim, username, fsnowaging, fsnowoptics,         &
           subgridflag, use_c13, use_c14, irrigate,            &
           spinup_state, override_bgc_restart_mismatch_dump,   &
-          source, ialblawr, tcrit, q10_maintenance, luse_cru
+          source, ialblawr, ialbictp, tcrit, q10_maintenance, &
+          luse_cru
   use mod_clm_varpar, only : numrad
   use mod_clm_varctl, only : ctitle, caseid, nsrest, DoForceRestart
   use mod_clm_varctl, only : DoSurfaceSaturate
@@ -168,7 +169,7 @@ module mod_clm_control
 
     namelist /clm_inparm / co2_type
 
-    namelist /clm_inparm / ialblawr
+    namelist /clm_inparm / ialblawr, ialbictp
 
     namelist /clm_inparm / tcrit
 
@@ -265,6 +266,11 @@ module mod_clm_control
       ! ----------------------------------------------------------------------
       ! Consistency checks on input namelist.
       ! ----------------------------------------------------------------------
+
+      if ( ialblawr == 1 .and. ialbictp == 1 ) then
+        write(stderr,*) 'Select only one of ialblawr and ialbictp'
+        call fatal(__FILE__,__LINE__,'clm now stopping')
+      end if
 
       if ( urban_traffic ) then
         write(stderr,*)'Urban traffic fluxes are not implemented currently'
@@ -400,6 +406,7 @@ module mod_clm_control
     ! Albedo mod.
 
     call bcast(ialblawr)
+    call bcast(ialbictp)
 
 #ifdef CN
     call bcast(suplnitro,len(suplnitro))

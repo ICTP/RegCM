@@ -1719,6 +1719,14 @@ program. See at \ref{clm45data} how to obtain needed datasets.
 \verb=CLM 4.5= model itself, and does not control the RegCM model output.
 \item To know the \verb=CLM 4.5= output file content, refer to CLM 4.5
 documentation.
+\item The bare soil albedo is taken from tables indexed by the 20 soil
+colour classes of the surface dataset. Two alternative tables can be
+selected in \verb=clm_inparm=: \verb=ialblawr = 1= uses the
+Lawrence and Chase (2007) values, \verb=ialbictp = 1= keeps the default
+broadband albedo of each class but splits it between the visible and
+near infrared bands with the ratio observed in the MODIS MCD43D v6.1
+black-sky albedo climatology 2013-2022 (Roccetti et al. 2024). Only
+one of the two can be selected.
 \end{enumerate}
 
 In the case of \verb=CLM 4.5= run, the user needs to run, after the

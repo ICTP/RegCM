@@ -107,6 +107,14 @@ module mod_clm_varcon
   real(rk8), public, parameter :: zlnd = 0.00085_rk8
   ! Roughness length for snow [m]
   real(rk8), public, parameter :: zsno = 0.000775_rk8
+  ! Roughness length for glacier ice [m] (Meier et al. 2022)
+  real(rk8), public, parameter :: zglc = 0.0023_rk8
+  ! Yang et al. (2008) heat and moisture roughness of bare ground, snow
+  ! and ice (Meier et al. 2022): z0h = z0q = c*nu/u* exp(-beta u*^0.5 |T*|^0.25)
+  real(rk8), public, parameter :: yang_c = 70.0_rk8
+  real(rk8), public, parameter :: yang_beta = 7.2_rk8
+  ! Kinematic viscosity of air [m2/s]
+  real(rk8), public, parameter :: nu_air = 1.5e-5_rk8
   ! Drag coefficient for soil under canopy [-]
   real(rk8), public, parameter :: csoilc = 0.004_rk8
   ! Tuning factor to turn first layer T into surface T

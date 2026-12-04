@@ -11,10 +11,10 @@ module mod_clm_biogeophysics1
   use mod_clm_atmlnd, only : clm_a2l
   use mod_clm_varcon, only : denh2o, denice, roverg, hvap, hsub,  &
                        istice, istwet, istsoil, isturb, istdlak,  &
-                       zlnd, zsno, tfrz, icol_roof, icol_sunwall, &
+                       zlnd, zsno, zglc, tfrz, icol_roof, icol_sunwall, &
                        icol_shadewall, icol_road_imperv,rpi,      &
                        icol_road_perv, tfrz, spval, istdlak
-  use mod_clm_varcon, only : istcrop
+  use mod_clm_varcon, only : istcrop, istice_mec
   use mod_clm_varpar, only : nlevgrnd, nlevurb, nlevsno, nlevsoi
   use mod_clm_varpar, only : max_pft_per_gcell
   use mod_clm_qsat, only : QSat
@@ -165,8 +165,6 @@ module mod_clm_biogeophysics1
     !intermediate variable (forc_t+0.0098*forc_hgt_t_pft)
     real(rk8), pointer, contiguous :: thm(:)
     real(rk8), pointer, contiguous :: thv(:)    !virtual potential temperature (kelvin)
-    !gridcell roughness length over ground, momentum [m]
-    real(rk8), pointer, contiguous :: z0mg0(:)
     !roughness length over ground, momentum [m]
     real(rk8), pointer, contiguous :: z0mg(:)
     !roughness length over ground, sensible heat [m]
@@ -287,7 +285,6 @@ module mod_clm_biogeophysics1
     t_grnd        => clm3%g%l%c%ces%t_grnd
     thv           => clm3%g%l%c%ces%thv
     z0hg          => clm3%g%l%c%cps%z0hg
-    z0mg0         => clm3%g%l%c%cps%z0mg0
     z0mg          => clm3%g%l%c%cps%z0mg
     z0qg          => clm3%g%l%c%cps%z0qg
     zii           => clm3%g%l%c%cps%zii
@@ -547,8 +544,10 @@ module mod_clm_biogeophysics1
 
       if ( frac_sno(c) > 0._rk8 ) then
         z0mg(c) = zsno
+      else if ( ityplun(l) == istice .or. ityplun(l) == istice_mec ) then
+        z0mg(c) = zglc
       else
-        z0mg(c) = z0mg0(c)
+        z0mg(c) = zlnd
       end if
       z0hg(c) = z0mg(c)            ! initial set only
       z0qg(c) = z0mg(c)            ! initial set only
