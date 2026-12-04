@@ -714,15 +714,23 @@
 ! From WRF KFeta module
 !
  &kfparam
- kf_entrate = 0.03,      ! Entrainment rate
+ kf_entrate = 0.03,      ! Entrainment rate: entrainment is
+                         ! kf_entrate / updraft radius
  kf_convrate = 0.03,     ! Condensate to rain conversion rate
- kf_min_pef = 0.2,       ! Minimum precipitation efficiency
- kf_max_pef = 0.9,       ! Maximum precipitation efficiency
  kf_dpp     = 150.0,     ! Start elevation for downdraft above cloud base (mb)
- kf_tkemax = 5.0,        ! Maximum turbolent kinetic energy in sub cloud layer
- kf_min_dtcape = 1800.0, ! Consumption time of CAPE low limit
- kf_max_dtcape = 3600.0, ! Consumption time of CAPE high limit
+ kf_tkemax = 5.0,        ! Sub-cloud TKE (m2/s2) of the shallow closure: cap
+                         ! of the PBL TKE, or value for PBL without TKE
+ kf_max_dtcape = 3600.0, ! Consumption time of CAPE high limit (low 1800 s)
  kf_wthreshold = 0.02,   ! Vertical wind threshold in m/s
+ kf_trigger = 3,         ! Trigger function: 1 => Kain (2004), vertical
+                         ! velocity at the LCL; 3 => also a temperature
+                         ! perturbation from the LCL relative humidity
+ kf_rhtrig = 0.75,       ! LCL relative humidity above which the trigger
+                         ! gets the perturbation (kf_trigger = 3)
+ kf_rad_min = 1000.0,    ! Updraft radius (m) without large scale ascent
+ kf_rad_max = 2000.0,    ! Updraft radius (m) with large scale ascent
+                         ! (0.1 m/s above the threshold), also the limits
+                         ! of the stochastic radius
  /
 !
 ! Holtslag PBL scheme control

@@ -57,13 +57,14 @@ module mod_ncout
     isnowdark, isolconst, istochastic, itweak, itweak_greenhouse_gases, &
     itweak_solar_irradiance, itweak_sst, itweak_temperature, iuwvadv, &
     iwavcpl, iwhitecap, izengrough, k2_const, kf_convrate, kf_dpp, &
-    kf_entrate, kf_max_dtcape, kf_max_pef, kf_min_dtcape, kf_min_pef, &
-    kf_tkemax, kf_wthreshold, kfac_deep, kfac_shal, lakemod, larcticcorr, &
+    kf_entrate, kf_max_dtcape, kf_rad_max, kf_rad_min, kf_rhtrig, &
+    kf_tkemax, kf_trigger, kf_wthreshold, kfac_deep, kfac_shal, lakemod, &
+    larcticcorr, &
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, lmoistn2, &
     lsctop, lsrfhack, lstand, lsync, minorig, &
     mixed_layer_depth, nhbet, nhxkd, nradfo, nsplit, nuk, omtrain, &
-    omtsnow, q_rel_extrema, rad_max, rad_min, &
+    omtsnow, q_rel_extrema, &
     rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, &
     rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
@@ -4060,26 +4061,24 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('kf_conversion_rate',kf_convrate))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('kf_min_precipitation_efficiency',kf_min_pef))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('kf_max_precipitation_efficiency',kf_max_pef))
-          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('kf_downdraft_start_dp',kf_dpp))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('kf_CAPE_consumption_time_min',kf_min_dtcape))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('kf_CAPE_consumption_time_max',kf_max_dtcape))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('kf_TKE_maximum_value_subcloud',kf_tkemax))
+            ncattribute_real8('kf_TKE_subcloud',kf_tkemax))
+          call outstream_addatt(outstream(i)%ncout(j), &
+            ncattribute_integer('kf_trigger',kf_trigger))
+          call outstream_addatt(outstream(i)%ncout(j), &
+            ncattribute_real8('kf_trigger_rh_threshold',kf_rhtrig))
+          call outstream_addatt(outstream(i)%ncout(j), &
+            ncattribute_real8('kf_updraft_radius_min',kf_rad_min))
+          call outstream_addatt(outstream(i)%ncout(j), &
+            ncattribute_real8('kf_updraft_radius_max',kf_rad_max))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_integer('kf_stochastic_parameters',istochastic))
           if ( istochastic == 1 ) then
             call outstream_addatt(outstream(i)%ncout(j), &
               ncattribute_real8('kf_stochastic_rad_sigma',rad_sigma))
-            call outstream_addatt(outstream(i)%ncout(j), &
-              ncattribute_real8('kf_stochastic_rad_min',rad_min))
-            call outstream_addatt(outstream(i)%ncout(j), &
-              ncattribute_real8('kf_stochastic_rad_max',rad_max))
           end if
         end if
         if ( ibltyp == 1 ) then

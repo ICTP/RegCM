@@ -33,11 +33,11 @@ module mod_cu_kf
     cuscheme, total_precip_points
   use mod_runparams, only : dx, dxsq, ipptls, ibltyp, dt
   use mod_runparams, only : iqv, iqr, iqi, iqs, iqc
-  use mod_runparams, only : kf_entrate, kf_convrate, kf_min_pef, kf_max_pef
-  use mod_runparams, only : kf_dpp, kf_min_dtcape, kf_max_dtcape
-  use mod_runparams, only : kf_tkemax, kf_wthreshold
+  use mod_runparams, only : kf_entrate, kf_convrate, kf_dpp, kf_max_dtcape
+  use mod_runparams, only : kf_tkemax, kf_wthreshold, kf_rhtrig
+  use mod_runparams, only : kf_rad_min, kf_rad_max, kf_trigger
   use mod_runparams, only : k2_const, kfac_shal, kfac_deep, iconvcf
-  use mod_runparams, only : istochastic, rad_sigma, rad_min, rad_max
+  use mod_runparams, only : istochastic, rad_sigma
   use mod_runparams, only : ichem
 #ifdef DEBUG
   use mod_service, only : dbgslen, time_begin, time_end
@@ -50,14 +50,14 @@ module mod_cu_kf
   !  RegCM KF code
   !
   ! The code below is adapted from kfeta code from WRF 3.6.1 codebase.
-  ! It is missing the kf_trigger == 2 option, and we use by default the
-  ! kf_trigger == 3 option.
+  ! Of the WRF trigger functions, kf_trigger = 1 (Kain 2004) and 3 (with
+  ! the relative humidity perturbation of Narita and Ohmori 2007) are
+  ! available; 2 (Ma and Tan 2009) is not.
   !
   ! Trieste, August 2014
   !
   !             Graziano Giuliani
   !
-  integer(ik4), parameter :: kf_trigger = 3
   !
   public :: allocate_mod_cu_kf, kfdrv, kf_lutab
   !
@@ -90,7 +90,6 @@ module mod_cu_kf
   real(rkx), dimension(:,:), pointer, contiguous :: pptliq, pptice
 
   real(rkx), dimension(:,:), pointer, contiguous :: dqdt, dtdt, dqcdt
-  real(rkx), dimension(:,:), pointer, contiguous :: tpart_h, tpart_v
 
   ! IPPTLS == 2
   real(rkx), dimension(:,:), pointer, contiguous :: dqidt, dqrdt, dqsdt
@@ -105,8 +104,14 @@ module mod_cu_kf
   real(rkx), parameter :: tbfrz = tzero - 25.0_rkx
   real(rkx), parameter :: lv1 = cpw-cpv
 
-  real(rkx), parameter :: u00 = 0.80_rkx
-  real(rkx), parameter :: u01 = 0.98_rkx
+  ! Relative humidity above which the trigger perturbation is the
+  ! temperature deficit to saturation
+  real(rkx), parameter :: u01 = 0.95_rkx
+  ! Limits of the precipitation efficiency (Kain 2004)
+  real(rkx), parameter :: pef_min = 0.2_rkx
+  real(rkx), parameter :: pef_max = 0.9_rkx
+  ! Lower limit of the CAPE consumption time (s)
+  real(rkx), parameter :: dtcape_min = 1800.0_rkx
 
   contains
 
@@ -168,10 +173,6 @@ module mod_cu_kf
     call getmem(pratec,1,nipoi,'mod_cu_kf:pratec')
     call getmem(ktop,1,nipoi,'mod_cu_kf:ktop')
     call getmem(kbot,1,nipoi,'mod_cu_kf:kbot')
-    if ( kf_trigger == 2 ) then
-      call getmem(tpart_v,1,kz,1,nipoi,'mod_cu_kf:tpart_v')
-      call getmem(tpart_h,1,kz,1,nipoi,'mod_cu_kf:tpart_h')
-    end if
 
   end subroutine allocate_mod_cu_kf
 
@@ -243,7 +244,7 @@ module mod_cu_kf
           i = imap(np)
           j = jmap(np)
           tke(k,np) = min(d_half*(m2c%tkeas(j,i,kk) + &
-                                  m2c%tkeas(j,i,kk+1)),5.0_rkx)
+                                  m2c%tkeas(j,i,kk+1)),kf_tkemax)
         end do
       end do
     else
@@ -264,10 +265,6 @@ module mod_cu_kf
     cldlwc_kf(:,:) = d_zero
     ktop(:) = 0
     kbot(:) = 0
-
-    if ( kf_trigger == 2 ) then
-      call fatal(__FILE__,__LINE__,'Not implemented kf_trigger == 2')
-    end if
 
     call kfpara(1,kz,1,nipoi,.true.,.true.,.false.)
 
@@ -585,21 +582,18 @@ module mod_cu_kf
           dtlcl = 4.64_rkx*wkl**0.33_rkx  ! Kain (2004) Eq. 1
         end if
 
-        if ( kf_trigger == 2 ) then
-          dtlcl = max(tpart_h(klcl,np) + tpart_v(klcl,np), d_zero)
-        end if
-
         if ( kf_trigger == 3 ) then
           !
-          ! for ETA model, give parcel an extra temperature perturbation based
-          ! the threshold RH for condensation (U00).
-          ! as described in Narita and Ohmori (2007, 12th Mesoscale Conf.)
-          ! !!!!!! for MM5, SET DTRH = 0.0 !!!!!!!!
+          ! Extra temperature perturbation of the parcel from the
+          ! relative humidity at the LCL (Narita and Ohmori 2007): above
+          ! u01 the temperature deficit to saturation, ramped linearly to
+          ! zero at kf_rhtrig (with kf_rhtrig = 0.75 the WRF formula).
           qslcl = qes(k,np) + (qes(klcl,np)-qes(k,np))*dlp
           rhlcl = max(min(qenv/qslcl,d_one),d_zero)
           dqssdt = qmix*dlnesliq(tlcl)
-          if ( rhlcl >= u00 .and. rhlcl <= u01 ) then
-            dtrh = (d_one-u00)*(rhlcl-u00)*qmix/dqssdt
+          if ( rhlcl >= kf_rhtrig .and. rhlcl <= u01 ) then
+            dtrh = (d_one/u01-d_one)*(rhlcl-kf_rhtrig)/(u01-kf_rhtrig) * &
+                   qmix/dqssdt
           else if ( rhlcl > u01 ) then
             dtrh = (d_one/rhlcl-d_one)*qmix/dqssdt
           else
@@ -645,15 +639,16 @@ module mod_cu_kf
           ! make RAD a function of background vertical velocity.
           ! (Kain (2004) Eq. 6)
           if ( wkl < d_zero ) then
-            rad = 1000.0_rkx
+            rad = kf_rad_min
           else if ( wkl > 0.1_rkx ) then
-            rad = 2000.0_rkx
+            rad = kf_rad_max
           else
-            rad = 1000.0_rkx + 1000.0_rkx * wkl/0.1_rkx
+            rad = kf_rad_min + (kf_rad_max-kf_rad_min) * wkl/0.1_rkx
           end if
 
-          ! For istochastic = 1, the ramp value becomes the median of a lognormal
-          ! rad is drawn from this distribution
+          ! For istochastic = 1, the ramp value becomes the median of a
+          ! lognormal distribution from which rad is drawn, truncated to
+          ! kf_rad_min, kf_rad_max
 
           if ( istochastic == 1 ) then
             call random_number(u1)
@@ -661,7 +656,7 @@ module mod_cu_kf
             u1 = max(u1, dlowval)
             zdev = sqrt(-2.0_rkx*log(u1))*cos(d_two*mathpi*u2)
             rad = rad * exp(rad_sigma*zdev)
-            rad = min(max(rad, rad_min), rad_max)
+            rad = min(max(rad, kf_rad_min), kf_rad_max)
           end if
 
           !
@@ -1173,8 +1168,8 @@ module mod_cu_kf
       !
       vconv = d_half*(wspd(klcl)+wspd(l5))
       timec = dx/vconv
-      ! kf_min_dtcape >= TIMEC <= kf_max_dtcape
-      timec = max(kf_min_dtcape,timec)
+      ! dtcape_min <= TIMEC <= kf_max_dtcape
+      timec = max(dtcape_min,timec)
       timec = min(kf_max_dtcape,timec)
       ! shallow convection TIMEC
       if ( ishall == 1 ) then
@@ -1194,8 +1189,8 @@ module mod_cu_kf
             (v0(ltop,np)-v0(klcl,np))*(v0(ltop,np)-v0(klcl,np))
       vws = 1.0e3_rkx*shsign*sqrt(vws)/(z0(ltop,np)-z0(lcl,np))
       pef = 1.591_rkx + vws*(-0.639_rkx + vws*(9.53e-2_rkx - vws*4.96e-3_rkx))
-      pef = max(pef,kf_min_pef)
-      pef = min(pef,kf_max_pef)
+      pef = max(pef,pef_min)
+      pef = min(pef,pef_max)
       !
       ! Precipitation efficiency is a function of the height of cloud base.
       !
@@ -1209,8 +1204,8 @@ module mod_cu_kf
       end if
       if ( cbh > 25.0_rkx ) rcbh = 2.4_rkx
       pefcbh = d_one/(d_one+rcbh)
-      pefcbh = max(pefcbh,kf_min_pef)
-      pefcbh = min(pefcbh,kf_max_pef)
+      pefcbh = max(pefcbh,pef_min)
+      pefcbh = min(pefcbh,pef_max)
       !
       ! mean pef. is used to compute rainfall.
       !

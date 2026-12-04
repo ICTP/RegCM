@@ -170,7 +170,7 @@ program scm_coupled
     iceflglw, iceflgsw, icld, imcica, inflglw, inflgsw, irng, liqflglw, &
     liqflgsw, rrtm_extend, syncro_radfor, &
     izengrough, k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, &
-    kf_max_pef, kf_min_dtcape, kf_min_pef, kf_tkemax, kf_wthreshold, &
+    kf_rad_max, kf_rad_min, kf_rhtrig, kf_tkemax, kf_trigger, kf_wthreshold, &
     kfac_deep, kfac_shal, lambm0, larcticcorr, lepcld, lmfcapebl, &
     lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, &
@@ -312,8 +312,8 @@ program scm_coupled
     lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
     lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
     rtaufac
-  namelist /kfparam/ kf_min_pef, kf_max_pef, kf_entrate, kf_dpp, &
-    kf_min_dtcape, kf_max_dtcape, kf_tkemax, kf_convrate, kf_wthreshold
+  namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, kf_tkemax, &
+    kf_convrate, kf_wthreshold, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
     rh0oce, rh0land, rhmin, rhmax, larcticcorr
   namelist /microparam/ iautoconv, vfqs, vfqi, auto_rate_khair, &
@@ -463,11 +463,12 @@ program scm_coupled
   kf_wthreshold = 0.02_rkx
   kf_entrate = 0.03_rkx
   kf_convrate = 0.03_rkx
-  kf_min_pef = 0.2_rkx
-  kf_max_pef = 0.9_rkx
   kf_dpp = 150.0_rkx
   kf_tkemax = 5.0_rkx
-  kf_min_dtcape = 1800.0_rkx
+  kf_trigger = 3
+  kf_rhtrig = 0.75_rkx
+  kf_rad_min = 1000.0_rkx
+  kf_rad_max = 2000.0_rkx
   kf_max_dtcape = 3600.0_rkx
   istochastic = 0
 

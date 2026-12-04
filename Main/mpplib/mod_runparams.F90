@@ -369,17 +369,20 @@ module mod_runparams
 
   real(rkx), public :: kf_entrate
   real(rkx), public :: kf_convrate
-  real(rkx), public :: kf_min_pef
-  real(rkx), public :: kf_max_pef
   real(rkx), public :: kf_dpp
-  real(rkx), public :: kf_min_dtcape
   real(rkx), public :: kf_max_dtcape
   real(rkx), public :: kf_tkemax
   real(rkx), public :: kf_wthreshold
+  ! Trigger function: 1 Kain (2004), 3 plus relative humidity perturbation
+  integer(ik4), public :: kf_trigger
+  ! Relative humidity at the LCL above which the trigger gets a
+  ! temperature perturbation (kf_trigger = 3)
+  real(rkx), public :: kf_rhtrig
+  ! Updraft radius (m) range: entrainment is kf_entrate / radius
+  real(rkx), public :: kf_rad_min
+  real(rkx), public :: kf_rad_max
 
   real(rkx), public :: rad_sigma ! spread of the lognormal
-  real(rkx), public :: rad_min ! lower truncation of rad
-  real(rkx), public :: rad_max ! upper truncation of rad
 
   ! Tweak Global data
 

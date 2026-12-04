@@ -59,9 +59,9 @@ GROUPS = {
                  'radiation_scheme', 'rrtmdir', 'cldinhom'],
     'rrtmparam': ['inflgsw', 'iceflgsw', 'liqflgsw', 'inflglw', 'iceflglw',
                   'liqflglw', 'icld', 'irng', 'imcica'],
-    'kfparam': ['kf_min_pef', 'kf_max_pef', 'kf_entrate', 'kf_dpp',
-                'kf_min_dtcape', 'kf_max_dtcape', 'kf_tkemax',
-                'kf_convrate', 'kf_wthreshold'],
+    'kfparam': ['kf_entrate', 'kf_dpp', 'kf_max_dtcape', 'kf_tkemax',
+                'kf_convrate', 'kf_wthreshold', 'kf_trigger', 'kf_rhtrig',
+                'kf_rad_min', 'kf_rad_max'],
     'tiedtkeparam': [
         'entrdd', 'entrpen_lnd', 'entrpen_ocn', 'detrpen_lnd',
         'detrpen_ocn', 'entshalp', 'rcuc_lnd', 'rcuc_ocn', 'rcpec_lnd',

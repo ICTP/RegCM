@@ -46,14 +46,14 @@ module mod_params
     iseaice, islab_ocean, isladvec, ismoke, isnowdark, isocean, isolconst, &
     istochastic, itweak, itweak_greenhouse_gases, itweak_solar_irradiance, &
     itweak_sst, itweak_temperature, iuwvadv, iwavcpl, iwhitecap, izengrough, &
-    k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, kf_max_pef, &
-    kf_min_dtcape, kf_min_pef, kf_tkemax, kf_wthreshold, kfac_deep, &
+    k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, kf_rad_max, &
+    kf_rad_min, kf_rhtrig, kf_tkemax, kf_trigger, kf_wthreshold, kfac_deep, &
     kfac_shal, lakemod, larcticcorr, lconst2050, lepcld, liqflglw, liqflgsw, &
     lmfcapebl, lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, lstand, lsync, minorig, &
     mixed_layer_depth, mo_dzita, moloch_do_test_1, moloch_do_test_2, &
     namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, omtrain, &
-    omtsnow, q_rel_extrema, qcon, rad_max, rad_min, rad_sigma, radclimpath, &
+    omtsnow, q_rel_extrema, qcon, rad_sigma, radclimpath, &
     rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, &
     rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, &
     rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
@@ -240,11 +240,11 @@ module mod_params
       lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
       rtaufac
 
-    namelist /kfparam/ kf_min_pef, kf_max_pef, kf_entrate, kf_dpp, &
-      kf_min_dtcape, kf_max_dtcape, kf_tkemax, kf_convrate,        &
-      kf_wthreshold, istochastic
+    namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, kf_tkemax, &
+      kf_convrate, kf_wthreshold, kf_trigger, kf_rhtrig, kf_rad_min,  &
+      kf_rad_max, istochastic
 
-    namelist /kfstochastic/ rad_sigma, rad_min, rad_max
+    namelist /kfstochastic/ rad_sigma
 
     namelist /chemparam/ chemsimtype, ichremlsc, ichremcvc, ichdrdepo, &
       ichcumtra, ichsolver, idirect, iindirect, ichdustemd,            &
@@ -566,15 +566,15 @@ module mod_params
     kf_wthreshold = 0.02_rkx ! Kain Fritsch vertical velocity threshold
     kf_entrate = 0.03_rkx    ! Kain Fritsch entrainment rate
     kf_convrate = 0.03_rkx   ! Kain Fritsch condensate to rain conversion rate
-    kf_min_pef = 0.2_rkx  ! Minimum precipitation efficiency
-    kf_max_pef = 0.9_rkx  ! Maximum precipitation efficiency
     kf_dpp = 150.0_rkx    ! Starting height of downdraft above updraft (mb)
-    kf_tkemax = 5.0_rkx   ! Maximum turbolent kinetic energy in sub cloud layer
-    kf_min_dtcape = 1800.0_rkx ! Consumption time of CAPE low limit
+    kf_tkemax = 5.0_rkx   ! Sub-cloud TKE (m2/s2): cap of the TKE of the PBL
+                          ! scheme, or value for PBL schemes without TKE
     kf_max_dtcape = 3600.0_rkx ! Consumption time of CAPE high limit
+    kf_trigger = 3        ! 1 Kain (2004), 3 plus RH perturbation
+    kf_rhtrig = 0.75_rkx  ! LCL relative humidity of the trigger perturbation
+    kf_rad_min = 1000.0_rkx ! Updraft radius (m), no large scale ascent
+    kf_rad_max = 2000.0_rkx ! Updraft radius (m), large scale ascent
     rad_sigma = 0.0_rkx ! Deterministic
-    rad_min = 1000.0_rkx ! Temporal number (Needs revision)
-    rad_max = 2000.0_rkx ! Temporal number (Needs revision)
     !
     ! uwparam ;
     ! Original settings from Travis O'Brian
@@ -1006,9 +1006,9 @@ module mod_params
           write(stdout,*) 'Read kfparam OK'
 #endif
         end if
-        if ( kf_min_dtcape < 600.0_rkx ) then
-          write(stdout,*) 'Resetting kf_min_dtcape to 600 s'
-          kf_min_dtcape = 600.0_rkx
+        if ( kf_max_dtcape < 600.0_rkx ) then
+          write(stdout,*) 'Resetting kf_max_dtcape to 600 s'
+          kf_max_dtcape = 600.0_rkx
         end if
         if ( kf_max_dtcape > 7200.0_rkx ) then
           write(stdout,*) 'Resetting kf_max_dtcape to 7200 s'
@@ -1018,9 +1018,22 @@ module mod_params
           write(stdout,*) 'Resetting kf_tkemax to 12 m2 s-2'
           kf_tkemax = 12.0_rkx
         end if
-        if ( kf_tkemax < 3.0_rkx ) then
-          write(stdout,*) 'Resetting kf_tkemax to 3 m2 s-2'
-          kf_tkemax = 3.0_rkx
+        if ( kf_tkemax < 0.5_rkx ) then
+          write(stdout,*) 'Resetting kf_tkemax to 0.5 m2 s-2'
+          kf_tkemax = 0.5_rkx
+        end if
+        if ( kf_trigger /= 1 .and. kf_trigger /= 3 ) then
+          write(stderr,*) 'kf_trigger must be 1 or 3: ', kf_trigger
+          call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+        end if
+        if ( kf_rhtrig < 0.5_rkx .or. kf_rhtrig > 0.9_rkx ) then
+          write(stderr,*) 'kf_rhtrig out of range 0.5-0.9: ', kf_rhtrig
+          call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+        end if
+        if ( kf_rad_min <= 0.0_rkx .or. kf_rad_max < kf_rad_min ) then
+          write(stderr,*) 'kf_rad_min, kf_rad_max not valid: ', &
+            kf_rad_min, kf_rad_max
+          call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
         end if
 
         if ( istochastic == 1 ) then
@@ -1862,17 +1875,16 @@ module mod_params
       call bcast(kf_wthreshold)
       call bcast(kf_entrate)
       call bcast(kf_convrate)
-      call bcast(kf_min_pef)
-      call bcast(kf_max_pef)
       call bcast(kf_dpp)
-      call bcast(kf_min_dtcape)
       call bcast(kf_max_dtcape)
       call bcast(kf_tkemax)
+      call bcast(kf_trigger)
+      call bcast(kf_rhtrig)
+      call bcast(kf_rad_min)
+      call bcast(kf_rad_max)
       call bcast(istochastic)
       if ( istochastic == 1 ) then
         call bcast(rad_sigma)
-        call bcast(rad_min)
-        call bcast(rad_max)
       end if
     end if
 
@@ -3023,26 +3035,22 @@ module mod_params
         write(stdout,'(a,f11.6)') &
           '  Conversion rate             : ', kf_convrate
         write(stdout,'(a,f11.6)') &
-          '  Maximum prec. efficiency    : ', kf_max_pef
-        write(stdout,'(a,f11.6)') &
-          '  Minimum prec. efficiency    : ', kf_min_pef
-        write(stdout,'(a,f11.6)') &
           '  Updraft start elevation     : ', kf_dpp
-        write(stdout,'(a,f11.6)') &
-          '  CAPE removal time min.      : ', kf_min_dtcape
         write(stdout,'(a,f11.6)') &
           '  CAPE removal time max.      : ', kf_max_dtcape
         write(stdout,'(a,f11.6)') &
-          '  TKE maximum in sub cloud    : ', kf_tkemax
+          '  TKE in sub cloud layer      : ', kf_tkemax
+        write(stdout,'(a,i11)') &
+          '  Trigger function            : ', kf_trigger
+        write(stdout,'(a,f11.6)') &
+          '  Trigger RH threshold        : ', kf_rhtrig
+        write(stdout,'(a,2f11.3)') &
+          '  Updraft radius min, max     : ', kf_rad_min, kf_rad_max
         write(stdout,'(a,i11)') &
           '  Stochastic parameterization       : ', istochastic
         if ( istochastic == 1 ) then
           write(stdout,'(a,f11.6)') &
             '  Stochastic radius sigma           : ', rad_sigma
-          write(stdout,'(a,f11.6)') &
-            '  Stochastic radius minimum         : ', rad_min
-          write(stdout,'(a,f11.6)') &
-            '  Stochastic radius maximum         : ', rad_max
         end if
       end if
     end if
