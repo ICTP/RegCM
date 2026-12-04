@@ -241,9 +241,10 @@ rewritten with SCM_UPDATE=1 make check (see Running).
 
 Emanuel (cumulus = 'emanuel', &emanparam) and Grell (cumulus = 'grell',
 &grellparam,
-the land or ocean parameters by column, highest cloud base from skbmax)
-get the state and, as in the model, no input tendencies; their tendencies
-of temperature and humidity go to NoTo with the others, and the mfu and
+the large-scale omega of the case as wpas) get the state and, as in the
+model, no input tendencies; their tendencies of temperature and humidity
+go to NoTo with the others, the condensate detrained by Grell goes to NoTo
+as for Tiedtke, and the mfu and
 cloud type columns are as for Kain-Fritsch. "make check" runs the Amazon
 and ITCZ cases with them (scm_coupled_em_*, scm_coupled_grell_*).
 

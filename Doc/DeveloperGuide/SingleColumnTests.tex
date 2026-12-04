@@ -456,11 +456,11 @@ and \verb=reference/scm_coupled_kf_itcz.dig=.
 With \code{cumulus} = \code{'emanuel'} the cumulus scheme is Emanuel
 (\code{cupemandrv}, parameters of \code{\&emanparam}), with
 \code{cumulus} = \code{'grell'} Grell
-(\code{cuparan}, parameters of \code{\&grellparam}, the land or ocean
-values set per column as in \verb=mod_params.F90=, and the highest cloud
-base from \code{skbmax} with $\sigma = p/p_s$). As in the model they get
-the state and no input tendencies. Their output is handled as for
-Kain-Fritsch: no mass flux, cloud type 1 when they rain. \code{make check}
+(\code{cuparan}, parameters of \code{\&grellparam}, with the
+large-scale vertical velocity of the case as \code{wpas}). As in the
+model they get the state and no input tendencies. Their output is handled
+as for Kain-Fritsch: no mass flux, cloud type 1 when they rain; the
+condensate detrained by Grell goes to NoTo as for Tiedtke. \code{make check}
 runs the Amazon and ITCZ cases with both
 (\verb=reference/scm_coupled_em_<case>.dig=,
 \verb=reference/scm_coupled_grell_<case>.dig=).

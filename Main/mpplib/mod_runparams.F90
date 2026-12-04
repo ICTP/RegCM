@@ -129,8 +129,6 @@ module mod_runparams
   integer(ik4), public :: icup_lnd
   integer(ik4), public :: icup_ocn
   integer(ik4), dimension(2), public :: icup
-  ! Closure index for Grell
-  integer(ik4), public :: igcc
   ! Boundary layer index
   integer(ik4), public :: ibltyp
   ! Diffusion scheme
@@ -271,30 +269,33 @@ module mod_runparams
   real(rkx), public :: rayzd
   real(rkx), public :: rayhd
 
-  ! Grell cumulus scheme parameters
+  ! Grell (Grell-Freitas-Li) cumulus scheme parameters
 
-  real(rkx), public :: mincld
-  real(rkx), public :: skbmax
-  real(rkx), public :: shrmax_ocn
-  real(rkx), public :: shrmin_ocn
-  real(rkx), public :: edtmax_ocn
-  real(rkx), public :: edtmin_ocn
-  real(rkx), public :: edtmaxo_ocn
-  real(rkx), public :: edtmino_ocn
-  real(rkx), public :: edtmaxx_ocn
-  real(rkx), public :: edtminx_ocn
-  real(rkx), public :: shrmax
-  real(rkx), public :: shrmin
-  real(rkx), public :: edtmax
-  real(rkx), public :: edtmin
-  real(rkx), public :: edtmaxo
-  real(rkx), public :: edtmino
-  real(rkx), public :: edtmaxx
-  real(rkx), public :: edtminx
-  real(rkx), public :: dtauc
-  real(rkx), public :: pbcmax
-  real(rkx), public :: htmax
-  real(rkx), public :: htmin
+  ! Closure of deep convection: 0 ensemble mean, 1-16 single closure
+  integer(ik4), public :: grell_closure
+  ! Grell-Freitas-Li shallow convection
+  logical, public :: grell_shallow
+  ! Condensate detrainment coefficient of deep and mid-level updrafts
+  real(rkx), public :: grell_clwdet
+  ! Deep: autoconversion rate (1/m) over ocean and land
+  real(rkx), public :: grell_c0_ocn
+  real(rkx), public :: grell_c0_lnd
+  ! Deep: updraft entrainment rate (1/m)
+  real(rkx), public :: grell_entr
+  ! Deep: min and max downdraft to updraft base mass flux ratio
+  real(rkx), public :: grell_edtmin
+  real(rkx), public :: grell_edtmax
+  ! Deep: max depth (hPa) of the capping inversion
+  real(rkx), public :: grell_capmax
+  ! Deep: rain evaporation factor
+  real(rkx), public :: grell_evfact
+  ! Detrained condensate is ice below this temperature (K)
+  real(rkx), public :: grell_tcrit
+  ! Shallow: autoconversion rate (1/m), condensate detrainment coefficient
+  real(rkx), public :: grell_c0_shal
+  real(rkx), public :: grell_clwdet_shal
+  ! Shallow: updraft entrainment rate (1/m)
+  real(rkx), public :: grell_entr_shal
 
   ! Emanuel MIT cumulus scheme parameters
 

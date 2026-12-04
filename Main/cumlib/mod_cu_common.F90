@@ -71,7 +71,7 @@ module mod_cu_common
   subroutine init_mod_cumulus
     implicit none
 
-    if ( any(icup == 4) .or. any(icup == 5) ) then
+    if ( any(icup == 2) .or. any(icup == 4) .or. any(icup == 5) ) then
       if ( idynamic == 3 ) then
         call getmem(cu_uten,jce1gb,jce2gb,ice1gb,ice2gb,1,kz,'cumulus:uten')
         call getmem(cu_vten,jce1gb,jce2gb,ice1gb,ice2gb,1,kz,'cumulus:vten')
@@ -94,7 +94,7 @@ module mod_cu_common
       call getmem(cu_chiten,jci1,jci2,ici1,ici2,1,kz,1,ntr,'cumulus:chiten')
       call getmem(cu_convpr,jci1,jci2,ici1,ici2,1,kz,'cumulus:convpr')
     end if
-    if ( any(icup == 5) .or. any(icup == 4) ) then
+    if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) ) then
       call getmem(cu_qdetr,jdi1,jdi2,idi1,idi2,1,kz,'cumulus:qdetr')
     end if
     if ( any(icup == 5) ) then

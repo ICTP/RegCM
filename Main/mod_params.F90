@@ -20,55 +20,51 @@ module mod_params
     alarm_out_opt, alarm_out_rad, alarm_out_sav, alarm_out_shf, &
     alarm_out_srf, alarm_out_sts, alarm_out_sub, allocate_mod_runparams, &
     alphae, atwo, auto_rate_kessl, auto_rate_khair, auto_rate_klepi, &
-    base_state_ts0, bdydate1, betae, bk, budget_compute, &
-    carb_aging_control, chechgact, chemsimtype, chtrname, &
-    ckh, cldinhom, clfrcv, coef_ccn, coeffr, coeffs, cpldt, cu, cu_cfmax, &
-    czero, damp, detrpen_lnd, detrpen_ocn, diaghf, diaghfs, diffu_hgtf, &
-    do_parallel_netcdf_in, do_parallel_netcdf_out, do_parallel_save, &
-    do_qflux_adj, do_restore_sst, doing_restart, dsigma, dt, dt2, dtabem, &
-    dtau, dtauc, dtbdys, dtcb, dtche, dtcum, dtmax, dtrad, dtsec, dtsplit, &
-    dtsq, dtsrf, dx, dx16, dx2, dx4, dx8, dxsq, edtmax, edtmax_ocn, edtmaxo, &
-    edtmaxo_ocn, edtmaxx, edtmaxx_ocn, edtmin, edtmin_ocn, edtmino, &
-    edtmino_ocn, edtminx, edtminx_ocn, elcrit_lnd, elcrit_lnd_max, &
-    elcrit_lnd_min, elcrit_ocn, entp, entrdd, entrpen_lnd, entrpen_ocn, &
-    entshalp, epmax_lnd, epmax_lnd_max, epmax_lnd_min, epmax_ocn, &
-    fixedsolarval, gas_tweak_factors, ghg_year_const, gnu1, gnu2, &
-    hsigma, htmax, htmin, iaerosol, iautoconv, ibltyp, &
-    iboudy, iceflglw, iceflgsw, icetriggert, ichbion, ichcumtra, ichdiag, &
-    ichdrdepo, ichdustemd, ichdustparam, ichebdy, ichecold, ichem, ichjphcld, &
-    ichlinox, ichremcvc, ichremlsc, ichsolver, ichsursrc, icld, icldfrac, &
-    icldmstrat, iclimaaer, iclimao3, iconvcf, icopcpl, icosp, &
-    icup, icup_lnd, icup_ocn, idate0, idate1, idate2, idcsst, &
-    idiag, idif, idiffu, idirect, iemiss, ifixsolar, &
-    ifrayd, ifrest, ifslaboc, ifupr, igaschem, igcc, iindirect, iisoropia, &
-    imcica, inflglw, inflgsw, intbdy, intsom, ioasiscpl, iocncpl, iocnflux, &
-    ioxclim, ipgf, ipptls, iqc, iqfrst, iqh, iqlst, iqmsl, iqs, irceideal, &
-    irng, irrtm, iseaice, islab_ocean, isladvec, ismoke, isnowdark, isocean, &
-    isolconst, istochastic, itweak, itweak_greenhouse_gases, &
-    itweak_solar_irradiance, itweak_sst, itweak_temperature, iuwvadv, &
-    iwavcpl, iwhitecap, izengrough, k2_const, kf_convrate, kf_dpp, &
-    kf_entrate, kf_max_dtcape, kf_max_pef, kf_min_dtcape, kf_min_pef, &
-    kf_tkemax, kf_wthreshold, kfac_deep, kfac_shal, lakemod, larcticcorr, &
-    lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, &
-    lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, &
-    lmoistn2, lsctop, lsrfhack, lstand, lsync, mincld, &
-    minorig, &
+    base_state_ts0, bdydate1, betae, bk, budget_compute, carb_aging_control, &
+    chechgact, chemsimtype, chtrname, ckh, cldinhom, clfrcv, coef_ccn, &
+    coeffr, coeffs, cpldt, cu, cu_cfmax, czero, damp, detrpen_lnd, &
+    detrpen_ocn, diaghf, diaghfs, diffu_hgtf, do_parallel_netcdf_in, &
+    do_parallel_netcdf_out, do_parallel_save, do_qflux_adj, do_restore_sst, &
+    doing_restart, dsigma, dt, dt2, dtabem, dtau, dtbdys, dtcb, dtche, dtcum, &
+    dtmax, dtrad, dtsec, dtsplit, dtsq, dtsrf, dx, dx16, dx2, dx4, dx8, dxsq, &
+    elcrit_lnd, elcrit_lnd_max, elcrit_lnd_min, elcrit_ocn, entp, entrdd, &
+    entrpen_lnd, entrpen_ocn, entshalp, epmax_lnd, epmax_lnd_max, &
+    epmax_lnd_min, epmax_ocn, fixedsolarval, gas_tweak_factors, &
+    ghg_year_const, gnu1, gnu2, grell_c0_lnd, grell_c0_ocn, grell_c0_shal, &
+    grell_capmax, grell_closure, grell_clwdet, grell_clwdet_shal, &
+    grell_edtmax, grell_edtmin, grell_entr, grell_entr_shal, grell_evfact, &
+    grell_shallow, grell_tcrit, hsigma, &
+    iaerosol, iautoconv, ibltyp, iboudy, iceflglw, iceflgsw, icetriggert, &
+    ichbion, ichcumtra, ichdiag, ichdrdepo, ichdustemd, ichdustparam, &
+    ichebdy, ichecold, ichem, ichjphcld, ichlinox, ichremcvc, ichremlsc, &
+    ichsolver, ichsursrc, icld, icldfrac, icldmstrat, iclimaaer, iclimao3, &
+    iconvcf, icopcpl, icosp, icup, icup_lnd, icup_ocn, idate0, idate1, &
+    idate2, idcsst, idiag, idif, idiffu, idirect, iemiss, ifixsolar, ifrayd, &
+    ifrest, ifslaboc, ifupr, igaschem, iindirect, iisoropia, imcica, inflglw, &
+    inflgsw, intbdy, intsom, ioasiscpl, iocncpl, iocnflux, ioxclim, ipgf, &
+    ipptls, iqc, iqfrst, iqh, iqlst, iqmsl, iqs, irceideal, irng, irrtm, &
+    iseaice, islab_ocean, isladvec, ismoke, isnowdark, isocean, isolconst, &
+    istochastic, itweak, itweak_greenhouse_gases, itweak_solar_irradiance, &
+    itweak_sst, itweak_temperature, iuwvadv, iwavcpl, iwhitecap, izengrough, &
+    k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, kf_max_pef, &
+    kf_min_dtcape, kf_min_pef, kf_tkemax, kf_wthreshold, kfac_deep, &
+    kfac_shal, lakemod, larcticcorr, lconst2050, lepcld, liqflglw, liqflgsw, &
+    lmfcapebl, lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
+    lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, lstand, lsync, minorig, &
     mixed_layer_depth, mo_dzita, moloch_do_test_1, moloch_do_test_2, &
-    namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, &
-    omtrain, omtsnow, pbcmax, q_rel_extrema, qcon, &
-    rad_max, rad_min, rad_sigma, radclimpath, rayalpha0, rayhd, rayndamp, &
-    rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, &
-    rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, rdxsq, rh0land, rh0oce, &
-    rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, ricr_ocn, rkconv, rocemfac, &
-    rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, rtaufac, &
-    scenario, shrmax, shrmax_ocn, shrmin, shrmin_ocn, sigd, sigd_max, &
-    sigd_min, sigma, sigs, sigs_max, sigs_min, skbmax, skconv, solar_tweak, &
-    sst_restore_timescale, sst_tweak, stability_enhance, stats, syncro_che, &
-    syncro_cpl, syncro_cum, syncro_dbg, syncro_emi, syncro_rad, &
-    syncro_radfor, syncro_rep, syncro_srf, t_extrema, temp_tend_maxval, &
-    temperature_tweak, tlcrit, twt, uoffc, upstream_mode, ustarmax, uvrotate, &
-    vfqi, vfqs, wind_tend_maxval, year_offset, zhnew_fac, zita, &
-    zitah, zomax
+    namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, omtrain, &
+    omtsnow, q_rel_extrema, qcon, rad_max, rad_min, rad_sigma, radclimpath, &
+    rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, &
+    rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, &
+    rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
+    ricr_ocn, rkconv, rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, &
+    rstbl, rtaufac, scenario, sigd, sigd_max, sigd_min, sigma, sigs, &
+    sigs_max, sigs_min, skconv, solar_tweak, sst_restore_timescale, &
+    sst_tweak, stability_enhance, stats, syncro_che, syncro_cpl, syncro_cum, &
+    syncro_dbg, syncro_emi, syncro_rad, syncro_radfor, syncro_rep, &
+    syncro_srf, t_extrema, temp_tend_maxval, temperature_tweak, tlcrit, twt, &
+    uoffc, upstream_mode, ustarmax, uvrotate, vfqi, vfqs, wind_tend_maxval, &
+    year_offset, zhnew_fac, zita, zitah, zomax
 #if defined(CLM45) || defined(ECLM)
   use mod_runparams, only : rcm_megan_enabled
 #endif
@@ -85,9 +81,7 @@ module mod_params
 #ifdef DEBUG
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
-  use mod_cu_interface, only : allocate_cumulus, dtauc2d, edtmax2d, &
-    edtmaxo2d, edtmaxx2d, edtmin2d, edtmino2d, edtminx2d, htmax2d, htmin2d, &
-    init_cumulus, kbmax2d, mincld2d, pbcmax2d, shrmax2d, shrmin2d
+  use mod_cu_interface, only : allocate_cumulus, init_cumulus
   use mod_lm_interface, only : allocate_surface_model, dtbat, &
     init_surface_model
   use mod_atm_interface, only : allocate_mod_atm_interface, &
@@ -157,7 +151,6 @@ module mod_params
   subroutine param
     implicit none
     real(rkx) :: mo_c1, mo_c2, dl, minfrq
-    integer(ik4) :: kbmax
     integer(ik4) :: iretval
     integer(ik4) :: i, j, k, ns
     integer(ik8) :: mdate0, mdate1, mdate2
@@ -226,11 +219,10 @@ module mod_params
       auto_rate_kessl, auto_rate_klepi, rkconv, skconv,  &
       rcovpmin, rpecons, rcldiff, rcldiffp
 
-    namelist /grellparam/ igcc, shrmin, shrmax, edtmin,   &
-      edtmax, edtmino, edtmaxo, edtminx, edtmaxx, pbcmax, &
-      mincld, htmin, htmax, skbmax, dtauc, shrmin_ocn,    &
-      shrmax_ocn, edtmin_ocn, edtmax_ocn, edtmino_ocn,    &
-      edtmaxo_ocn, edtminx_ocn, edtmaxx_ocn
+    namelist /grellparam/ grell_closure, grell_shallow, grell_clwdet, &
+      grell_c0_ocn, grell_c0_lnd, grell_entr, grell_edtmin, grell_edtmax, &
+      grell_capmax, grell_evfact, grell_tcrit, grell_c0_shal,             &
+      grell_clwdet_shal, grell_entr_shal
 
     namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
       entp, sigd, sigs, omtrain, omtsnow, coeffr, coeffs, cu,     &
@@ -497,31 +489,22 @@ module mod_params
     rpecons = 5.547e-5_rkx
     !
     ! grellparam ;
-    ! Taken from MM5 Grell implementation
+    ! Grell-Freitas-Li scheme, WRF 4.8.1
     !
-    igcc        = 2        ! Closure scheme
-    edtmin      = 0.20_rkx ! Minimum Precipitation Efficiency land
-    edtmin_ocn  = 0.20_rkx ! Minimum Precipitation Efficiency ocean
-    edtmax      = 0.80_rkx ! Maximum Precipitation Efficiency land
-    edtmax_ocn  = 0.80_rkx ! Maximum Precipitation Efficiency ocean
-    edtmino     = 0.20_rkx ! Minimum Tendency Efficiency (o var) land
-    edtmino_ocn = 0.20_rkx ! Minimum Tendency Efficiency (o var) ocean
-    edtmaxo     = 0.80_rkx ! Maximum Tendency Efficiency (o var) land
-    edtmaxo_ocn = 0.80_rkx ! Maximum Tendency Efficiency (o var) ocean
-    edtminx     = 0.20_rkx ! Minimum Tendency Efficiency (x var) land
-    edtminx_ocn = 0.20_rkx ! Minimum Tendency Efficiency (x var) ocean
-    edtmaxx     = 0.80_rkx ! Maximum Tendency Efficiency (x var) land
-    edtmaxx_ocn = 0.80_rkx ! Maximum Tendency Efficiency (x var) ocean
-    shrmin      = 0.30_rkx ! Minimum Shear effect on precip eff. land
-    shrmin_ocn  = 0.30_rkx ! Minimum Shear effect on precip eff. ocean
-    shrmax      = 0.90_rkx ! Maximum Shear effect on precip eff. land
-    shrmax_ocn  = 0.90_rkx ! Maximum Shear effect on precip eff. ocean
-    pbcmax =  50.0_rkx     ! Max depth (mb) of stable layer b/twn LCL & LFC
-    mincld = 50.0_rkx      ! Min cloud depth (mb).
-    htmin = -250.0_rkx     ! Min convective heating
-    htmax = 500.0_rkx      ! Max convective heating
-    skbmax = 0.4_rkx       ! Max cloud base height in sigma
-    dtauc = 60.0_rkx ! Fritsch & Chappell (1980) ABE Removal Timescale (min)
+    grell_closure = 0        ! Deep closure: 0 ensemble mean of the 16
+    grell_shallow = .false.  ! Grell-Freitas-Li shallow convection
+    grell_clwdet = 0.1_rkx   ! Condensate detrainment / mass detrainment
+    grell_c0_ocn = 0.004_rkx ! Autoconversion rate (1/m), ocean
+    grell_c0_lnd = 0.002_rkx ! Autoconversion rate (1/m), land
+    grell_entr = 7.0e-5_rkx  ! Updraft entrainment rate (1/m)
+    grell_edtmin = 0.1_rkx   ! Min downdraft/updraft base mass flux
+    grell_edtmax = 1.0_rkx   ! Max downdraft/updraft base mass flux
+    grell_capmax = 75.0_rkx  ! Max capping inversion depth (hPa)
+    grell_evfact = 0.25_rkx  ! Rain evaporation factor
+    grell_tcrit = 258.0_rkx  ! Detrained condensate is ice below (K)
+    grell_c0_shal = 0.001_rkx      ! Shallow autoconversion rate (1/m)
+    grell_clwdet_shal = 0.02_rkx   ! Shallow condensate detrainment
+    grell_entr_shal = 1.0e-3_rkx   ! Shallow entrainment rate (1/m)
     !
     ! emanparam ;
     ! From Kerry Emanuel convect 4.3c original code
@@ -1798,29 +1781,20 @@ module mod_params
     end if
 
     if ( any(icup == 2) ) then
-      call bcast(igcc)
-      call bcast(shrmin)
-      call bcast(shrmax)
-      call bcast(edtmin)
-      call bcast(edtmax)
-      call bcast(edtmino)
-      call bcast(edtmaxo)
-      call bcast(edtminx)
-      call bcast(edtmaxx)
-      call bcast(shrmin_ocn)
-      call bcast(shrmax_ocn)
-      call bcast(edtmin_ocn)
-      call bcast(edtmax_ocn)
-      call bcast(edtmino_ocn)
-      call bcast(edtmaxo_ocn)
-      call bcast(edtminx_ocn)
-      call bcast(edtmaxx_ocn)
-      call bcast(pbcmax)
-      call bcast(mincld)
-      call bcast(htmin)
-      call bcast(htmax)
-      call bcast(skbmax)
-      call bcast(dtauc)
+      call bcast(grell_closure)
+      call bcast(grell_shallow)
+      call bcast(grell_clwdet)
+      call bcast(grell_c0_ocn)
+      call bcast(grell_c0_lnd)
+      call bcast(grell_entr)
+      call bcast(grell_edtmin)
+      call bcast(grell_edtmax)
+      call bcast(grell_capmax)
+      call bcast(grell_evfact)
+      call bcast(grell_tcrit)
+      call bcast(grell_c0_shal)
+      call bcast(grell_clwdet_shal)
+      call bcast(grell_entr_shal)
     end if
 
     if ( any(icup == 4) ) then
@@ -2884,81 +2858,54 @@ module mod_params
     end do
 
     if ( any(icup == 2) ) then
-      kbmax = kz
-      do k = 1, kz - 1
-        if ( hsigma(k) <= skbmax ) kbmax = kz - k
-      end do
       if ( myid == italk ) then
-        write(stdout,*) 'Grell Convection Scheme used.'
-        write(stdout,'(a,f11.6)') '  Max Shear       : ', shrmax
-        write(stdout,'(a,f11.6)') '  Min Shear       : ', shrmin
-        write(stdout,'(a,f11.6)') '  Max PPT eff     : ', edtmax
-        write(stdout,'(a,f11.6)') '  Min PPT eff     : ', edtmin
-        write(stdout,'(a,f11.6)') '  Max PPT eff(o)  : ', edtmaxo
-        write(stdout,'(a,f11.6)') '  Min PPT eff(o)  : ', edtmino
-        write(stdout,'(a,f11.6)') '  Max PPT eff(x)  : ', edtmaxx
-        write(stdout,'(a,f11.6)') '  Min PPT eff(x)  : ', edtminx
-        write(stdout,'(a,f11.6)') '  Max PBC         : ', pbcmax
-        write(stdout,'(a,f11.6)') '  Min Cloud Depth : ', mincld
-        write(stdout,'(a,f11.6)') '  Max Cloud Base  : ', skbmax
-        write(stdout,'(a,f11.6)') '  Max Heating     : ', htmax
-        write(stdout,'(a,f11.6)') '  Min Heating     : ', htmin
-        write(stdout,'(a,i11)') '  Closure (igcc)                    : ', igcc
-        write(stdout,'(a,f11.6)') &
-          '  Max Shear (ocean)                 : ', shrmax_ocn
-        write(stdout,'(a,f11.6)') &
-          '  Min Shear (ocean)                 : ', shrmin_ocn
-        write(stdout,'(a,f11.6)') &
-          '  Max PPT eff (ocean)               : ', edtmax_ocn
-        write(stdout,'(a,f11.6)') &
-          '  Min PPT eff (ocean)               : ', edtmin_ocn
-        write(stdout,'(a,f11.6)') &
-          '  Max PPT eff(o) (ocean)            : ', edtmaxo_ocn
-        write(stdout,'(a,f11.6)') &
-          '  Min PPT eff(o) (ocean)            : ', edtmino_ocn
-        write(stdout,'(a,f11.6)') &
-          '  Max PPT eff(x) (ocean)            : ', edtmaxx_ocn
-        write(stdout,'(a,f11.6)') &
-          '  Min PPT eff(x) (ocean)            : ', edtminx_ocn
-        if ( igcc == 1 ) then
-          write(stdout,*) ' Arakawa-Schubert (1974) Closure Assumption'
-        else if ( igcc == 2 ) then
-          write(stdout,*) ' Fritsch-Chappell (1980) Closure Assumption'
-          write(stdout,'(a,f11.6)') '  ABE removal timescale : ',dtauc
-        else
-          write(stderr,*) 'Unknown Closure Assumption for Grell.'
-          call fatal(__FILE__,__LINE__, &
-                    'PARAMETER ERROR')
+        write(stdout,*) 'Grell-Freitas-Li Convection Scheme used.'
+        write(stdout,'(a,i11)') '  Deep closure (grell_closure)  : ', &
+          grell_closure
+        write(stdout,'(a,l11)') '  Shallow (grell_shallow)       : ', &
+          grell_shallow
+        write(stdout,'(a,f11.4)') '  Detrainment (grell_clwdet)    : ', &
+          grell_clwdet
+        write(stdout,'(a,2es11.3)') '  Autoconversion ocean, land    : ', &
+          grell_c0_ocn, grell_c0_lnd
+        write(stdout,'(a,es11.3)') '  Entrainment (grell_entr)      : ', &
+          grell_entr
+        write(stdout,'(a,2f11.4)') '  Downdraft edtmin, edtmax      : ', &
+          grell_edtmin, grell_edtmax
+        write(stdout,'(a,f11.4)') '  Max cap depth (grell_capmax)  : ', &
+          grell_capmax
+        write(stdout,'(a,f11.4)') '  Rain evaporation (evfact)     : ', &
+          grell_evfact
+        write(stdout,'(a,f11.4)') '  Ice temperature (grell_tcrit) : ', &
+          grell_tcrit
+        if ( grell_shallow ) then
+          write(stdout,'(a,3es11.3)') '  Shallow c0, clwdet, entr      : ', &
+            grell_c0_shal, grell_clwdet_shal, grell_entr_shal
         end if
       end if
-
-      do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-        if ( isocean(mddom%lndcat(j,i)) ) then
-          shrmax2d(j,i) = shrmax_ocn
-          shrmin2d(j,i) = shrmin_ocn
-          edtmax2d(j,i) = edtmax_ocn
-          edtmin2d(j,i) = edtmin_ocn
-          edtmaxo2d(j,i) = edtmaxo_ocn
-          edtmino2d(j,i) = edtmino_ocn
-          edtmaxx2d(j,i) = edtmaxx_ocn
-          edtminx2d(j,i) = edtminx_ocn
-        else
-          shrmax2d(j,i) = shrmax
-          shrmin2d(j,i) = shrmin
-          edtmax2d(j,i) = edtmax
-          edtmin2d(j,i) = edtmin
-          edtmaxo2d(j,i) = edtmaxo
-          edtmino2d(j,i) = edtmino
-          edtmaxx2d(j,i) = edtmaxx
-          edtminx2d(j,i) = edtminx
-        end if
-        pbcmax2d(j,i) = pbcmax
-        mincld2d(j,i) = mincld
-        kbmax2d(j,i) = kbmax
-        htmax2d(j,i) = htmax
-        htmin2d(j,i) = htmin
-        dtauc2d(j,i) = dtauc*secpm
-      end do
+      if ( grell_closure < 0 .or. grell_closure > 16 ) then
+        write(stderr,*) 'Unknown closure for Grell: ', grell_closure
+        call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+      end if
+      if ( grell_clwdet < 0.0_rkx .or. grell_clwdet_shal < 0.0_rkx ) then
+        write(stderr,*) 'Negative Grell detrainment: ', &
+          grell_clwdet, grell_clwdet_shal
+        call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+      end if
+      if ( grell_c0_ocn < 0.0_rkx .or. grell_c0_lnd < 0.0_rkx .or. &
+           grell_c0_shal < 0.0_rkx ) then
+        write(stderr,*) 'Negative Grell autoconversion rate'
+        call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+      end if
+      if ( grell_entr <= 0.0_rkx .or. grell_entr_shal <= 0.0_rkx ) then
+        write(stderr,*) 'Grell entrainment rate must be positive'
+        call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+      end if
+      if ( grell_edtmin < 0.0_rkx .or. grell_edtmax < grell_edtmin ) then
+        write(stderr,*) 'Grell edtmin, edtmax not valid: ', &
+          grell_edtmin, grell_edtmax
+        call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+      end if
     end if
     if ( any(icup == 4) ) then
       if ( myid == italk ) then

@@ -79,9 +79,10 @@
 ! shortwave radiation at the surface of daily mean ocnsw in a half sine
 ! and a net longwave ocnlw (used by the COARE cool skin).
 ! Emanuel (cumulus = 'emanuel', &emanparam) and Grell (cumulus = 'grell',
-! &grellparam, Fritsch-Chappell closure by default) get the state and,
-! as in the model, no input tendencies; their output columns of the
-! Tiedtke mass flux and cloud type are zero (ktype: 1 when it rains).
+! &grellparam, Grell-Freitas-Li, ensemble closure by default) get the
+! state, the large scale omega and, as in the model, no input
+! tendencies; their output columns of the Tiedtke mass flux and cloud
+! type are zero (ktype: 1 when it rains).
 ! Kain-Fritsch (cumulus = 'kain-fritsch', with &kfparam): the vertical
 ! velocity of
 ! its trigger is the one of the large scale omega (-omega/(rho g)), and
@@ -160,11 +161,10 @@ program scm_coupled
     atwo, czero, iautoconv, ibltyp, ichem, iclimaaer, iclimao3, icldfrac, &
     iconvcf, nuk, rstbl, alphae, betae, coeffr, coeffs, cu, damp, dtmax, &
     elcrit_lnd, elcrit_ocn, entp, epmax_lnd, epmax_ocn, minorig, omtrain, &
-    omtsnow, sigd, sigs, tlcrit, dtauc, edtmax, edtmax_ocn, edtmaxo, &
-    edtmaxo_ocn, edtmaxx, edtmaxx_ocn, edtmin, edtmin_ocn, edtmino, &
-    edtmino_ocn, edtminx, edtminx_ocn, htmax, htmin, igcc, mincld, pbcmax, &
-    shrmax, shrmax_ocn, shrmin, shrmin_ocn, skbmax, &
-    icup, &
+    omtsnow, sigd, sigs, tlcrit, grell_closure, grell_shallow, &
+    grell_clwdet, grell_c0_ocn, grell_c0_lnd, grell_entr, grell_edtmin, &
+    grell_edtmax, grell_capmax, grell_evfact, grell_tcrit, grell_c0_shal, &
+    grell_clwdet_shal, grell_entr_shal, icup, &
     icup_lnd, icup_ocn, idirect, iindirect, iocnflux, &
     ipptls, iqc, iqi, iqr, iqs, iqv, irrtm, istochastic, itweak, iwavcpl, &
     iceflglw, iceflgsw, icld, imcica, inflglw, inflgsw, irng, liqflglw, &
@@ -191,9 +191,7 @@ program scm_coupled
                              pmean, ktype, pmfu
   use mod_cu_kf, only : allocate_mod_cu_kf, kfdrv, kf_lutab
   use mod_cu_em, only : allocate_mod_cu_em, cupemandrv
-  use mod_cu_grell, only : allocate_mod_cu_grell, cuparan, dtauc2d, &
-    edtmax2d, edtmaxo2d, edtmaxx2d, edtmin2d, edtmino2d, edtminx2d, &
-    htmax2d, htmin2d, kbmax2d, mincld2d, pbcmax2d, shrmax2d, shrmin2d
+  use mod_cu_grell, only : allocate_mod_cu_grell, cuparan
   use mod_pbl_common, only : ricr, kmxpbl, uwstate
   use mod_pbl_holtbl, only : allocate_mod_pbl_holtbl, holtbl
   use mod_pbl_uwtcm, only : allocate_tcm_state, init_mod_pbl_uwtcm, uwtcm, &
@@ -304,10 +302,10 @@ program scm_coupled
   namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
     entp, sigd, sigs, omtrain, omtsnow, coeffr, coeffs, cu,     &
     betae, dtmax, alphae, damp, epmax_ocn, epmax_lnd
-  namelist /grellparam/ igcc, shrmin, shrmax, edtmin, edtmax, edtmino, &
-    edtmaxo, edtminx, edtmaxx, pbcmax, mincld, htmin, htmax, skbmax,   &
-    dtauc, shrmin_ocn, shrmax_ocn, edtmin_ocn, edtmax_ocn, edtmino_ocn, &
-    edtmaxo_ocn, edtminx_ocn, edtmaxx_ocn
+  namelist /grellparam/ grell_closure, grell_shallow, grell_clwdet, &
+    grell_c0_ocn, grell_c0_lnd, grell_entr, grell_edtmin, grell_edtmax, &
+    grell_capmax, grell_evfact, grell_tcrit, grell_c0_shal, &
+    grell_clwdet_shal, grell_entr_shal
   namelist /tiedtkeparam/ entrdd, entrpen_lnd, entrpen_ocn, &
     detrpen_lnd, detrpen_ocn, entshalp, rcuc_lnd, rcuc_ocn, &
     rcpec_lnd, rcpec_ocn, rhebc_lnd, rhebc_ocn, rprc_ocn, rprc_lnd, &
@@ -443,29 +441,20 @@ program scm_coupled
   damp = 0.1_rkx
   epmax_ocn = 0.999_rkx
   epmax_lnd = 0.999_rkx
-  igcc = 2
-  edtmin = 0.20_rkx
-  edtmin_ocn = 0.20_rkx
-  edtmax = 0.80_rkx
-  edtmax_ocn = 0.80_rkx
-  edtmino = 0.20_rkx
-  edtmino_ocn = 0.20_rkx
-  edtmaxo = 0.80_rkx
-  edtmaxo_ocn = 0.80_rkx
-  edtminx = 0.20_rkx
-  edtminx_ocn = 0.20_rkx
-  edtmaxx = 0.80_rkx
-  edtmaxx_ocn = 0.80_rkx
-  shrmin = 0.30_rkx
-  shrmin_ocn = 0.30_rkx
-  shrmax = 0.90_rkx
-  shrmax_ocn = 0.90_rkx
-  pbcmax = 50.0_rkx
-  mincld = 50.0_rkx
-  htmin = -250.0_rkx
-  htmax = 500.0_rkx
-  skbmax = 0.4_rkx
-  dtauc = 60.0_rkx
+  grell_closure = 0
+  grell_shallow = .false.
+  grell_clwdet = 0.1_rkx
+  grell_c0_ocn = 0.004_rkx
+  grell_c0_lnd = 0.002_rkx
+  grell_entr = 7.0e-5_rkx
+  grell_edtmin = 0.1_rkx
+  grell_edtmax = 1.0_rkx
+  grell_capmax = 75.0_rkx
+  grell_evfact = 0.25_rkx
+  grell_tcrit = 258.0_rkx
+  grell_c0_shal = 0.001_rkx
+  grell_clwdet_shal = 0.02_rkx
+  grell_entr_shal = 1.0e-3_rkx
   pbl_scheme = 'holtslag'
   atwo = 10.0_rkx
   rstbl = 1.5_rkx
@@ -752,7 +741,6 @@ program scm_coupled
     m2c%psf(j,1) = pf(j,nk+1)
     m2c%ht(j,1) = col_topo(j)*egrav
   end do
-  if ( icumulus == 2 ) call grell_setup
   p2m%zpbl(:,:) = 500.0_rkx
   p2m%kpbl(:,:) = kz
   ! turbulent kinetic energy at the minimum of the scheme
@@ -1023,44 +1011,6 @@ program scm_coupled
     end select
   end subroutine pbl_call
 
-  ! Parameters of Grell per column, as in mod_params: ocean or land
-  ! values, highest cloud base kbmax from skbmax (sigma = p/ps)
-  subroutine grell_setup
-    implicit none
-    integer(ik4) :: kbmax
-    do j = 1, ncol
-      if ( col_land(j) /= 1 ) then
-        shrmax2d(j,1) = shrmax_ocn
-        shrmin2d(j,1) = shrmin_ocn
-        edtmax2d(j,1) = edtmax_ocn
-        edtmin2d(j,1) = edtmin_ocn
-        edtmaxo2d(j,1) = edtmaxo_ocn
-        edtmino2d(j,1) = edtmino_ocn
-        edtmaxx2d(j,1) = edtmaxx_ocn
-        edtminx2d(j,1) = edtminx_ocn
-      else
-        shrmax2d(j,1) = shrmax
-        shrmin2d(j,1) = shrmin
-        edtmax2d(j,1) = edtmax
-        edtmin2d(j,1) = edtmin
-        edtmaxo2d(j,1) = edtmaxo
-        edtmino2d(j,1) = edtmino
-        edtmaxx2d(j,1) = edtmaxx
-        edtminx2d(j,1) = edtminx
-      end if
-      kbmax = kz
-      do k = 1, kz - 1
-        if ( pa(j,k)/pf(j,nk+1) <= skbmax ) kbmax = kz - k
-      end do
-      pbcmax2d(j,1) = pbcmax
-      mincld2d(j,1) = mincld
-      kbmax2d(j,1) = kbmax
-      htmax2d(j,1) = htmax
-      htmin2d(j,1) = htmin
-      dtauc2d(j,1) = dtauc*60.0_rkx
-    end do
-  end subroutine grell_setup
-
   ! Surface fluxes: land half sine, ocean scheme; boundary layer input
   subroutine surface_fluxes
     implicit none
@@ -1150,6 +1100,9 @@ program scm_coupled
     if ( icumulus == 5 ) then
       ! Tiedtke: the large scale omega (Pa/s)
       avg_ww(:,1,:) = omls
+    else if ( icumulus == 2 ) then
+      ! Grell: the large scale omega (Pa/s)
+      m2c%wpas(:,1,:) = omls
     else if ( icumulus == 6 ) then
       ! Kain-Fritsch: the large scale vertical velocity (m/s)
       avg_ww(:,1,:) = -omls/(m2c%rhoas(:,1,:)*egrav)
@@ -1687,7 +1640,7 @@ program scm_coupled
             mo2mc%adetr(j,1,k) = cu_adetr(j,1,k)*dt
             mo2mc%mfcon(j,1,k) = cu_mfcon(j,1,k)
             mo2mc%cfero(j,1) = cu_cfero(j,1)
-          else if ( icumulus == 4 ) then
+          else if ( icumulus == 4 .or. icumulus == 2 ) then
             mo2mc%adetr(j,1,k) = cu_qdetr(j,1,k)*dt/1.0e-3_rkx
           end if
           mo2mc%cfp(j,1,k) = cfpc(j,k)
@@ -1703,9 +1656,9 @@ program scm_coupled
         totcp(j,1,k) = &
           merge(qcnd(j,k,iqc),d_zero,qcnd(j,k,iqc) >= 2.0e-7_rkx) + &
           merge(qcnd(j,k,iqi),d_zero,qcnd(j,k,iqi) >= 2.0e-7_rkx)
-        ! Tiedtke with NoTo: the detrained condensate goes to the
-        ! microphysics through qdetr; otherwise as tendencies
-        if ( icumulus == 5 .and. imicro == 2 ) then
+        ! Tiedtke and Grell with NoTo: the detrained condensate goes to
+        ! the microphysics through qdetr; otherwise as tendencies
+        if ( (icumulus == 5 .or. icumulus == 2) .and. imicro == 2 ) then
           cu_qten(j,1,k,iqc) = d_zero
           cu_qten(j,1,k,iqi) = d_zero
         end if
@@ -1830,6 +1783,7 @@ program scm_coupled
     call getmem(m2c%zfs,1,ncol,1,1,1,nk+1,'scm:zfs')
     call getmem(m2c%dzq,1,ncol,1,1,1,nk,'scm:dzq')
     call getmem(m2c%rhoas,1,ncol,1,1,1,nk,'scm:rhoas')
+    call getmem(m2c%wpas,1,ncol,1,1,1,nk,'scm:wpas')
     call getmem(m2c%tas,1,ncol,1,1,1,nk,'scm:tas')
     call getmem(m2c%uas,1,ncol,1,1,1,nk,'scm:uas')
     call getmem(m2c%vas,1,ncol,1,1,1,nk,'scm:vas')

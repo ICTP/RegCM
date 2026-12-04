@@ -37,20 +37,21 @@ module mod_ncout
     carb_aging_control, chechgact, &
     chemsimtype, chtrname, ckh, clfrcv, coef_ccn, coeffr, coeffs, &
     cpldt, cu, czero, damp, detrpen_lnd, detrpen_ocn, diffu_hgtf, &
-    do_qflux_adj, do_restore_sst, dtabem, dtauc, dtche, dtcum, dtmax, dtrad, &
-    dtsec, dtsrf, edtmax, edtmax_ocn, edtmaxo, edtmaxo_ocn, edtmaxx, &
-    edtmaxx_ocn, edtmin, edtmin_ocn, edtmino, edtmino_ocn, edtminx, &
-    edtminx_ocn, elcrit_lnd, elcrit_lnd_max, elcrit_lnd_min, elcrit_ocn, &
+    do_qflux_adj, do_restore_sst, dtabem, dtche, dtcum, dtmax, dtrad, &
+    dtsec, dtsrf, elcrit_lnd, elcrit_lnd_max, elcrit_lnd_min, elcrit_ocn, &
     entp, entrdd, entrpen_lnd, entrpen_ocn, entshalp, epmax_lnd, &
     epmax_lnd_max, epmax_lnd_min, epmax_ocn, fixedsolarval, &
     gas_tweak_factors, ghg_year_const, gnu1, gnu2, &
-    hsigma, htmax, htmin, iaerosol, iautoconv, ibltyp, iboudy, &
-    iceflglw, iceflgsw, ichbion, ichcumtra, ichdiag, ichdrdepo, ichdustemd, &
+    grell_c0_lnd, grell_c0_ocn, grell_c0_shal, grell_capmax, grell_closure, &
+    grell_clwdet, grell_clwdet_shal, grell_edtmax, grell_edtmin, grell_entr, &
+    grell_entr_shal, grell_evfact, grell_shallow, grell_tcrit, hsigma, &
+    iaerosol, iautoconv, ibltyp, iboudy, iceflglw, iceflgsw, ichbion, &
+    ichcumtra, ichdiag, ichdrdepo, ichdustemd, &
     ichdustparam, ichebdy, ichecold, ichem, ichjphcld, ichlinox, ichremcvc, &
     ichremlsc, ichsolver, ichsursrc, icld, icldfrac, icldmstrat, iclimaaer, &
     iclimao3, iconvcf, icopcpl, icosp, icup, icup_lnd, &
     icup_ocn, idate0, idate1, idate2, idcsst, idiag, idiffu, idirect, iemiss, &
-    ifixsolar, ifrayd, ifrest, ifslaboc, ifupr, igcc, &
+    ifixsolar, ifrayd, ifrest, ifslaboc, ifupr, &
     iindirect, imcica, inflglw, inflgsw, iocncpl, iocnflux, ipgf, ipptls, &
     iqmsl, irceideal, irng, irrtm, iseaice, islab_ocean, isladvec, ismoke, &
     isnowdark, isolconst, istochastic, itweak, itweak_greenhouse_gases, &
@@ -60,16 +61,16 @@ module mod_ncout
     kf_tkemax, kf_wthreshold, kfac_deep, kfac_shal, lakemod, larcticcorr, &
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, lmoistn2, &
-    lsctop, lsrfhack, lstand, lsync, mincld, minorig, &
+    lsctop, lsrfhack, lstand, lsync, minorig, &
     mixed_layer_depth, nhbet, nhxkd, nradfo, nsplit, nuk, omtrain, &
-    omtsnow, pbcmax, q_rel_extrema, rad_max, rad_min, &
+    omtsnow, q_rel_extrema, rad_max, rad_min, &
     rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, &
     rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
     ricr_ocn, rkconv, &
     rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, rtaufac, &
-    scenario, shrmax, shrmax_ocn, shrmin, shrmin_ocn, sigd, sigd_max, &
-    sigd_min, sigs, sigs_max, sigs_min, skbmax, skconv, solar_tweak, &
+    scenario, sigd, sigd_max, &
+    sigd_min, sigs, sigs_max, sigs_min, skconv, solar_tweak, &
     sst_restore_timescale, sst_tweak, stability_enhance, stats, t_extrema, &
     temp_tend_maxval, temperature_tweak, tlcrit, uoffc, upstream_mode, &
     ustarmax, uvrotate, vfqi, vfqs, wind_tend_maxval, year_offset, &
@@ -3907,51 +3908,33 @@ module mod_ncout
         end if
         if ( any(icup == 2) ) then
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_integer('grell_scheme_closure',igcc))
+            ncattribute_integer('grell_deep_closure',grell_closure))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_min_shear_on_precip',shrmin))
+            ncattribute_logical('grell_shallow',grell_shallow))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_shear_on_precip',shrmax))
+            ncattribute_real8('grell_clwdet',grell_clwdet))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_min_precip_efficiency',edtmin))
+            ncattribute_real8('grell_c0_ocn',grell_c0_ocn))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_precip_efficiency',edtmax))
+            ncattribute_real8('grell_c0_lnd',grell_c0_lnd))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_min_precip_efficiency_o',edtmino))
+            ncattribute_real8('grell_entr',grell_entr))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_precip_efficiency_o',edtmaxo))
+            ncattribute_real8('grell_edtmin',grell_edtmin))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_min_precip_efficiency_x',edtminx))
+            ncattribute_real8('grell_edtmax',grell_edtmax))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_precip_efficiency_x',edtmaxx))
+            ncattribute_real8('grell_capmax',grell_capmax))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_min_shear_on_precip_on_ocean',shrmin_ocn))
+            ncattribute_real8('grell_evfact',grell_evfact))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_shear_on_precip_on_ocean',shrmax_ocn))
+            ncattribute_real8('grell_tcrit',grell_tcrit))
           call outstream_addatt(outstream(i)%ncout(j), &
-           ncattribute_real8('grell_min_precip_efficiency_on_ocean',edtmin_ocn))
+            ncattribute_real8('grell_c0_shal',grell_c0_shal))
           call outstream_addatt(outstream(i)%ncout(j), &
-           ncattribute_real8('grell_max_precip_efficiency_on_ocean',edtmax_ocn))
+            ncattribute_real8('grell_clwdet_shal',grell_clwdet_shal))
           call outstream_addatt(outstream(i)%ncout(j), &
-        ncattribute_real8('grell_min_precip_efficiency_o_on_ocean',edtmino_ocn))
-          call outstream_addatt(outstream(i)%ncout(j), &
-        ncattribute_real8('grell_max_precip_efficiency_o_on_ocean',edtmaxo_ocn))
-          call outstream_addatt(outstream(i)%ncout(j), &
-        ncattribute_real8('grell_min_precip_efficiency_x_on_ocean',edtminx_ocn))
-          call outstream_addatt(outstream(i)%ncout(j), &
-        ncattribute_real8('grell_max_precip_efficiency_x_on_ocean',edtmaxx_ocn))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_depth_of_stable_layer',pbcmax))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_min_depth_of_cloud',mincld))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_min_convective_heating',htmin))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_convective_heating',htmax))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_max_cloud_base_height',skbmax))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_FC_ABE_removal_timescale',dtauc))
+            ncattribute_real8('grell_entr_shal',grell_entr_shal))
         end if
         if ( any(icup == 4) ) then
           call outstream_addatt(outstream(i)%ncout(j), &

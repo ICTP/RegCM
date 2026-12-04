@@ -83,12 +83,11 @@ GROUPS = {
                   'sigd', 'sigs', 'omtrain', 'omtsnow', 'coeffr', 'coeffs',
                   'cu', 'betae', 'dtmax', 'alphae', 'damp', 'epmax_ocn',
                   'epmax_lnd'],
-    'grellparam': ['igcc', 'shrmin', 'shrmax', 'edtmin', 'edtmax',
-                   'edtmino', 'edtmaxo', 'edtminx', 'edtmaxx', 'pbcmax',
-                   'mincld', 'htmin', 'htmax', 'skbmax', 'dtauc',
-                   'shrmin_ocn', 'shrmax_ocn', 'edtmin_ocn', 'edtmax_ocn',
-                   'edtmino_ocn', 'edtmaxo_ocn', 'edtminx_ocn',
-                   'edtmaxx_ocn'],
+    'grellparam': ['grell_closure', 'grell_shallow', 'grell_clwdet',
+                   'grell_c0_ocn', 'grell_c0_lnd', 'grell_entr',
+                   'grell_edtmin', 'grell_edtmax', 'grell_capmax',
+                   'grell_evfact', 'grell_tcrit', 'grell_c0_shal',
+                   'grell_clwdet_shal', 'grell_entr_shal'],
 }
 GROUP_OF = {v: g for g, vs in GROUPS.items() for v in vs}
 

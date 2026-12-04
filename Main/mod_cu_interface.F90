@@ -41,10 +41,7 @@ module mod_cu_interface
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
       pmean, nmctop
   use mod_cu_em, only : allocate_mod_cu_em, cupemandrv, cbmf2d
-  use mod_cu_grell, only : allocate_mod_cu_grell, cuparan, mincld2d,   &
-      shrmax2d, shrmin2d, edtmax2d, edtmin2d,  edtmaxo2d, edtmaxx2d, &
-      edtmino2d, edtminx2d, htmax2d, htmin2d, pbcmax2d, dtauc2d,     &
-      pbcmax2d, kbmax2d
+  use mod_cu_grell, only : allocate_mod_cu_grell, cuparan
   use mod_cu_kf, only : allocate_mod_cu_kf, kf_lutab, kfdrv
   use mod_cu_shallow, only : shallcu
 
@@ -60,20 +57,6 @@ module mod_cu_interface
   public :: cuscheme
   public :: cbmf2d
   public :: avg_ww
-  public :: shrmax2d
-  public :: shrmin2d
-  public :: edtmax2d
-  public :: edtmin2d
-  public :: edtmaxo2d
-  public :: edtmino2d
-  public :: edtmaxx2d
-  public :: edtminx2d
-  public :: pbcmax2d
-  public :: mincld2d
-  public :: kbmax2d
-  public :: htmax2d
-  public :: htmin2d
-  public :: dtauc2d
   public :: total_precip_points
   public :: cu_cldfrc
 
@@ -90,7 +73,7 @@ module mod_cu_interface
   subroutine allocate_cumulus
     implicit none
     call getmem(cuscheme,jci1,jci2,ici1,ici2,'cumulus:cuscheme')
-    if ( any(icup == 4) .or. any(icup == 5) ) then
+    if ( any(icup == 2) .or. any(icup == 4) .or. any(icup == 5) ) then
       if ( idynamic /= 3 ) then
         call getmem(utend,jdi1ga,jdi2ga,idi1ga,idi2ga,1,kz,'cu_interface:utend')
         call getmem(vtend,jdi1ga,jdi2ga,idi1ga,idi2ga,1,kz,'cu_interface:vtend')
@@ -267,7 +250,7 @@ module mod_cu_interface
         cu_kbot(:,:) = 0
         cu_tten(:,:,:) = d_zero
         !$acc end kernels
-        if ( any(icup == 4) .or. any(icup == 5) ) then
+        if ( any(icup == 2) .or. any(icup == 4) .or. any(icup == 5) ) then
           !$acc kernels
           cu_uten(:,:,:) = d_zero
           cu_vten(:,:,:) = d_zero
@@ -305,7 +288,7 @@ module mod_cu_interface
           cu_raincc(:,:,:) = d_zero
           !$acc end kernels
         end if
-        if ( any(icup == 5) .or. any(icup == 4) ) then
+        if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) ) then
           !$acc kernels
           cu_qdetr(:,:,:) = d_zero
           !$acc end kernels
@@ -355,7 +338,7 @@ module mod_cu_interface
 
         ! Update output wind cumulus tendencies (cross to dot points)
 
-        if ( any(icup == 5) .or. any(icup == 4) ) then
+        if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) ) then
           if ( idynamic /= 3 ) then
             call uvcross2dot(cu_uten,cu_vten,utend,vtend)
           end if
@@ -363,7 +346,7 @@ module mod_cu_interface
 
         if ( ipptls == 2 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-            if ( cuscheme(j,i) == 5 ) then
+            if ( cuscheme(j,i) == 5 .or. cuscheme(j,i) == 2 ) then
               cu_qten(j,i,k,iqc) = d_zero
               cu_qten(j,i,k,iqi) = d_zero
             end if
@@ -394,7 +377,7 @@ module mod_cu_interface
           c2m%tten(j,i,k) = c2m%tten(j,i,k) + cu_tten(j,i,k)
         end do
 
-        if ( any(icup == 5) .or. any(icup == 4) ) then
+        if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
             c2m%uten(j,i,k) = c2m%uten(j,i,k) + cu_uten(j,i,k)
             c2m%vten(j,i,k) = c2m%vten(j,i,k) + cu_vten(j,i,k)
@@ -417,7 +400,7 @@ module mod_cu_interface
           c2m%tten(j,i,k) = c2m%tten(j,i,k) + cu_tten(j,i,k) * m2c%psb(j,i)
         end do
 
-        if ( any(icup == 5) .or. any(icup == 4) ) then
+        if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) ) then
           do concurrent ( j = jdi1:jdi2, i = idi1:idi2, k = 1:kz )
             c2m%uten(j,i,k) = c2m%uten(j,i,k) + utend(j,i,k)*m2c%psdotb(j,i)
             c2m%vten(j,i,k) = c2m%vten(j,i,k) + vtend(j,i,k)*m2c%psdotb(j,i)
@@ -443,24 +426,26 @@ module mod_cu_interface
         end do
       end if
 
-      ! Convective condensate detrained by Tiedtke and Emanuel: a source
-      ! term of the NoTo microphysics
-      if ( ipptls == 2 .and. (any(icup == 5) .or. any(icup == 4)) ) then
+      ! Convective condensate detrained by Tiedtke, Emanuel and Grell: a
+      ! source term of the NoTo microphysics
+      if ( ipptls == 2 .and. &
+           (any(icup == 5) .or. any(icup == 4) .or. any(icup == 2)) ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           c2m%q_detr(j,i,k) = cu_qdetr(j,i,k) * dt
         end do
       end if
       ! Prognostic cloud fraction: cover detrained over the step and net
       ! convective mass flux. Tiedtke gives the updraft condensate; for
-      ! Emanuel the detrained condensate is spread on a cover with an
-      ! assumed in-cloud water of 1 g/kg. No source from the other schemes.
+      ! Emanuel and Grell the detrained condensate is spread on a cover with
+      ! an assumed in-cloud water of 1 g/kg. No source from the other
+      ! schemes.
       if ( icldfrac == 8 ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           if ( cuscheme(j,i) == 5 ) then
             c2m%a_detr(j,i,k) = cu_adetr(j,i,k) * dt
             c2m%mfcon(j,i,k) = cu_mfcon(j,i,k)
             c2m%cfero(j,i) = cu_cfero(j,i)
-          else if ( cuscheme(j,i) == 4 ) then
+          else if ( cuscheme(j,i) == 4 .or. cuscheme(j,i) == 2 ) then
             c2m%a_detr(j,i,k) = cu_qdetr(j,i,k) * dt / 1.0e-3_rkx
             c2m%mfcon(j,i,k) = d_zero
             c2m%cfero(j,i) = d_one

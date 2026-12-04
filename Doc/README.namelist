@@ -620,31 +620,26 @@
 ! Grell Cumulus scheme control
 !
  &grellparam
- igcc  = 2,          ! Cumulus closure scheme
-                     !   1 => Arakawa & Schubert (1974)
-                     !   2 => Fritsch & Chappell (1980)
- edtmin      = 0.20, ! Minimum Precipitation Efficiency land
- edtmin_ocn  = 0.20, ! Minimum Precipitation Efficiency ocean
- edtmax      = 0.80, ! Maximum Precipitation Efficiency land
- edtmax_ocn  = 0.80, ! Maximum Precipitation Efficiency ocean
- edtmino     = 0.20, ! Minimum Tendency Efficiency (o var) land
- edtmino_ocn = 0.20, ! Minimum Tendency Efficiency (o var) ocean
- edtmaxo     = 0.80, ! Maximum Tendency Efficiency (o var) land
- edtmaxo_ocn = 0.80, ! Maximum Tendency Efficiency (o var) ocean
- edtminx     = 0.20, ! Minimum Tendency Efficiency (x var) land
- edtminx_ocn = 0.20, ! Minimum Tendency Efficiency (x var) ocean
- edtmaxx     = 0.80, ! Maximum Tendency Efficiency (x var) land
- edtmaxx_ocn = 0.80, ! Maximum Tendency Efficiency (x var) ocean
- shrmin      = 0.30, ! Minimum Shear effect on precip eff. land
- shrmin_ocn  = 0.30, ! Minimum Shear effect on precip eff. ocean
- shrmax      = 0.90, ! Maximum Shear effect on precip eff. land
- shrmax_ocn  = 0.90, ! Maximum Shear effect on precip eff. ocean
- pbcmax = 100.0,     ! Max depth (mb) of stable layer b/twn LCL & LFC
- mincld = 50.0,      ! Min cloud depth (mb).
- htmin = -250.0,     ! Min convective heating
- htmax = 500.0,      ! Max convective heating
- skbmax = 0.4,       ! Max cloud base height in sigma
- dtauc = 60.0,       ! Fritsch & Chappell (1980) ABE Removal Timescale (min)
+ grell_closure = 0,      ! Deep convection closure
+                         !   0      => mean of the 16 closures below
+                         !   1-3,16 => Grell: CAPE change
+                         !   4-6,14 => Brown: low level omega
+                         !   7-9,15 => Krishnamurti: moisture convergence
+                         !   10-13  => Fritsch-Chappell: CAPE removal
+ grell_shallow = .false., ! Shallow convection with the Grell scheme
+ grell_clwdet = 0.1,      ! Condensate detrainment of deep updrafts,
+                          ! times the updraft mass detrainment
+ grell_c0_ocn = 0.004,    ! Deep autoconversion rate (1/m), ocean
+ grell_c0_lnd = 0.002,    ! Deep autoconversion rate (1/m), land
+ grell_entr = 7.0e-5,     ! Deep updraft entrainment rate (1/m)
+ grell_edtmin = 0.1,      ! Min ratio downdraft/updraft base mass flux
+ grell_edtmax = 1.0,      ! Max ratio downdraft/updraft base mass flux
+ grell_capmax = 75.0,     ! Max depth (hPa) of the capping inversion
+ grell_evfact = 0.25,     ! Rain evaporation factor
+ grell_tcrit = 258.0,     ! Detrained condensate is ice below (K)
+ grell_c0_shal = 0.001,   ! Shallow autoconversion rate (1/m)
+ grell_clwdet_shal = 0.02, ! Shallow condensate detrainment
+ grell_entr_shal = 1.0e-3, ! Shallow updraft entrainment rate (1/m)
  /
 !
 ! Emanuel Cumuls scheme control
