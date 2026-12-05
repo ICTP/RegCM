@@ -479,7 +479,11 @@ module mod_rad_colmod3
 #if defined(STDPAR_FIXED)
     do concurrent ( k = 1:kz, j = jci1:jci2, i = ici1:ici2 ) local(n,cdnc)
 #else
-    !$acc parallel loop collapse(3) gang vector private(n,cdnc)
+    !$acc data copyin(rt,m2r)
+    !$acc parallel loop collapse(3) gang vector private(n,cdnc) &
+    !$acc& copyin(m2r%cldfrc,m2r%cldlwc,rt%rho,rt%dz,rt%t,rt%ql,rt%qi,rt%ioro, &
+    !$acc& rt%dlat) &
+    !$acc& copyout(temp,rt%clwp,rt%fice,rt%rel,rt%rei)
     do i = ici1, ici2
     do j = jci1, jci2
     do k = 1, kz
@@ -498,6 +502,9 @@ module mod_rad_colmod3
     end do
 #endif
     end do
+#if !defined(STDPAR_FIXED)
+    !$acc end data
+#endif
     do concurrent ( n = rt%n1:rt%n2 )
       rt%cld(kzp1,n) = 0.0_rk8
     end do

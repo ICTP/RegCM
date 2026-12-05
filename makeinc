@@ -16,13 +16,15 @@
 tag := $(REGCM_ROOT)/tag
 
 $(REGCM_ROOT)/version :
-	@cd $(REGCM_ROOT) && $(shell \
-            [ -f $(tag) ] && cat $(tag) > $@ || \
-            git describe --abbrev=4 --dirty --always --tags > $@)
+	@if [ -f "$(tag)" ]; then \
+	    cat "$(tag)"; \
+	else \
+	    git -C "$(REGCM_ROOT)" describe --abbrev=4 --dirty --always --tags; \
+	fi > "$@"
 
-GIT_VERSION := $(shell cat $(REGCM_ROOT)/version)
+GIT_VERSION = $(shell cat "$(REGCM_ROOT)/version" 2>/dev/null)
 
-GITVER := -DGIT_VER=\"$(GIT_VERSION)\"
+GITVER = -DGIT_VER=\"$(GIT_VERSION)\"
 
 # CLM45 flags to activate schemes.
 

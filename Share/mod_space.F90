@@ -177,7 +177,8 @@ module mod_space
     type (bounds), intent(in) ::  b
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
-    allocate(a%space(b%low:b%high), stat=istat, source=.false.)
+    allocate(a%space(b%low:b%high), stat=istat)
+    if ( istat == 0 ) a%space = .false.
   end subroutine getspc1d_larr
 
   subroutine getspc1d_sarr(a,b,istat)
@@ -185,7 +186,8 @@ module mod_space
     type (bounds), intent(in) ::  b
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
-    allocate(a%space(b%low:b%high), stat=istat, source=-1_ik2)
+    allocate(a%space(b%low:b%high), stat=istat)
+    if ( istat == 0 ) a%space = -1_ik2
   end subroutine getspc1d_sarr
 
   subroutine getspc1d_iarr(a,b,istat)
@@ -193,7 +195,8 @@ module mod_space
     type (bounds), intent(in) ::  b
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
-    allocate(a%space(b%low:b%high), stat=istat, source=-1)
+    allocate(a%space(b%low:b%high), stat=istat)
+    if ( istat == 0 ) a%space = -1
   end subroutine getspc1d_iarr
 
   subroutine getspc1d_r4arr(a,b,istat)
@@ -201,7 +204,8 @@ module mod_space
     type (bounds), intent(in) ::  b
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
-    allocate(a%space(b%low:b%high), stat=istat, source=0.0)
+    allocate(a%space(b%low:b%high), stat=istat)
+    if ( istat == 0 ) a%space = 0.0
   end subroutine getspc1d_r4arr
 
   subroutine getspc1d_r8arr(a,b,istat)
@@ -209,7 +213,8 @@ module mod_space
     type (bounds), intent(in) ::  b
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
-    allocate(a%space(b%low:b%high), stat=istat, source=0.0d0)
+    allocate(a%space(b%low:b%high), stat=istat)
+    if ( istat == 0 ) a%space = 0.0d0
   end subroutine getspc1d_r8arr
 
   subroutine getspc1d_rtarr(a,b,istat)
@@ -226,7 +231,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high), &
-             stat=istat, source=.false.)
+             stat=istat)
+    if ( istat == 0 ) a%space = .false.
   end subroutine getspc2d_larr
 
   subroutine getspc2d_sarr(a,b,istat)
@@ -235,7 +241,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high), &
-             stat=istat, source=-1_ik2)
+             stat=istat)
+    if ( istat == 0 ) a%space = -1_ik2
   end subroutine getspc2d_sarr
 
   subroutine getspc2d_iarr(a,b,istat)
@@ -244,7 +251,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high), &
-             stat=istat, source=-1)
+             stat=istat)
+    if ( istat == 0 ) a%space = -1
   end subroutine getspc2d_iarr
 
   subroutine getspc2d_r4arr(a,b,istat)
@@ -253,7 +261,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high), &
-             stat=istat, source=0.0)
+             stat=istat)
+    if ( istat == 0 ) a%space = 0.0
   end subroutine getspc2d_r4arr
 
   subroutine getspc2d_r8arr(a,b,istat)
@@ -262,7 +271,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high), &
-             stat=istat, source=0.0d0)
+             stat=istat)
+    if ( istat == 0 ) a%space = 0.0d0
   end subroutine getspc2d_r8arr
 
   subroutine getspc3d_larr(a,b,istat)
@@ -271,7 +281,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
-                     b(3)%low:b(3)%high), stat=istat, source=.false.)
+                     b(3)%low:b(3)%high), stat=istat)
+    if ( istat == 0 ) a%space = .false.
   end subroutine getspc3d_larr
 
   subroutine getspc3d_sarr(a,b,istat)
@@ -280,7 +291,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
-                     b(3)%low:b(3)%high), stat=istat, source=-1_ik2)
+                     b(3)%low:b(3)%high), stat=istat)
+    if ( istat == 0 ) a%space = -1_ik2
   end subroutine getspc3d_sarr
 
   subroutine getspc3d_iarr(a,b,istat)
@@ -289,7 +301,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
-                     b(3)%low:b(3)%high), stat=istat, source=-1)
+                     b(3)%low:b(3)%high), stat=istat)
+    if ( istat == 0 ) a%space = -1
   end subroutine getspc3d_iarr
 
   subroutine getspc3d_r4arr(a,b,istat)
@@ -298,7 +311,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
-                     b(3)%low:b(3)%high), stat=istat, source=0.0)
+                     b(3)%low:b(3)%high), stat=istat)
+    if ( istat == 0 ) a%space = 0.0
   end subroutine getspc3d_r4arr
 
   subroutine getspc3d_r8arr(a,b,istat)
@@ -307,7 +321,8 @@ module mod_space
     integer(ik4), intent(out) :: istat
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
-                     b(3)%low:b(3)%high), stat=istat, source=0.0d0)
+                     b(3)%low:b(3)%high), stat=istat)
+    if ( istat == 0 ) a%space = 0.0d0
   end subroutine getspc3d_r8arr
 
   subroutine getspc4d_larr(a,b,istat)
@@ -317,7 +332,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high), &
-                     stat=istat, source=.false.)
+                     stat=istat)
+    if ( istat == 0 ) a%space = .false.
   end subroutine getspc4d_larr
 
   subroutine getspc4d_sarr(a,b,istat)
@@ -327,7 +343,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high), &
-                     stat=istat, source=-1_ik2)
+                     stat=istat)
+    if ( istat == 0 ) a%space = -1_ik2
   end subroutine getspc4d_sarr
 
   subroutine getspc4d_iarr(a,b,istat)
@@ -337,7 +354,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high), &
-                     stat=istat, source=-1)
+                     stat=istat)
+    if ( istat == 0 ) a%space = -1
   end subroutine getspc4d_iarr
 
   subroutine getspc4d_r4arr(a,b,istat)
@@ -347,7 +365,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high), &
-                     stat=istat, source=0.0)
+                     stat=istat)
+    if ( istat == 0 ) a%space = 0.0
   end subroutine getspc4d_r4arr
 
   subroutine getspc4d_r8arr(a,b,istat)
@@ -357,7 +376,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high), &
-                     stat=istat, source=0.0d0)
+                     stat=istat)
+    if ( istat == 0 ) a%space = 0.0d0
   end subroutine getspc4d_r8arr
 
   subroutine getspc5d_larr(a,b,istat)
@@ -367,7 +387,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high, &
-                     b(5)%low:b(5)%high), stat=istat, source=.false.)
+                     b(5)%low:b(5)%high), stat=istat)
+    if ( istat == 0 ) a%space = .false.
   end subroutine getspc5d_larr
 
   subroutine getspc5d_sarr(a,b,istat)
@@ -377,7 +398,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high, &
-                     b(5)%low:b(5)%high), stat=istat, source=-1_ik2)
+                     b(5)%low:b(5)%high), stat=istat)
+    if ( istat == 0 ) a%space = -1_ik2
   end subroutine getspc5d_sarr
 
   subroutine getspc5d_iarr(a,b,istat)
@@ -387,7 +409,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high, &
-                     b(5)%low:b(5)%high), stat=istat, source=-1)
+                     b(5)%low:b(5)%high), stat=istat)
+    if ( istat == 0 ) a%space = -1
   end subroutine getspc5d_iarr
 
   subroutine getspc5d_r4arr(a,b,istat)
@@ -397,7 +420,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high, &
-                     b(5)%low:b(5)%high), stat=istat, source=0.0)
+                     b(5)%low:b(5)%high), stat=istat)
+    if ( istat == 0 ) a%space = 0.0
   end subroutine getspc5d_r4arr
 
   subroutine getspc5d_r8arr(a,b,istat)
@@ -407,7 +431,8 @@ module mod_space
     if ( associated(a%space) ) deallocate(a%space)
     allocate(a%space(b(1)%low:b(1)%high,b(2)%low:b(2)%high, &
                      b(3)%low:b(3)%high,b(4)%low:b(4)%high, &
-                     b(5)%low:b(5)%high), stat=istat, source=0.0d0)
+                     b(5)%low:b(5)%high), stat=istat)
+    if ( istat == 0 ) a%space = 0.0d0
   end subroutine getspc5d_r8arr
 
 end module mod_space

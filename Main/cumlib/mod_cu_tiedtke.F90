@@ -431,7 +431,7 @@ module mod_cu_tiedtke
           j = jmap(ii)
           if ( ktype(ii) == 1 ) then
             cu_cfero(j,i) = 20.0_rkx
-          else if ( column_eis(ii) < 10.0_rkx ) then
+          else if ( column_eis(ii,kz,ptm1,papp1,pqm1,xpg) < 10.0_rkx ) then
             cu_cfero(j,i) = 200.0_rkx
           else
             cu_cfero(j,i) = d_one
@@ -557,13 +557,11 @@ module mod_cu_tiedtke
       nk350 = kz
       nk060 = 1
       nk950 = kz
-      !$acc update host(pmean)
       do k = kz, 2, -1
         if ( pmean(k)/pmean(kz)*stdp >= 350.e2_rkx ) nk350 = k
         if ( pmean(k)/pmean(kz)*stdp >=  60.e2_rkx ) nk060 = k
         if ( pmean(k)/pmean(kz)*stdp >= 950.e2_rkx ) nk950 = k
       end do
-      !$acc update device(pmean)
     end subroutine setup
 
   end subroutine tiedtkedrv
@@ -574,10 +572,12 @@ module mod_cu_tiedtke
   ! rate at 850 hPa times the depth from the lifting condensation level
   ! (125 m per K of dew point depression) to 700 hPa.
   !
-  pure real(rkx) function column_eis(ii) result(eis)
+  pure real(rkx) function column_eis(ii,kz,ptm1,papp1,pqm1,xpg) result(eis)
     !$acc routine seq
     implicit none
-    integer(ik4), intent(in) :: ii
+    integer(ik4), intent(in), value :: ii, kz
+    real(rkx), intent(in), contiguous :: ptm1(:,:), papp1(:,:), pqm1(:,:), &
+          xpg(:,:)
     integer(ik4) :: k, k7
     real(rkx) :: t0, p0, q0, t7, p7, th0, th7, tm, es, qs, gm, e0, x, td
     real(rkx) :: zlcl

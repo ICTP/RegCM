@@ -977,10 +977,12 @@ module mod_output
         if ( myid == italk ) &
           write(stdout,*) 'ATM variables written at ', rcmtimer%str( )
 
-        !$acc kernels
-        sfs%rainc(:,:)  = d_zero
-        sfs%rainnc(:,:) = d_zero
-        !$acc end kernels
+        associate (rainc => sfs%rainc, rainnc => sfs%rainnc)
+          !$acc kernels copyout(rainc,rainnc)
+          rainc(:,:) = d_zero
+          rainnc(:,:) = d_zero
+          !$acc end kernels
+        end associate
       end if
     end if
 

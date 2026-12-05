@@ -997,7 +997,10 @@ module mod_clm_canopyfluxes
 #ifdef STDPAR_FIXED
    do concurrent ( f = 1:fn ) shared(found,perr)
 #else
-   !$acc parallel loop gang vector copy(found) copyout(perr)
+   !$acc parallel loop gang vector copy(found) copyout(perr) private(p,c,g, &
+   !$acc& deldT) copyin(filterp,pcolumn,pgridcell,forc_lwrad,forc_pbot, &
+   !$acc& forc_pco2,forc_po2,forc_q,forc_u,forc_v,forc_th,forc_hgt_u_pft,emv, &
+   !$acc& emg,t_veg,t_grnd,thm,qg,displa)
    do f = 1, fn
 #endif
      p = filterp(f)
@@ -1094,6 +1097,7 @@ module mod_clm_canopyfluxes
                             displa_loc, z0mv_loc, z0hv_loc, z0qv_loc, &
                             obu, itlef+1, ur, um, ustar, &
                             temp1, temp2, temp12m, temp22m, fm)
+     !$acc wait
 
 #ifdef OPENACC
      !$acc parallel loop gang vector async
@@ -1105,7 +1109,10 @@ module mod_clm_canopyfluxes
      end do
 
 #ifdef OPENACC
-     !$acc parallel loop gang vector async
+     !$acc parallel loop gang vector private(p,c,g) copyin(filterp,pcolumn, &
+     !$acc& pgridcell,t_veg,del,ustar,um,temp1,temp2,dleaf,ivt,elai,esai,z0mg, &
+     !$acc& htop,taf,t_grnd,el,forc_pbot,qaf) copy(tlbef,del2,ram1,rah,rah1, &
+     !$acc& raw,uaf,rb,rb1,svpts,eah,rhaf,rhal,vpdal)
      do f = 1, fn
 #else
      do concurrent ( f = 1:fn )
@@ -1198,7 +1205,15 @@ module mod_clm_canopyfluxes
      end if
 
 #ifdef OPENACC
-     !$acc parallel loop gang vector async
+     !$acc parallel loop gang vector private(p,c,g,deldT) copyin(filterp, &
+     !$acc& pcolumn,pgridcell,rah,elai,esai,rb,fdry,laisun,rssun,laisha,rssha, &
+     !$acc& forc_rho,btran,fwet,h2ocan,frac_veg_nosno,raw,snow_depth,uaf, &
+     !$acc& soilbeta,t_grnd,thm,qg,forc_q,efeb,frac_sno,t_soisno,snl, &
+     !$acc& frac_h2osfc,t_h2osfc,sabv,air,bir,cir,tlbef,forc_pbot,temp1,temp2, &
+     !$acc& forc_th,zldis,ustar,thv,ur) copy(wtg,wtl0,wta0,wtal,qflx_tran_veg, &
+     !$acc& wtgq,wtlq0,wtaq0,wtalq,efe,dt_veg,t_veg,del,err,qflx_evap_veg, &
+     !$acc& eflx_sh_veg,el,qsatl,qsatldT,taf,qaf,dth,dqh,delq,um,obu,obuold, &
+     !$acc& nmozsgn)
      do f = 1, fn
 #else
      do concurrent ( f = 1:fn )
@@ -1406,7 +1421,8 @@ module mod_clm_canopyfluxes
      itlef = itlef+1
      if (itlef > itmin) then
 #ifdef OPENACC
-       !$acc parallel loop gang vector async
+       !$acc parallel loop gang vector private(p) copyin(filterp,efe,del,del2) &
+       !$acc& copy(efeb,dele,det)
        do f = 1, fn
 #else
        do concurrent ( f = 1:fn )
@@ -1418,10 +1434,11 @@ module mod_clm_canopyfluxes
        end do
        fnold = fn
        fn = 0
-       !$acc kernels async
+       !$acc kernels copyin(filterp) copyout(filterp_temp)
        filterp_temp(1:fnold) = filterp(1:fnold)
        !$acc end kernels
-       !$acc parallel loop gang vector copy(fn) async
+       !$acc parallel loop gang vector private(p,myfn) copy(fn,filterp) &
+       !$acc& copyin(filterp_temp,det,dele)
        do f = 1, fnold
          p = filterp_temp(f)
          if (.not. (det(p) < dtmin .and. dele(p) < dlemin)) then
@@ -2459,6 +2476,7 @@ module mod_clm_canopyfluxes
         rs(p) = 0._rk8
       end if
     end do
+    !$acc wait
   end subroutine Photosynthesis
   !
   ! Temperature and soil water response functions

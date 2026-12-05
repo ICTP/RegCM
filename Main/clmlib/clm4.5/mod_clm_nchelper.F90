@@ -4584,7 +4584,8 @@ module mod_clm_nchelper
           rval(i) = 0
         end if
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
       deallocate(rval)
@@ -4629,7 +4630,8 @@ module mod_clm_nchelper
     end do
     deallocate(lval)
     if ( myid == iocpu ) then
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
       deallocate(rval)
@@ -4677,7 +4679,8 @@ module mod_clm_nchelper
     end do
     deallocate(lval)
     if ( myid == iocpu ) then
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
       deallocate(rval)
@@ -4730,7 +4733,8 @@ module mod_clm_nchelper
     end do
     deallocate(lval)
     if ( myid == iocpu ) then
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
       deallocate(rval)
@@ -4758,7 +4762,8 @@ module mod_clm_nchelper
       call fatal(__FILE__,__LINE__,'mpi_gatherv error.')
     end if
     if ( myid == iocpu ) then
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     end if
@@ -4786,7 +4791,8 @@ module mod_clm_nchelper
           call fatal(__FILE__,__LINE__,'mpi_gatherv error.')
         end if
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     else
@@ -4829,7 +4835,8 @@ module mod_clm_nchelper
           end if
         end do
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     else
@@ -4880,7 +4887,8 @@ module mod_clm_nchelper
           end do
         end do
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     else
@@ -4925,7 +4933,8 @@ module mod_clm_nchelper
       call fatal(__FILE__,__LINE__,'mpi_gatherv error.')
     end if
     if ( myid == iocpu ) then
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     end if
@@ -4969,10 +4978,12 @@ module mod_clm_nchelper
         !$acc kernels
         sval(:,:) = transpose(rval)
         !$acc end kernels
-        incstat = clm_put_var(ncid%ncid,ivarid,sval)
+        incstat = clm_put_var(ncid%ncid,ivarid,sval, &
+          host_source=.true.)
         deallocate(sval)
       else
-        incstat = clm_put_var(ncid%ncid,ivarid,rval)
+        incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+          host_source=.true.)
       end if
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
@@ -5016,7 +5027,8 @@ module mod_clm_nchelper
           end if
         end do
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     else
@@ -5067,7 +5079,8 @@ module mod_clm_nchelper
           end do
         end do
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     else
@@ -5112,7 +5125,8 @@ module mod_clm_nchelper
       call fatal(__FILE__,__LINE__,'mpi_gatherv error.')
     end if
     if ( myid == iocpu ) then
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     end if
@@ -5157,10 +5171,12 @@ module mod_clm_nchelper
         do concurrent (i = 1:sg%ns, k = 1:nv1)
           sval(k,i) = rval(i,k)
         end do
-        incstat = clm_put_var(ncid%ncid,ivarid,sval)
+        incstat = clm_put_var(ncid%ncid,ivarid,sval, &
+          host_source=.true.)
         deallocate(sval)
       else
-        incstat = clm_put_var(ncid%ncid,ivarid,rval)
+        incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+          host_source=.true.)
       end if
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
@@ -5204,7 +5220,8 @@ module mod_clm_nchelper
           end if
         end do
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     else
@@ -5255,7 +5272,8 @@ module mod_clm_nchelper
           end do
         end do
       end do
-      incstat = clm_put_var(ncid%ncid,ivarid,rval)
+      incstat = clm_put_var(ncid%ncid,ivarid,rval, &
+        host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     else
@@ -5936,7 +5954,8 @@ module mod_clm_nchelper
       icount(2) = niout
       icount(1) = njout
       incstat = clm_put_var(ncid%ncid,ivarid,ncid%i4buf, &
-                             istart(1:2),icount(1:2))
+                             istart(1:2),icount(1:2), &
+                               host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     end if
@@ -5987,7 +6006,8 @@ module mod_clm_nchelper
         icount(2) = niout
         icount(1) = njout
         incstat = clm_put_var(ncid%ncid,ivarid,ncid%i4buf, &
-                               istart(1:3),icount(1:3))
+                               istart(1:3),icount(1:3), &
+                                 host_source=.true.)
         call clm_checkncerr(__FILE__,__LINE__, &
           'Error write '//vname//' to file '//trim(ncid%fname))
       end if
@@ -6045,7 +6065,8 @@ module mod_clm_nchelper
           icount(2) = niout
           icount(1) = njout
           incstat = clm_put_var(ncid%ncid,ivarid,ncid%i4buf, &
-                                 istart(1:4),icount(1:4))
+                                 istart(1:4),icount(1:4), &
+                                   host_source=.true.)
           call clm_checkncerr(__FILE__,__LINE__, &
             'Error write '//vname//' to file '//trim(ncid%fname))
         end if
@@ -6089,7 +6110,8 @@ module mod_clm_nchelper
       icount(2) = niout
       icount(1) = njout
       incstat = clm_put_var(ncid%ncid,ivarid,ncid%i4buf, &
-                             istart(1:2),icount(1:2))
+                             istart(1:2),icount(1:2), &
+                               host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     end if
@@ -6136,7 +6158,8 @@ module mod_clm_nchelper
         icount(2) = niout
         icount(1) = njout
         incstat = clm_put_var(ncid%ncid,ivarid,ncid%i4buf, &
-                               istart(1:3),icount(1:3))
+                               istart(1:3),icount(1:3), &
+                                 host_source=.true.)
         call clm_checkncerr(__FILE__,__LINE__, &
           'Error write '//vname//' to file '//trim(ncid%fname))
       end if
@@ -6190,7 +6213,8 @@ module mod_clm_nchelper
           icount(2) = niout
           icount(1) = njout
           incstat = clm_put_var(ncid%ncid,ivarid,ncid%i4buf, &
-                                 istart(1:4),icount(1:4))
+                                 istart(1:4),icount(1:4), &
+                                   host_source=.true.)
           call clm_checkncerr(__FILE__,__LINE__, &
             'Error write '//vname//' to file '//trim(ncid%fname))
         end if
@@ -6234,7 +6258,8 @@ module mod_clm_nchelper
       icount(2) = niout
       icount(1) = njout
       incstat = clm_put_var(ncid%ncid,ivarid,ncid%r4buf, &
-                             istart(1:2),icount(1:2))
+                             istart(1:2),icount(1:2), &
+                               host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     end if
@@ -6281,7 +6306,8 @@ module mod_clm_nchelper
         icount(2) = niout
         icount(1) = njout
         incstat = clm_put_var(ncid%ncid,ivarid,ncid%r4buf, &
-                               istart(1:3),icount(1:3))
+                               istart(1:3),icount(1:3), &
+                                 host_source=.true.)
         call clm_checkncerr(__FILE__,__LINE__, &
           'Error write '//vname//' to file '//trim(ncid%fname))
       end if
@@ -6335,7 +6361,8 @@ module mod_clm_nchelper
           icount(2) = niout
           icount(1) = njout
           incstat = clm_put_var(ncid%ncid,ivarid,ncid%r4buf, &
-                                 istart(1:4),icount(1:4))
+                                 istart(1:4),icount(1:4), &
+                                   host_source=.true.)
           call clm_checkncerr(__FILE__,__LINE__, &
             'Error write '//vname//' to file '//trim(ncid%fname))
         end if
@@ -6379,7 +6406,8 @@ module mod_clm_nchelper
       icount(2) = niout
       icount(1) = njout
       incstat = clm_put_var(ncid%ncid,ivarid,ncid%r8buf, &
-                             istart(1:2),icount(1:2))
+                             istart(1:2),icount(1:2), &
+                               host_source=.true.)
       call clm_checkncerr(__FILE__,__LINE__, &
         'Error write '//vname//' to file '//trim(ncid%fname))
     end if
@@ -6426,7 +6454,8 @@ module mod_clm_nchelper
         icount(2) = niout
         icount(1) = njout
         incstat = clm_put_var(ncid%ncid,ivarid,ncid%r8buf, &
-                               istart(1:3),icount(1:3))
+                               istart(1:3),icount(1:3), &
+                                 host_source=.true.)
         call clm_checkncerr(__FILE__,__LINE__, &
           'Error write '//vname//' to file '//trim(ncid%fname))
       end if
@@ -6480,7 +6509,8 @@ module mod_clm_nchelper
           icount(2) = niout
           icount(1) = njout
           incstat = clm_put_var(ncid%ncid,ivarid,ncid%r8buf, &
-                                 istart(1:4),icount(1:4))
+                                 istart(1:4),icount(1:4), &
+                                   host_source=.true.)
           call clm_checkncerr(__FILE__,__LINE__, &
             'Error write '//vname//' to file '//trim(ncid%fname))
         end if

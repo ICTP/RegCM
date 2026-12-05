@@ -366,10 +366,13 @@ module mod_clm_driver
 
     ! initialize intracellular CO2 (Pa) parameters each timestep for use
     ! in VOCEmission
-    !$acc kernels
-    clm3%g%l%c%p%pcf%cisun_z(begp:endp,:) = -999._rk8
-    clm3%g%l%c%p%pcf%cisha_z(begp:endp,:) = -999._rk8
-    !$acc end kernels
+    associate (cisun => clm3%g%l%c%p%pcf%cisun_z, &
+               cisha => clm3%g%l%c%p%pcf%cisha_z)
+      !$acc kernels copyout(cisun,cisha)
+      cisun(:,:) = -999._rk8
+      cisha(:,:) = -999._rk8
+      !$acc end kernels
+    end associate
 
     ! initialize declination for current timestep
     do concurrent ( c = begc:endc )

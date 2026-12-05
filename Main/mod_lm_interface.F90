@@ -354,6 +354,7 @@ module mod_lm_interface
       call assignpnt(idust,lm%idust)
 #endif
     end if
+    !$acc enter data copyin(lm,lms)
   end subroutine init_surface_model
 
   subroutine initialize_surface_model
@@ -463,7 +464,16 @@ module mod_lm_interface
       end if
     end do
 #endif
-    !$acc kernels
+    !$acc data copyin(lm,lms)
+    !$acc kernels &
+    !$acc& copyin(lms%sent,lms%evpr,lms%drag,lms%ustar, &
+    !$acc&        lms%u10m,lms%v10m,lms%ram1,lms%rah1, &
+    !$acc&        lms%br,lms%q2m,lms%t2m,lms%w10m, &
+    !$acc&        lms%zo,lms%tgbb,lms%tgrd,lms%emisv) &
+    !$acc& copyout(lm%hfx,lm%qfx,lm%uvdrag,lm%ustar, &
+    !$acc&        lm%u10m,lm%v10m,lm%ram1,lm%rah1, &
+    !$acc&        lm%br,lm%q2m,lm%t2m,lm%w10m, &
+    !$acc&        lm%zo,lm%tgbb,lm%tg,lm%emissivity)
     lm%hfx = sum(lms%sent,1)*rdnnsg
     lm%qfx = sum(lms%evpr,1)*rdnnsg
     lm%uvdrag = sum(lms%drag,1)*rdnnsg
@@ -481,6 +491,7 @@ module mod_lm_interface
     lm%tg = sum(lms%tgrd,1)*rdnnsg
     lm%emissivity = sum(lms%emisv,1) * rdnnsg
     !$acc end kernels
+    !$acc end data
     if ( ichem == 1 ) then
       !$acc kernels
       lm%deltat = sum(lms%deltat,1)*rdnnsg
@@ -557,7 +568,12 @@ module mod_lm_interface
     !@acc call nvtxStartRange("albedoocn")
     call albedoocn(lm,lms)
     !@acc call nvtxEndRange
-    !$acc kernels
+    !$acc data copyin(lm,lms)
+    !$acc kernels &
+    !$acc& copyin(lms%swalb,lms%lwalb,lms%swdiralb,lms%lwdiralb, &
+    !$acc&        lms%swdifalb,lms%lwdifalb) &
+    !$acc& copyout(lm%swalb,lm%lwalb,lm%swdiralb,lm%lwdiralb, &
+    !$acc&        lm%swdifalb,lm%lwdifalb)
     lm%swalb = sum(lms%swalb,1)*rdnnsg
     lm%lwalb = sum(lms%lwalb,1)*rdnnsg
     lm%swdiralb = sum(lms%swdiralb,1)*rdnnsg
@@ -565,6 +581,7 @@ module mod_lm_interface
     lm%swdifalb = sum(lms%swdifalb,1)*rdnnsg
     lm%lwdifalb = sum(lms%lwdifalb,1)*rdnnsg
     !$acc end kernels
+    !$acc end data
   end subroutine surface_albedo
 
   subroutine export_data_from_surface(expfie)

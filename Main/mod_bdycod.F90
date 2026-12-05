@@ -258,14 +258,6 @@ module mod_bdycod
       call intz1(vi,v,pi,p,ht,kz,nlev,0.6_rkx,0.2_rkx,0.2_rkx)
       call intz1(ti,t,pi,p,ht,kz,nlev,0.6_rkx,0.85_rkx,0.5_rkx)
       call intz1(qi,r,pi,p,ht,kz,nlev,0.7_rkx,0.7_rkx,0.4_rkx)
-      do k = 1, kz
-        !$acc kernels
-        dub%b0(:,:,k) = ui(k)
-        dvb%b0(:,:,k) = vi(k)
-        xtb%b0(:,:,k) = ti(k)
-        xqb%b0(:,:,k) = qi(k)
-        !$acc end kernels
-      end do
     else if ( idynamic == 2 ) then
       ! vertical interpolation for dub%b0,dvb%b0,xtb%b0,xqb%b0
       xpsb%b0 = ps * 0.1_rkx
@@ -275,14 +267,6 @@ module mod_bdycod
       call intz1(vi,v,zi,g,ht,kz,nlev,0.6_rkx,0.2_rkx,0.2_rkx)
       call intz1(ti,t,zi,g,ht,kz,nlev,0.6_rkx,0.85_rkx,0.5_rkx)
       call intz1(qi,r,zi,g,ht,kz,nlev,0.7_rkx,0.7_rkx,0.4_rkx)
-      do k = 1, kz
-        !$acc kernels
-        dub%b0(:,:,k) = ui(k)
-        dvb%b0(:,:,k) = vi(k)
-        xtb%b0(:,:,k) = ti(k)
-        xqb%b0(:,:,k) = qi(k)
-        !$acc end kernels
-      end do
       xppb%b0 = 0.0_rkx
       xwwb%b0 = 0.0_rkx
     else if ( idynamic == 3 ) then
@@ -294,18 +278,26 @@ module mod_bdycod
       call intz1(vi,v,zi,g,ht,kz,nlev,0.6_rkx,0.2_rkx,0.2_rkx)
       call intz1(ti,t,zi,g,ht,kz,nlev,0.6_rkx,0.85_rkx,0.5_rkx)
       call intz1(qi,r,zi,g,ht,kz,nlev,0.7_rkx,0.7_rkx,0.4_rkx)
-      do k = 1, kz
-        !$acc kernels
-        dub%b0(:,:,k) = ui(k)
-        dvb%b0(:,:,k) = vi(k)
-        xtb%b0(:,:,k) = ti(k)
-        xqb%b0(:,:,k) = qi(k)
-        !$acc end kernels
-      end do
-      call paicompute(xpsb%b0,mo_atm%zeta,xtb%b0,xqb%b0,xpaib%b0)
     else
       call fatal(__FILE__,__LINE__, &
         'Should never get here....')
+    end if
+
+    !$acc data copyin(dub,dvb,xtb,xqb)
+    !$acc data copyin(ui,vi,ti,qi) copyout(dub%b0,dvb%b0,xtb%b0,xqb%b0)
+    !$acc kernels
+    do k = 1, kz
+      dub%b0(:,:,k) = ui(k)
+      dvb%b0(:,:,k) = vi(k)
+      xtb%b0(:,:,k) = ti(k)
+      xqb%b0(:,:,k) = qi(k)
+    end do
+    !$acc end kernels
+    !$acc end data
+    !$acc end data
+
+    if ( idynamic == 3 ) then
+      call paicompute(xpsb%b0,mo_atm%zeta,xtb%b0,xqb%b0,xpaib%b0)
     end if
 
     deallocate(g,p,t,u,v,r)
@@ -808,9 +800,11 @@ module mod_bdycod
     end if
 
     if ( idynamic == 1 ) then
-      !$acc kernels
-      xpsb%b0(:,:) = (xpsb%b0(:,:)*d_r10)-ptop
-      !$acc end kernels
+      associate (pressure => xpsb%b0)
+        !$acc kernels copy(pressure)
+        pressure(:,:) = (pressure(:,:)*d_r10)-ptop
+        !$acc end kernels
+      end associate
       call exchange(xpsb%b0,1,jce1,jce2,ice1,ice2)
       call psc2psd(xpsb%b0,psdot)
     else if ( idynamic == 2 ) then
@@ -940,9 +934,11 @@ module mod_bdycod
     ! Repeat for T2
     !
     if ( idynamic == 1 ) then
-      !$acc kernels
-      xpsb%b1(:,:) = (xpsb%b1(:,:)*d_r10)-ptop
-      !$acc end kernels
+      associate (pressure => xpsb%b1)
+        !$acc kernels copy(pressure)
+        pressure(:,:) = (pressure(:,:)*d_r10)-ptop
+        !$acc end kernels
+      end associate
       call exchange(xpsb%b1,1,jce1,jce2,ice1,ice2)
       call psc2psd(xpsb%b1,psdot)
     else if ( idynamic == 3 ) then
@@ -1338,13 +1334,13 @@ module mod_bdycod
     ! Convert surface pressure to pstar
     !
     if ( idynamic == 1 ) then
-      !$acc kernels
+      !$acc kernels copy(ps1)
       ps1(:,:) = (ps1(:,:)*d_r10)-ptop
       !$acc end kernels
       call exchange(xpsb%b1,1,jce1,jce2,ice1,ice2)
       call psc2psd(xpsb%b1,psdot)
     else if ( idynamic == 3 ) then
-      !$acc kernels
+      !$acc kernels copy(ps1)
       ps1(:,:) = ps1(:,:)*d_100
       !$acc end kernels
       call exchange(xpsb%b1,1,jce1,jce2,ice1,ice2)

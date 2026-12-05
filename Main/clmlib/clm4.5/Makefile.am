@@ -78,6 +78,9 @@ CHEM_INCLUDE = $(CHEM)
 
 FCFLAGS += -I$(MPP_INCLUDE) -I$(NET_INCLUDE) -I$(BATS_INCLUDE) -I$(CHEM_INCLUDE)
 
+# OpenACC only: NG development builds pass a null cuSPARSE workspace.
+mod_clm_banddiagonal.o: private FCFLAGS += @ACC_BANDDIAG_FCFLAGS@
+
 %.o: %.f90
 	$(MPIFC) $(CPPFLAGS) $(FCFLAGS) -c $<
 

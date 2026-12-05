@@ -444,6 +444,9 @@ module mod_clm_snicar
     real(rk8):: Y(-2*nlevsno+1:0)
 #ifdef OPENACC
     logical :: found ! terminate after the loop
+    integer, parameter :: snicar_unit = stdout
+#else
+    integer, parameter :: snicar_unit = stderr
 #endif
 
     ! Assign local pointers to derived subtypes components (column-level)
@@ -482,9 +485,9 @@ module mod_clm_snicar
             E,X,AS,DS,Y,F_direct,F_net,F_abs,albout_lcl)
 #else
     found = .false.
-    !$acc parallel loop gang vector copy(found) private(flx_abs_lcl,     &
+    !$acc parallel loop gang vector reduction(.or.:found) private(flx_abs_lcl, &
     !$acc   h2osno_liq_lcl,h2osno_ice_lcl,snw_rds_lcl,mss_cnc_aer_lcl,   &
-    !$acc   albsfc_lcl,flx_wgt,flx_slrd_lcl,flx_slri_lcl,mss_cnc_aer_lcl,&
+    !$acc   albsfc_lcl,flx_wgt,flx_slrd_lcl,flx_slri_lcl,                &
     !$acc   ss_alb_snw_lcl,asm_prm_snw_lcl,ext_cff_mss_snw_lcl,          &
     !$acc   ss_alb_aer_lcl,asm_prm_aer_lcl,ext_cff_mss_aer_lcl,L_snw,    &
     !$acc   tau_snw,L_aer,tau_aer,tau,omega,g,g_star,omega_star,         &
@@ -571,16 +574,16 @@ module mod_clm_snicar
         do i = snl_top, snl_btm, 1
           if ( (snw_rds_lcl(i) < snw_rds_min_tbl) .or. &
                (snw_rds_lcl(i) > snw_rds_max_tbl) ) then
-            write (stderr,*) "SNICAR ERROR: snow grain radius of ", &
+            write (snicar_unit,*) "SNICAR ERROR: snow grain radius of ", &
                     snw_rds_lcl(i), " out of bounds."
 #ifndef OPENACC
-            write (stderr,*) "date = ", trim(rcmtimer%str( ))
+            write (snicar_unit,*) "date = ", trim(rcmtimer%str( ))
 #endif
-            write (stderr,*) "flg_snw_ice= ", flg_snw_ice
-            write (stderr,*) "column: ", c_idx, " level: ", i, &
+            write (snicar_unit,*) "flg_snw_ice= ", flg_snw_ice
+            write (snicar_unit,*) "column: ", c_idx, " level: ", i, &
                     " snl(c)= ", snl_lcl
-            write (stderr,*) "lat= ", lat_coord, " lon= ", lon_coord
-            write (stderr,*) "h2osno(c)= ", h2osno_lcl
+            write (snicar_unit,*) "lat= ", lat_coord, " lon= ", lon_coord
+            write (snicar_unit,*) "h2osno(c)= ", h2osno_lcl
 #ifndef OPENACC
             call fatal(__FILE__,__LINE__,'clm now stopping')
 #else
@@ -1111,23 +1114,30 @@ module mod_clm_snicar
             else if ( (trip == 1) .and. (flg_dover == 4) .and. &
                       (err_idx >= 20) ) then
               flg_dover = 0
-              write(stderr,*) "SNICAR ERROR: FOUND A WORMHOLE."
-              write(stderr,*) " STUCK IN INFINITE LOOP!"
-              write(stderr,*) " Called from: ", flg_snw_ice
-              write(stderr,*) "SNICAR STATS: snw_rds(0)= ", snw_rds(c_idx,0)
-              write(stderr,*) "SNICAR STATS: L_snw(0)= ", L_snw(0)
-              write(stderr,*) "SNICAR STATS: h2osno= ", h2osno_lcl, &
+              write(snicar_unit,*) "SNICAR ERROR: FOUND A WORMHOLE."
+              write(snicar_unit,*) " STUCK IN INFINITE LOOP!"
+              write(snicar_unit,*) " Called from: ", flg_snw_ice
+              write(snicar_unit,*) "SNICAR STATS: snw_rds(0)= ", &
+                    snw_rds(c_idx,0)
+              write(snicar_unit,*) "SNICAR STATS: L_snw(0)= ", L_snw(0)
+              write(snicar_unit,*) "SNICAR STATS: h2osno= ", h2osno_lcl, &
                       " snl= ", snl_lcl
-              write(stderr,*) "SNICAR STATS: soot1(0)= ", mss_cnc_aer_lcl(0,1)
-              write(stderr,*) "SNICAR STATS: soot2(0)= ", mss_cnc_aer_lcl(0,2)
-              write(stderr,*) "SNICAR STATS: dust1(0)= ", mss_cnc_aer_lcl(0,3)
-              write(stderr,*) "SNICAR STATS: dust2(0)= ", mss_cnc_aer_lcl(0,4)
-              write(stderr,*) "SNICAR STATS: dust3(0)= ", mss_cnc_aer_lcl(0,5)
-              write(stderr,*) "SNICAR STATS: dust4(0)= ", mss_cnc_aer_lcl(0,6)
+              write(snicar_unit,*) "SNICAR STATS: soot1(0)= ", &
+                    mss_cnc_aer_lcl(0,1)
+              write(snicar_unit,*) "SNICAR STATS: soot2(0)= ", &
+                    mss_cnc_aer_lcl(0,2)
+              write(snicar_unit,*) "SNICAR STATS: dust1(0)= ", &
+                    mss_cnc_aer_lcl(0,3)
+              write(snicar_unit,*) "SNICAR STATS: dust2(0)= ", &
+                    mss_cnc_aer_lcl(0,4)
+              write(snicar_unit,*) "SNICAR STATS: dust3(0)= ", &
+                    mss_cnc_aer_lcl(0,5)
+              write(snicar_unit,*) "SNICAR STATS: dust4(0)= ", &
+                    mss_cnc_aer_lcl(0,6)
               l_idx     = clandunit(c_idx)
-              write(stderr,*) "column index: ", c_idx
-              write(stderr,*) "landunit type", ltype(l_idx)
-              write(stderr,*) "frac_sno: ", frac_sno(c_idx)
+              write(snicar_unit,*) "column index: ", c_idx
+              write(snicar_unit,*) "landunit type", ltype(l_idx)
+              write(snicar_unit,*) "frac_sno: ", frac_sno(c_idx)
 #ifndef OPENACC
               call fatal(__FILE__,__LINE__,'clm now stopping')
 #else
@@ -1145,10 +1155,10 @@ module mod_clm_snicar
                   flx_slri_lcl(bnd_idx) - (F_abs_sum + F_btm_net + F_sfc_pls)
           if ( abs(energy_sum) > 0.00001_rk8 ) then
 #ifndef OPENACC
-            write (stderr,"(a,a)") &
+            write (snicar_unit,"(a,a)") &
                "SNICAR ERROR: Energy conservation at : ", &
                        trim(rcmtimer%str( ))
-            write (stderr,"(a,e14.7,a,i6)") &
+            write (snicar_unit,"(a,e14.7,a,i6)") &
                "SNICAR ERROR: Energy conservation error of : ", energy_sum, &
                " at column: ", c_idx
 #endif
@@ -1164,36 +1174,45 @@ module mod_clm_snicar
           ! Check that albedo is less than 1
           if ( albout_lcl(bnd_idx) > 1.0 ) then
 #ifndef OPENACC
-            write (stderr,*) &
+            write (snicar_unit,*) &
                  "SNICAR ERROR: Albedo > 1.0 at ", &
                  trim(rcmtimer%str( ))
 #endif
-            write (stderr,*) &
+            write (snicar_unit,*) &
                  "SNICAR ERROR: Albedo > 1.0 at c: ", c_idx
-            write (stderr,*) "SNICAR STATS: bnd_idx= ",bnd_idx
-            write (stderr,*) "SNICAR STATS: albout_lcl(bnd)= ", &
+            write (snicar_unit,*) "SNICAR STATS: bnd_idx= ",bnd_idx
+            write (snicar_unit,*) "SNICAR STATS: albout_lcl(bnd)= ", &
                     albout_lcl(bnd_idx), " albsfc_lcl(bnd_idx)= ", &
                     albsfc_lcl(bnd_idx)
-            write (stderr,*) "SNICAR STATS: landtype= ", sfctype
-            write (stderr,*) "SNICAR STATS: h2osno= ", h2osno_lcl, &
+            write (snicar_unit,*) "SNICAR STATS: landtype= ", sfctype
+            write (snicar_unit,*) "SNICAR STATS: h2osno= ", h2osno_lcl, &
                     " snl= ", snl_lcl
-            write (stderr,*) "SNICAR STATS: coszen= ", coszen(c_idx), &
+            write (snicar_unit,*) "SNICAR STATS: coszen= ", coszen(c_idx), &
                     " flg_slr= ", flg_slr_in
-            write (stderr,*) "SNICAR STATS: soot(-4)= ", mss_cnc_aer_lcl(-4,1)
-            write (stderr,*) "SNICAR STATS: soot(-3)= ", mss_cnc_aer_lcl(-3,1)
-            write (stderr,*) "SNICAR STATS: soot(-2)= ", mss_cnc_aer_lcl(-2,1)
-            write (stderr,*) "SNICAR STATS: soot(-1)= ", mss_cnc_aer_lcl(-1,1)
-            write (stderr,*) "SNICAR STATS: soot(0)= ", mss_cnc_aer_lcl(0,1)
-            write (stderr,*) "SNICAR STATS: L_snw(-4)= ", L_snw(-4)
-            write (stderr,*) "SNICAR STATS: L_snw(-3)= ", L_snw(-3)
-            write (stderr,*) "SNICAR STATS: L_snw(-2)= ", L_snw(-2)
-            write (stderr,*) "SNICAR STATS: L_snw(-1)= ", L_snw(-1)
-            write (stderr,*) "SNICAR STATS: L_snw(0)= ", L_snw(0)
-            write (stderr,*) "SNICAR STATS: snw_rds(-4)= ", snw_rds(c_idx,-4)
-            write (stderr,*) "SNICAR STATS: snw_rds(-3)= ", snw_rds(c_idx,-3)
-            write (stderr,*) "SNICAR STATS: snw_rds(-2)= ", snw_rds(c_idx,-2)
-            write (stderr,*) "SNICAR STATS: snw_rds(-1)= ", snw_rds(c_idx,-1)
-            write (stderr,*) "SNICAR STATS: snw_rds(0)= ", snw_rds(c_idx,0)
+            write (snicar_unit,*) "SNICAR STATS: soot(-4)= ", &
+                  mss_cnc_aer_lcl(-4,1)
+            write (snicar_unit,*) "SNICAR STATS: soot(-3)= ", &
+                  mss_cnc_aer_lcl(-3,1)
+            write (snicar_unit,*) "SNICAR STATS: soot(-2)= ", &
+                  mss_cnc_aer_lcl(-2,1)
+            write (snicar_unit,*) "SNICAR STATS: soot(-1)= ", &
+                  mss_cnc_aer_lcl(-1,1)
+            write (snicar_unit,*) "SNICAR STATS: soot(0)= ", &
+                  mss_cnc_aer_lcl(0,1)
+            write (snicar_unit,*) "SNICAR STATS: L_snw(-4)= ", L_snw(-4)
+            write (snicar_unit,*) "SNICAR STATS: L_snw(-3)= ", L_snw(-3)
+            write (snicar_unit,*) "SNICAR STATS: L_snw(-2)= ", L_snw(-2)
+            write (snicar_unit,*) "SNICAR STATS: L_snw(-1)= ", L_snw(-1)
+            write (snicar_unit,*) "SNICAR STATS: L_snw(0)= ", L_snw(0)
+            write (snicar_unit,*) "SNICAR STATS: snw_rds(-4)= ", &
+                  snw_rds(c_idx,-4)
+            write (snicar_unit,*) "SNICAR STATS: snw_rds(-3)= ", &
+                  snw_rds(c_idx,-3)
+            write (snicar_unit,*) "SNICAR STATS: snw_rds(-2)= ", &
+                  snw_rds(c_idx,-2)
+            write (snicar_unit,*) "SNICAR STATS: snw_rds(-1)= ", &
+                  snw_rds(c_idx,-1)
+            write (snicar_unit,*) "SNICAR STATS: snw_rds(0)= ", snw_rds(c_idx,0)
 #ifndef OPENACC
             call fatal(__FILE__,__LINE__,'clm now stopping')
 #else

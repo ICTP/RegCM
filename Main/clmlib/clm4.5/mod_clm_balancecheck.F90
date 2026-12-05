@@ -746,26 +746,17 @@ module mod_clm_balancecheck
       call fatal(__FILE__,__LINE__,'clm model is stopping')
     end if
 
-    ! Soil energy balance check
-
-    found = .false.
-    !$acc parallel loop gang vector copy(found) copyout(indexc)
-    do c = lbc, ubc
-      if ( abs(errsoi_col(c)) > 1.0e-7_rk8 ) then
-        found = .true.
-        indexc = c
-      end if
-    end do
-    if ( found ) then
-      !$acc update host(errsoi_col)
-      if (abs(errsoi_col(indexc)) > .10_rk8 .and. syncro_srf%lcount > 2 ) then
-        write(stderr,f99001) &
-          'BalanceCheck: soil balance error',syncro_srf%lcount, &
-          indexc,errsoi_col(indexc)
-        write(stderr,*)'indexc= ',indexc, &
-                ' errsoi_col= ',errsoi_col(indexc)
-        call fatal(__FILE__,__LINE__,'clm model is stopping')
-      end if
+    ! Soil energy balance check, on the host
+    if ( syncro_srf%lcount > 2 ) then
+      !$acc update host(errsoi_col) if_present
+      do c = lbc, ubc
+        if ( abs(errsoi_col(c)) > .10_rk8 ) then
+          write(stderr,f99001) &
+            'BalanceCheck: soil balance error',syncro_srf%lcount, &
+            c,errsoi_col(c)
+          call fatal(__FILE__,__LINE__,'clm model is stopping')
+        end if
+      end do
     end if
 
     ! Update SH and RUNOFF for dynamic land cover change energy and water fluxes

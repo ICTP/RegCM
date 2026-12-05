@@ -499,9 +499,7 @@ module mod_clm_regcm
     call glb_c2l_gs(lndcomm,lm%thatm,clm_a2l%forc_th)
     call glb_c2l_gs(lndcomm,lm%sfps,clm_a2l%forc_psrf)
     call glb_c2l_gs(lndcomm,lm%dwrlwf,clm_a2l%forc_lwrad)
-    !$acc kernels
     temps = (lm%cprate+lm%ncprate) * syncro_srf%rw
-    !$acc end kernels
     if ( luse_cru ) then
       call read_cru_pre(lm,temps)
     end if
@@ -516,26 +514,16 @@ module mod_clm_regcm
     ! albedos back with the same 0.625 micron split, so each scheme is
     ! consistent in itself.
     call glb_c2l_gs(lndcomm,lm%swdir,clm_a2l%notused)
-    !$acc kernels
     clm_a2l%forc_solad(:,1) = clm_a2l%notused
-    !$acc end kernels
     call glb_c2l_gs(lndcomm,lm%lwdir,clm_a2l%notused)
-    !$acc kernels
     clm_a2l%forc_solad(:,2) = clm_a2l%notused
-    !$acc end kernels
     call glb_c2l_gs(lndcomm,lm%swdif,clm_a2l%notused)
-    !$acc kernels
     clm_a2l%forc_solai(:,1) = clm_a2l%notused
-    !$acc end kernels
     call glb_c2l_gs(lndcomm,lm%lwdif,clm_a2l%notused)
-    !$acc kernels
     clm_a2l%forc_solai(:,2) = clm_a2l%notused
-    !$acc end kernels
     ! Total incident solar (sinc): lm%solar is the visible flux for BATS
-    !$acc kernels
     clm_a2l%forc_solar = clm_a2l%forc_solad(:,1) + clm_a2l%forc_solad(:,2) + &
                          clm_a2l%forc_solai(:,1) + clm_a2l%forc_solai(:,2)
-    !$acc end kernels
 
     ! Compute or alias
     !these kernels cause illegal memory access
@@ -563,9 +551,7 @@ module mod_clm_regcm
       end if
     end do
     ! Specific humidity
-    !$acc kernels
     clm_a2l%forc_q = clm_a2l%forc_q/(1.0_rk8+clm_a2l%forc_q)
-    !$acc end kernels
 
     ! interface chemistry / surface
 
@@ -583,15 +569,11 @@ module mod_clm_regcm
       end do
       !clm_a2l%forc_ndep = 6.34e-5_rk8
       if ( use_c13 ) then
-        !$acc kernels
         clm_a2l%forc_pc13o2 = c13ratio*clm_a2l%forc_pco2
-        !$acc end kernels
       end if
-      !$acc kernels
       clm_a2l%forc_po2 = o2_molar_const*clm_a2l%forc_psrf
       ! deposition of aerosol == zero
       clm_a2l%forc_aer(:,:) = d_zero !
-      !$acc end kernels
     else
       !
       ! interface with atmospheric chemistry
@@ -609,14 +591,10 @@ module mod_clm_regcm
       end do
       if ( use_c13 ) then
         ! C13O2 partial pressure (Pa)
-        !$acc kernels
         clm_a2l%forc_pc13o2 = c13ratio*clm_a2l%forc_pco2
-        !$acc end kernels
       end if
       ! O2 partial pressure (Pa)
-      !$acc kernels
       clm_a2l%forc_po2 = o2_molar_const*clm_a2l%forc_psrf
-      !$acc end kernels
       ! FAB: this is the interactive part
       ! a) snow ageing
       !    flux of species have to be consistent with snowhydrology use
@@ -627,174 +605,126 @@ module mod_clm_regcm
       if ( isnowdark == 1 ) then
         ! dry deposition BC HL
         if ( nbchl > 0 ) then
-          !$acc kernels
           temps = d_zero
-          !$acc end kernels
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-            !$acc loop seq
             do n = 1, nbchl
               temps(j,i) = temps(j,i) + &
                 lm%drydepflx(j,i,ibchl(n)) * syncro_srf%rw
             end do
           end do
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,1) = clm_a2l%notused
-          !$acc end kernels
         end if
         ! drydeposition BC HB
         if ( ibchb > 0 ) then
-          !$acc kernels
           temps(:,:) = lm%drydepflx(jci1:jci2,ici1:ici2,ibchb) * syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,2) = clm_a2l%notused
-          !$acc end kernels
         end if
         ! wet dep BC (sum rainout and washout fluxes, sum hb amd hl)
         if ( ibchb > 0 .and. nbchl > 0 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
             temps(j,i) = lm%wetdepflx(j,i,ibchb) * syncro_srf%rw
-            !$acc loop seq
             do n = 1, nbchl
               temps(j,i) = temps(j,i) + &
                    lm%wetdepflx(j,i,ibchl(n)) * syncro_srf%rw
             end do
           end do
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,3) = clm_a2l%notused
-          !$acc end kernels
         end if
         ! drydeposition OC HL
         if ( nochl > 0 ) then
-          !$acc kernels
           temps = d_zero
-          !$acc end kernels
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-            !$acc loop seq
             do n = 1, nochl
               temps(j,i) = temps(j,i) + &
                 lm%drydepflx(j,i,iochl(n)) * syncro_srf%rw
             end do
           end do
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,4) = clm_a2l%notused
-          !$acc end kernels
         end if
         ! drydeposition OC HB
         if ( iochb > 0 ) then
-          !$acc kernels
           temps(:,:) =  lm%drydepflx(jci1:jci2,ici1:ici2,iochb) * syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,5) = clm_a2l%notused
-          !$acc end kernels
         end if
         ! wet dep OC (sum rainout and washout fluxes, sum hb and hl)
         if ( iochb > 0 .and. nochl > 0 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
             temps(j,i) = lm%wetdepflx(j,i,iochb) * syncro_srf%rw
-            !$acc loop seq
             do n = 1, nochl
               temps(j,i) = temps(j,i) + &
                      lm%wetdepflx(j,i,iochl(n)) * syncro_srf%rw
             end do
           end do
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,6) = clm_a2l%notused
-          !$acc end kernels
         end if
         if ( size(lm%idust) == 4 ) then
           ! wet dep dust 1
-          !$acc kernels
           temps(:,:) = lm%wetdepflx(jci1:jci2,ici1:ici2,lm%idust(1)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,7) = clm_a2l%notused
           ! dry dep dust 1
           temps(:,:) = lm%drydepflx(jci1:jci2,ici1:ici2,lm%idust(1)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,8) = clm_a2l%notused
 
           ! wet dep dust 2
           temps(:,:) = lm%wetdepflx(jci1:jci2,ici1:ici2,lm%idust(2)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,9) = clm_a2l%notused
           ! dry dep dust 2
           temps(:,:) = lm%drydepflx(jci1:jci2,ici1:ici2,lm%idust(2)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,10) = clm_a2l%notused
 
           ! wet dep dust 3
           temps(:,:) = lm%wetdepflx(jci1:jci2,ici1:ici2,lm%idust(3)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,11) = clm_a2l%notused
           ! dry dep dust 3
           temps(:,:) = lm%drydepflx(jci1:jci2,ici1:ici2,lm%idust(3)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,12) = clm_a2l%notused
 
           ! wet dep dust 4
           temps(:,:) = lm%wetdepflx(jci1:jci2,ici1:ici2,lm%idust(4)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,13) = clm_a2l%notused
           ! dry dep dust 4
           temps(:,:) = lm%drydepflx(jci1:jci2,ici1:ici2,lm%idust(4)) * &
                        syncro_srf%rw
-          !$acc end kernels
           call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
-          !$acc kernels
           clm_a2l%forc_aer(:,14) = clm_a2l%notused
-          !$acc end kernels
         end if
       end if
       if ( ichsursrc == 1 .and. ino > 0 .and. ichbion == 1 ) then
         ndep_nochem = .false.
-        !$acc kernels
         temps(:,:) = (lm%drydepflx(jci1:jci2,ici1:ici2,ino) + &
                       lm%wetdepflx(jci1:jci2,ici1:ici2,ino)) * syncro_srf%rw
-        !$acc end kernels
         call glb_c2l_gs(lndcomm,temps,clm_a2l%notused)
         ! to convert NO flux from mg/m2/day to g/m2/sec,
         ! we multiply by 1.15740741 * 10-8
-        !$acc kernels
         clm_a2l%forc_ndep(:) = clm_a2l%notused * 1.15740741e-8_rk8
-        !$acc end kernels
       end if
       ! FAB to do : treat the 12 bins case ..
       ! b : pass the nitrogen deposition flux
     end if ! end test on ichem
 
     if ( .true. ) then
-      !$acc kernels
       clm_a2l%forc_flood = 0.0_rk8
       clm_a2l%volr = 0.0_rk8
-      !$acc end kernels
     else
       ! Runoff in input ? Chym ?
       ! clm_a2l%forc_flood  ! flood (mm/s)

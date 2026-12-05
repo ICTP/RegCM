@@ -169,6 +169,7 @@ module mod_pbl_holtbl
     call time_begin(subroutine_name,idindx)
 #endif
     !@acc call nvtxStartRange("holtbl")
+    !$acc data copyin(m2p,p2m)
     !
     ! density at surface is stored in rhox2d
     ! the full level density is stored in rhohf.
@@ -207,7 +208,9 @@ module mod_pbl_holtbl
 #if !defined(OPENACC) || defined(STDPAR_FIXED)
     do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 2:kz )
 #else
-    !$acc parallel loop collapse(3) gang vector
+    !$acc parallel loop collapse(3) gang vector &
+    !$acc& copyin(m2p%uxatm,m2p%vxatm,m2p%qxatm,m2p%tatm,m2p%patm, &
+    !$acc&        m2p%fcc)
     do k = 2, kz
     do i = ici1, ici2
     do j = jci1, jci2
@@ -522,7 +525,8 @@ module mod_pbl_holtbl
 #ifdef STDPAR_FIXED
       do concurrent ( j = jci1:jci2, i = ici1:ici2 )
 #else
-      !$acc parallel loop collapse(2) gang vector
+      !$acc parallel loop collapse(2) gang vector &
+    !$acc& copyin(m2p%uxatm,m2p%vxatm,m2p%uvdrag)
       do i = ici1, ici2
       do j = jci1, jci2
 #endif
@@ -625,7 +629,8 @@ module mod_pbl_holtbl
 #ifdef STDPAR_FIXED
       do concurrent ( j = jdii1:jdii2, i = idii1:idii2 )
 #else
-      !$acc parallel loop collapse(2) gang vector
+      !$acc parallel loop collapse(2) gang vector &
+    !$acc& copyin(m2p%udatm,m2p%vdatm)
       do i = idii1, idii2
       do j = jdii1, jdii2
 #endif
@@ -703,7 +708,8 @@ module mod_pbl_holtbl
 #ifdef STDPAR_FIXED
     do concurrent ( j = jci1:jci2, i = ici1:ici2 )
 #else
-    !$acc parallel loop collapse(2) gang vector
+    !$acc parallel loop collapse(2) gang vector &
+    !$acc& copyin(m2p%thatm,m2p%hfx)
     do i = ici1, ici2
     do j = jci1, jci2
 #endif
@@ -766,7 +772,8 @@ module mod_pbl_holtbl
 #ifdef STDPAR_FIXED
     do concurrent ( j = jci1:jci2, i = ici1:ici2 )
 #else
-    !$acc parallel loop collapse(2) gang vector
+    !$acc parallel loop collapse(2) gang vector &
+    !$acc& copyin(m2p%qxatm,m2p%qfx)
     do i = ici1, ici2
     do j = jci1, jci2
 #endif
@@ -830,7 +837,8 @@ module mod_pbl_holtbl
 #ifdef STDPAR_FIXED
     do concurrent ( j = jci1:jci2, i = ici1:ici2 )
 #else
-    !$acc parallel loop collapse(2) gang vector
+    !$acc parallel loop collapse(2) gang vector &
+    !$acc& copyin(m2p%qxatm)
     do i = ici1, ici2
     do j = jci1, jci2
 #endif
@@ -888,7 +896,8 @@ module mod_pbl_holtbl
 #ifdef STDPAR_FIXED
     do concurrent ( j = jci1:jci2, i = ici1:ici2 )
 #else
-    !$acc parallel loop collapse(2) gang vector
+    !$acc parallel loop collapse(2) gang vector &
+    !$acc& copyin(m2p%qxatm)
     do i = ici1, ici2
     do j = jci1, jci2
 #endif
@@ -1013,7 +1022,8 @@ module mod_pbl_holtbl
 #ifdef STDPAR_FIXED
         do concurrent ( j = jci1:jci2, i = ici1:ici2 )
 #else
-        !$acc parallel loop collapse(2) gang vector
+        !$acc parallel loop collapse(2) gang vector &
+    !$acc& copyin(m2p%chib,m2p%drydepv,m2p%rhox2d)
         do i = ici1, ici2
         do j = jci1, jci2
 #endif
@@ -1088,6 +1098,7 @@ module mod_pbl_holtbl
 #ifdef DEBUG
     call time_end(subroutine_name,idindx)
 #endif
+    !$acc end data
     !@acc call nvtxEndRange
   end subroutine holtbl
   !

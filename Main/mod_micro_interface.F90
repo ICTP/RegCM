@@ -181,6 +181,7 @@ module mod_micro_interface
     call assignpnt(rembc,mc2mo%rembc)
     call assignpnt(ncrrate,mc2mo%trrate)
 
+    !$acc enter data copyin(mo2mc,mc2mo)
     select case ( ipptls )
       case (2)
         call init_nogtom(mddom%ldmsk)

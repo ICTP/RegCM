@@ -28,6 +28,11 @@ MPP = $(REGCMSRC)/mpplib
 MPP_INCLUDE = $(MPP)
 FCFLAGS += -I$(MPP_INCLUDE)
 
+if COMPILER_PGI
+# Work around the NG loop idiom optimizer assertion in Kain-Fritsch.
+mod_cu_kf.o: private FCFLAGS += -Mnoidiom
+endif
+
 %.o: %.F90
 	$(MPIFC) $(CPPFLAGS) $(GITVER) $(FCFLAGS) -c $<
 

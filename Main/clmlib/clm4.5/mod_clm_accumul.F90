@@ -196,9 +196,11 @@ module mod_clm_accumul
     ! Allocate and initialize accumulation field
 
     allocate(accum(nf)%val(beg1d:end1d,numlev))
-    !$acc kernels
-    accum(nf)%val(beg1d:end1d,1:numlev) = init_value
-    !$acc end kernels
+    associate (values => accum(nf)%val)
+
+      values(:,:) = init_value
+
+    end associate
   end subroutine init_accum_field
   !
   ! Diagnostic printout of accumulated fields
@@ -412,18 +414,18 @@ module mod_clm_accumul
 
       if ( (mod(nstep,accum(nf)%period) == 1 .or. &
             accum(nf)%period == 1) .and. (nstep /= 0) ) then
-        !$acc kernels
+
         accum(nf)%val(ibeg:iend,1) = 0._rk8
-        !$acc end kernels
+
       end if
-      !$acc kernels
+
       accum(nf)%val(ibeg:iend,1) = accum(nf)%val(ibeg:iend,1) + field(ibeg:iend)
-      !$acc end kernels
+
       if ( mod(nstep,accum(nf)%period) == 0 ) then
-        !$acc kernels
+
         accum(nf)%val(ibeg:iend,1) = &
                 accum(nf)%val(ibeg:iend,1) / accum(nf)%period
-        !$acc end kernels
+
       end if
 
     else if (accum(nf)%acctype == 'runmean') then
@@ -431,10 +433,10 @@ module mod_clm_accumul
       !running mean - reset accumulation period until greater than nstep
 
       accper = int(min (nstep,accum(nf)%period), ik4)
-      !$acc kernels
+
       accum(nf)%val(ibeg:iend,1) = &
            ((accper-1)*accum(nf)%val(ibeg:iend,1) + field(ibeg:iend)) / accper
-       !$acc end kernels
+
 
     else if (accum(nf)%acctype == 'runaccum') then
 
@@ -445,10 +447,10 @@ module mod_clm_accumul
           accum(nf)%val(k,1) = 0._rk8
         end if
       end do
-      !$acc kernels
+
       accum(nf)%val(ibeg:iend,1) = &
         min(max(accum(nf)%val(ibeg:iend,1) + field(ibeg:iend), 0._rk8), 99999._rk8)
-      !$acc end kernels
+
     end if
   end subroutine update_accum_field_sl
   !
@@ -526,19 +528,19 @@ module mod_clm_accumul
 
       if (( mod(nstep,accum(nf)%period) == 1 .or. &
             accum(nf)%period == 1) .and. (nstep /= 0) ) then
-        !$acc kernels
+
         accum(nf)%val(ibeg:iend,1:numlev) = 0._rk8
-        !$acc end kernels
+
       end if
-      !$acc kernels
+
       accum(nf)%val(ibeg:iend,1:numlev) = &
               accum(nf)%val(ibeg:iend,1:numlev) + field(ibeg:iend,1:numlev)
-      !$acc end kernels
+
       if ( mod(nstep,accum(nf)%period) == 0 ) then
-        !$acc kernels
+
         accum(nf)%val(ibeg:iend,1:numlev) = &
                 accum(nf)%val(ibeg:iend,1:numlev) / accum(nf)%period
-        !$acc end kernels
+
       end if
 
     else if ( accum(nf)%acctype == 'runmean' ) then
@@ -546,11 +548,11 @@ module mod_clm_accumul
       !running mean - reset accumulation period until greater than nstep
 
       accper = int(min (nstep,accum(nf)%period), ik4)
-      !$acc kernels
+
       accum(nf)%val(ibeg:iend,1:numlev) = &
             ((accper-1)*accum(nf)%val(ibeg:iend,1:numlev) + &
               field(ibeg:iend,1:numlev)) / accper
-      !$acc end kernels
+
 
     else if ( accum(nf)%acctype == 'runaccum' ) then
 
@@ -561,11 +563,11 @@ module mod_clm_accumul
           accum(nf)%val(k,j) = 0._rk8
         end if
       end do
-      !$acc kernels
+
       accum(nf)%val(ibeg:iend,1:numlev) = &
             min(max(accum(nf)%val(ibeg:iend,1:numlev) + &
               field(ibeg:iend,1:numlev), 0._rk8), 99999._rk8)
-      !$acc end kernels
+
     end if
   end subroutine update_accum_field_ml
   !
@@ -604,22 +606,22 @@ module mod_clm_accumul
           beg1d = accum(nf)%beg1d
           end1d = accum(nf)%end1d
           allocate(rbuf1d(beg1d:end1d))
-          !$acc update host(rbuf1d)
+
           call clm_readvar(ncid,varname,rbuf1d,accum(nf)%gcomm)
-          !$acc update device(rbuf1d)
-          !$acc kernels
+
+
           accum(nf)%val(beg1d:end1d,1) = rbuf1d(beg1d:end1d)
-          !$acc end kernels
+
           deallocate(rbuf1d)
         end if
       else if ( flag == 'write' ) then
         beg1d = accum(nf)%beg1d
         end1d = accum(nf)%end1d
         allocate(rbuf1d(beg1d:end1d))
-        !$acc kernels
+
         rbuf1d(beg1d:end1d) = accum(nf)%val(beg1d:end1d,1)
-        !$acc end kernels
-        !$acc update host(rbuf1d)
+
+
         call clm_writevar(ncid,varname,rbuf1d,accum(nf)%gcomm)
         deallocate(rbuf1d)
       end if

@@ -28,6 +28,8 @@ MPP = $(REGCMSRC)/mpplib
 MPP_INCLUDE = $(MPP)
 FCFLAGS += -I$(MPP_INCLUDE)
 
+mod_pbl_uwtcm.o: private FCFLAGS += @NG_UW_FCFLAGS@
+
 %.o: %.F90
 	$(MPIFC) $(CPPFLAGS) $(GITVER) $(FCFLAGS) -c $<
 

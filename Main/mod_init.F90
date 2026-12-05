@@ -1035,10 +1035,8 @@ module mod_init
     !
     if ( idynamic == 3 ) then
       np = real(njcross*nicross,rk8)
-      !$acc update host(gmeanz)
       call reproducible_sumall(mo_atm%zeta,jce1,jce2,ice1,ice2,gmeanz)
       gmeanz(:) = gmeanz(:)/np
-      !$acc update device(gmeanz)
       ! Sponge layer at the top of the atmosphere
       do concurrent ( k = 1:kz )
         if ( gmeanz(k) < 18000.0_rkx ) then

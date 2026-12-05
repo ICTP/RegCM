@@ -1231,7 +1231,6 @@ module mod_rad_radiation
     ! Cannot be done in parallel because it requires I/O from file
     ! The I/O from file is now removed from ghgval!
     !
-    !$acc update host(lat,val)
     do n = n1, n2
       val(1,n) = ghgval(igh_co2,iyear,imonth,lat(n))*(amco2/amd)
       val(2,n) = ghgval(igh_ch4,iyear,imonth,lat(n))*(amch4/amd)
@@ -1239,7 +1238,6 @@ module mod_rad_radiation
       val(4,n) = ghgval(igh_cfc11,iyear,imonth,lat(n))*(amcfc11/amd)
       val(5,n) = ghgval(igh_cfc12,iyear,imonth,lat(n))*(amcfc12/amd)
     end do
-    !$acc update device(val)
     do concurrent (k=1:kz, n=n1:n2)
       co2(k,n) = val(1,n)
       ch4(k,n) = val(2,n)

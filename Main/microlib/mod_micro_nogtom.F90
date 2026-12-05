@@ -395,6 +395,7 @@ module mod_micro_nogtom
     real(rkx) :: rexplicit, xlcondlim, tmpa, zrh, beta, beta1
     real(rkx) :: cond, dtdp, cdmax, tdiff, cons1, qvnew
     real(rkx) :: lat
+    real(rkx), pointer, contiguous :: column_latitude(:,:)
     ! local real constants for evaporation
     real(rkx) :: dpr, denom, dpevap, evapi, evapl, excess
     real(rkx) :: dqsmixdt, dqsicedt, dqsliqdt
@@ -647,12 +648,13 @@ module mod_micro_nogtom
     !
     ! Loop over points
     !
+    column_latitude => mo2mc%xlat
 #ifdef STDPAR_FIXED
     do concurrent ( j = jci1:jci2, i = ici1:ici2 ) &
       local(fallsrce,fallsink,convsrce,convsink,vqx,qlhs,qsexp,qsimp, &
             qx0,qxfg,qxn)
 #else
-    !$acc parallel loop collapse(2) gang vector &
+    !$acc parallel loop collapse(2) gang vector copyin(column_latitude) &
     !$acc     private(fallsrce,fallsink,convsrce,convsink,vqx,qlhs, &
     !$acc             qsexp,qsimp, &
     !$acc             qx0,qxfg,qxn)
@@ -916,7 +918,7 @@ module mod_micro_nogtom
           !     supercooled water enhancement at cloud top
           !
           !------------------------------------------------------------------
-          lat = mo2mc%xlat(j,i)
+          lat = column_latitude(j,i)
           vqx(iqqi) = vfqi*ice_fallspeed(tk,lat)
           ! Rain rate (mm/h) inside the precipitation cover of the
           ! level above, where the rain comes from

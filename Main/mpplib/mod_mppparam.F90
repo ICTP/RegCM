@@ -2365,9 +2365,6 @@ module mod_mppparam
     integer(ik4), intent(in) :: ncart_tot_g, ncart_tot_sg
     integer(ik4) :: linp, nrem, np, ntotg
     integer(ik4), dimension(1) :: tmp
-    !$acc update host(cl%linear_npoint_g,cl%linear_displ_g,cl%cartesian_displ_g)
-    !$acc update host(cl%linear_npoint_sg,cl%linear_displ_sg,cl%cartesian_displ_sg)
-    !$acc update device(cl%cartesian_npoint_g)
     tmp(1) = ncart_tot_g
     call mpi_allgather(tmp,1,mpi_integer4,                   &
                        cl%cartesian_npoint_g,1,mpi_integer4, &
@@ -2377,7 +2374,6 @@ module mod_mppparam
       call fatal(__FILE__,__LINE__,'mpi_allgather error.')
     end if
 #endif
-    !$acc update host(cl%cartesian_npoint_g)
     cl%cartesian_displ_g(:) = 0
     do np = 2, nproc
       cl%cartesian_displ_g(np) = cl%cartesian_displ_g(np-1) + &
@@ -2408,7 +2404,6 @@ module mod_mppparam
                               cl%linear_npoint_g(np-1)
     end do
     if ( nsg > 1 ) then
-      !$acc update device(cl%cartesian_npoint_sg)
       tmp(1) = ncart_tot_sg
       call mpi_allgather(tmp,1,mpi_integer4,                    &
                          cl%cartesian_npoint_sg,1,mpi_integer4, &
@@ -2418,7 +2413,6 @@ module mod_mppparam
         call fatal(__FILE__,__LINE__,'mpi_allgather error.')
       end if
 #endif
-      !$acc update host(cl%cartesian_npoint_sg)
       cl%cartesian_displ_sg(:) = 0
       do np = 2, nproc
         cl%cartesian_displ_sg(np) = cl%cartesian_displ_sg(np-1) + &
@@ -2447,7 +2441,6 @@ module mod_mppparam
                                  cl%linear_npoint_sg(np-1)
       end do
     else
-      !$acc update host(cl%cartesian_npoint_sg)
       cl%cartesian_npoint_sg = cl%cartesian_npoint_g
       cl%cartesian_displ_sg = cl%cartesian_displ_g
       cl%linear_npoint_sg = cl%linear_npoint_g

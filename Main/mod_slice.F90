@@ -375,9 +375,7 @@ module mod_slice
       end do
     end do
     if ( ibltyp == 1 ) then
-      !$acc kernels
       kmxpbl(:,:) = kz
-      !$acc end kernels
       do concurrent ( j = jci1:jci2, i = ici1:ici2 )
         do k = kzm1, 2, -1
           ! Saharan heat lows 5-6 km
@@ -385,6 +383,7 @@ module mod_slice
           kmxpbl(j,i) = k
         end do
       end do
+      !$acc update device(kmxpbl)
     end if
 
     contains

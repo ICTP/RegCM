@@ -2,7 +2,7 @@ module mod_clm_banddiagonal
   !
   ! Band Diagonal matrix solution
   !
-  use mod_intkinds, only : ik4, ik8
+  use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8
   use mod_mpmessage, only : fatal
   use mod_stdio, only : stdout
@@ -243,6 +243,7 @@ module mod_clm_banddiagonal
 
 subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
                            filter, nband, b, r, u)
+    use, intrinsic :: iso_c_binding, only : c_char, c_size_t
     use cusparse
     use cudafor
     use nvtx
@@ -272,7 +273,7 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
     integer(ik4), allocatable :: cnt(:)        !array for histogram
     integer(ik4), allocatable :: ind(:)        !array for indices
     integer(ik4) :: nSets                      !How many
-    integer :: maxbuffer,maxdim           ! Values to dimension device arrays
+    integer :: maxdim                     ! Elements per device diagonal
     logical, allocatable :: mask(:)            !mask used to compact array
     integer(ik4), dimension(:), allocatable :: indices, sizes,locind
 
@@ -281,8 +282,8 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
     type(cusparseHandle), save :: cusparse_h
     integer :: algo = 0  ! QR factorization (only one supported at this time)
     integer :: k,stat, batchSize
-    integer(ik8) :: bufferSize
-    real(rk8),  allocatable :: d_buffer(:)
+    integer(c_size_t) :: bufferSize, maxbuffer
+    character(kind=c_char), allocatable :: d_buffer(:)
     logical, save :: first_call=.true.
 
     ! Matrix diagonals and rhs on GPU
@@ -293,6 +294,7 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
     real(rk8),allocatable :: d_W(:) ! 2nd superdiagonal
     real(rk8),allocatable :: d_X(:) ! RHS in input, solution in output
 
+    if (numf == 0) return
     call nvtxStartRange("BandDiagonal_gpu")
 
     ! Initialize cuSparse ( this can be done outside or just at the first call)
@@ -310,12 +312,12 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
     ! They will be the positions in the cnt array with non-zero value.
     ! The non-zero value at each position will indicate how many pentadiagonal
     ! system of that size we can batch together
-    allocate (cnt(numf), source=0)
+    allocate (cnt(ubj-lbj+1), source=0)
     allocate (ind(numf))
     !allocate (sizes(numf))
     !allocate (locind(numf))
 
-    !$acc parallel loop copy(cnt)
+    !$acc parallel loop copy(cnt) copyout(ind)
     do fc = 1, numf
       ci = filter(fc)
       n = jbot(ci)-jtop(ci)+1
@@ -343,24 +345,33 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
     ! Allocate device buffers large enough to hold all the required quantities
     ! for cusparseDgpsvInterleavedBatch ( both batches of diagonals, rhs and auxiliary buffer)
 
-    maxbuffer=0
     maxdim=0
     do i=1,nSets
        n=sizes(i)
+       maxdim=max(maxdim,n*cnt(n))
+    end do
+    allocate(d_W(maxdim),d_U(maxdim),d_M(maxdim))
+    allocate(d_L(maxdim),d_S(maxdim),d_X(maxdim))
+
+    !$acc data create(d_W,d_U,d_M,d_L,d_S,d_X) copy(u)
+    maxbuffer=0_c_size_t
+    do i=1,nSets
+       n=sizes(i)
        batchSize=cnt(n)
-       maxdim=max(maxdim,n*batchSize)
+       !$acc host_data use_device(d_S,d_L,d_M,d_U,d_W,d_X)
        stat = cusparseDgpsvInterleavedBatch_bufferSizeExt(cusparse_h, algo, n, &
                                                           d_S, d_L, d_M, &
                                                           d_U, d_W, d_X, &
                                                           batchSize, bufferSize)
+       !$acc end host_data
+       if (stat /= CUSPARSE_STATUS_SUCCESS) then
+         call fatal(__FILE__,__LINE__,'cuSPARSE gpsv workspace query failed')
+       end if
        maxbuffer=max(maxbuffer,bufferSize)
     end do
-     allocate(d_buffer(maxbuffer))
-     ! We are allocating these buffers as 1D array
-     allocate(d_W(maxdim),d_U(maxdim),d_M(maxdim))
-     allocate(d_L(maxdim),d_S(maxdim),d_X(maxdim))
+    allocate(d_buffer(maxbuffer))
 
-    !$acc data create(d_buffer,d_W,d_U,d_M,d_L,d_S,d_X)
+    !$acc data create(d_buffer)
 
     ! Loop over the sets of pentadiagonal systems batching all the ones with same dimension
     ! starting from the larger one
@@ -371,7 +382,7 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
        ! In the gather/scatter: ci=locind(k)
         batchSize=cnt(n)
         mask = ( ind ==n )
-        locind=pack(filter,mask)
+        locind=pack(filter(1:numf),mask)
 
        ! Using packloc ( but we are processin ind instead of filter, so we will need an extra
        ! indirection for ci later on: ci=filter(locind(k))
@@ -399,14 +410,20 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
        end do
 
        ! Solve the batch
+       !$acc host_data use_device(d_S,d_L,d_M,d_U,d_W,d_X,d_buffer)
        stat = cusparseDgpsvInterleavedBatch(cusparse_h, algo, n, &
               d_S, d_L, d_M, d_U, d_W, d_X, batchSize, d_buffer)
+       !$acc end host_data
        if ( stat /= CUSPARSE_STATUS_SUCCESS ) then
          call fatal(__FILE__,__LINE__,'cuSPARSE gpsv batch solve failed')
        end if
        ! cuSPARSE runs on its own stream: wait for the solution before
        ! the OpenACC copy back reads it
        stat = cudaDeviceSynchronize()
+       if (stat /= cudaSuccess) then
+         call fatal(__FILE__,__LINE__, &
+               'CUDA error synchronizing cuSPARSE gpsv batch solve')
+       end if
 
        ! Copy the solution back to the proper index
 
@@ -420,14 +437,10 @@ subroutine BandDiagonal_gpu(lbc, ubc, lbj, ubj, jtop, jbot, numf, &
 
     end do
 
-       !Deallocate buffers
-        deallocate(d_W,d_U,d_M)
-        deallocate(d_L,d_S,d_X)
-        deallocate(d_buffer)
-        deallocate (cnt)
-        deallocate (ind)
-
-     !$acc end data
+    !$acc end data
+    !$acc end data
+    deallocate(d_W,d_U,d_M,d_L,d_S,d_X,d_buffer)
+    deallocate(cnt,ind)
 
      ! We are creating the handle the first time the routine is called
      ! No need to destroy it

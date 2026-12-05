@@ -3218,17 +3218,14 @@ module mod_clm_histfile
               end if
               call clm_readvar(ncid_hist(t),trim(name),hbuf1d,gcomm)
               call clm_readvar(ncid_hist(t),trim(name_acc),nacs1d,gcomm)
-              !$acc update device(hbuf1d,nacs1d)
-              !$acc kernels
+              ! The NetCDF reader fills these temporary buffers on the host.
               hbuf(beg1d_out:end1d_out,1) = hbuf1d(beg1d_out:end1d_out)
               nacs(beg1d_out:end1d_out,1) = nacs1d(beg1d_out:end1d_out)
-              !$acc end kernels
               deallocate(hbuf1d)
               deallocate(nacs1d)
             else
               call clm_readvar(ncid_hist(t),trim(name),hbuf,gcomm)
               call clm_readvar(ncid_hist(t),trim(name_acc),nacs,gcomm)
-              !$acc update device(hbuf,nacs)
             end if
           end do
         end if

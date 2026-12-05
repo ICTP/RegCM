@@ -617,6 +617,21 @@ if test "$mpifc_vendor" != "$fc_vendor"; then
                the compiler flags are those for $fc_vendor])
 fi
 
+# NVHPC OpenACC workarounds (NVIDIA, ICTP/RegCM issue 93):
+# - the 26.11 NG beta can abort while inlining the UW OpenACC routine;
+# - NG development builds pass a null cuSPARSE workspace to the CLM45
+#   soil solver when it is optimised.
+NG_UW_FCFLAGS=
+ACC_BANDDIAG_FCFLAGS=
+if test "x$USE_OPENACC" != x0; then
+  ACC_BANDDIAG_FCFLAGS="-O0"
+  case "$rcm_fc_banner" in
+    *26.11ng-beta*) NG_UW_FCFLAGS="-Mnoinline" ;;
+  esac
+fi
+AC_SUBST([NG_UW_FCFLAGS])
+AC_SUBST([ACC_BANDDIAG_FCFLAGS])
+
 if test "x$USEOASIS" = x1; then
   AM_CPPFLAGS="$AM_CPPFLAGS -I$OASIS_PREFIX/include"
   OASIS3_LIBS="-L$OASIS_PREFIX/lib -lpsmile.$OASIS_CHAN -lmct -lmpeu -lscrip"

@@ -51,6 +51,7 @@
     ndx = 2*sizex
     ndy = 2*sizey
 
+    ! In plain OpenACC the packing and unpacking loops run on the host.
     exchange : block
 
     integer(ik4), dimension(4) :: counts, displs
@@ -59,8 +60,9 @@
     TK_TYPE, dimension(ndx), volatile :: rdatax
     TK_TYPE, dimension(ndy), volatile :: rdatay
     integer(ik4) :: id, iex, i, j
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdatax,sdatay,rdatax,rdatay)
+#endif
     do concurrent ( i = i1:i2, iex = 1:nex )
       id = (iex-1)*tx + 1 + (i-i1)
       sdatax(id      ) = ml(j1+(iex-1),i)
@@ -69,10 +71,14 @@
 
     counts = [ sizex, sizex, 0, 0 ]
     displs = [ 0, sizex, 2*sizex, 2*sizex ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatax,rdatax)
+#endif
     call mpi_neighbor_alltoallv(sdatax, counts, displs, TK_MPI, &
         rdatax, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -92,10 +98,14 @@
     end do
     counts = [ 0, 0, sizey, sizey ]
     displs = [ 0, 0, 0, sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatay,rdatay)
+#endif
     call mpi_neighbor_alltoallv(sdatay, counts, displs, TK_MPI, &
         rdatay, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -107,7 +117,9 @@
       if ( do_bt ) ml(j,i1-iex) = rdatay(id      )
       if ( do_tp ) ml(j,i2+iex) = rdatay(id+sizey)
     end do
+#ifdef STDPAR
     !$acc end data
+#endif
 
     end block exchange
     !@acc call nvtxEndRange
@@ -153,8 +165,9 @@
     TK_TYPE, dimension(ndx), volatile :: rdatax
     TK_TYPE, dimension(ndy), volatile :: rdatay
     integer(ik4) :: id, iex, i, j, k
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdatax,sdatay,rdatax,rdatay)
+#endif
     do concurrent ( i = i1:i2, iex = 1:nex, k = k1:k2 )
       id = ((k-k1)*nex+iex-1)*tx + 1 + (i-i1)
       sdatax(id      ) = ml(j1+(iex-1),i,k)
@@ -163,10 +176,14 @@
 
     counts = [ sizex, sizex, 0, 0 ]
     displs = [ 0, sizex, 2*sizex, 2*sizex ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatax,rdatax)
+#endif
     call mpi_neighbor_alltoallv(sdatax, counts, displs, TK_MPI, &
         rdatax, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -186,10 +203,14 @@
 
     counts = [ 0, 0, sizey, sizey ]
     displs = [ 0, 0, 0, sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatay,rdatay)
+#endif
     call mpi_neighbor_alltoallv(sdatay, counts, displs, TK_MPI, &
         rdatay, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -200,7 +221,9 @@
       if ( do_bt ) ml(j,i1-iex,k) = rdatay(id      )
       if ( do_tp ) ml(j,i2+iex,k) = rdatay(id+sizey)
     end do
+#ifdef STDPAR
     !$acc end data
+#endif
     end block exchange
     !@acc call nvtxEndRange
   end subroutine TK_3D_EXCHANGE
@@ -246,8 +269,9 @@
     TK_TYPE, dimension(ndx), volatile :: rdatax
     TK_TYPE, dimension(ndy), volatile :: rdatay
     integer(ik4) :: id, iex, i, j, k, n
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdatax,sdatay,rdatax,rdatay)
+#endif
     do concurrent ( i = i1:i2, iex = 1:nex, k = k1:k2, n = n1:n2 )
       id = (((n-n1)*nk+(k-k1))*nex+iex-1)*tx + 1 + (i-i1)
       sdatax(id      ) = ml(j1+(iex-1),i,k,n)
@@ -256,10 +280,14 @@
 
     counts = [ sizex, sizex, 0, 0 ]
     displs = [ 0, sizex, 2*sizex, 2*sizex ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatax,rdatax)
+#endif
     call mpi_neighbor_alltoallv(sdatax, counts, displs, TK_MPI, &
         rdatax, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -279,10 +307,14 @@
 
     counts = [ 0, 0, sizey, sizey ]
     displs = [ 0, 0, 0, sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatay,rdatay)
+#endif
     call mpi_neighbor_alltoallv(sdatay, counts, displs, TK_MPI, &
         rdatay, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -293,7 +325,9 @@
       if ( do_bt ) ml(j,i1-iex,k,n) = rdatay(id      )
       if ( do_tp ) ml(j,i2+iex,k,n) = rdatay(id+sizey)
     end do
+#ifdef STDPAR
     !$acc end data
+#endif
     end block exchange
     !@acc call nvtxEndRange
   end subroutine TK_4D_EXCHANGE
@@ -417,8 +451,9 @@
     TK_TYPE, dimension(ndx+ndy) :: sdata
     TK_TYPE, dimension(ndx+ndy), volatile :: rdata
     integer(ik4) :: id, iex, i, j, k
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdata,rdata)
+#endif
     do concurrent ( i = i1:i2, iex = 1:nex, k = k1:k2 )
       id = ((k-k1)*nex+iex-1)*tx + 1 + (i-i1)
       sdata(id      ) = ml(j1+(iex-1),i,k)
@@ -432,10 +467,14 @@
 
     counts = [ sizex, sizex, sizey, sizey ]
     displs = [ 0, sizex, 2*sizex, 2*sizex+sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdata,rdata)
+#endif
     call mpi_neighbor_alltoallv(sdata, counts, displs, TK_MPI, &
         rdata, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -451,7 +490,9 @@
       if ( do_bt ) ml(j,i1-iex,k) = rdata(id      )
       if ( do_tp ) ml(j,i2+iex,k) = rdata(id+sizey)
     end do
+#ifdef STDPAR
     !$acc end data
+#endif
     end block exchange
     !@acc call nvtxEndRange
   end subroutine TK_3D_EXCHANGE_LEFT_RIGHT_BOTTOM_TOP
@@ -490,8 +531,9 @@
     TK_TYPE, dimension(ndx+ndy) :: sdata
     TK_TYPE, dimension(ndx+ndy), volatile :: rdata
     integer(ik4) :: id, iex, i, j, k, n
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdata,rdata)
+#endif
     do concurrent ( i = i1:i2, iex = 1:nex, k = k1:k2, n = n1:n2 )
       id = (((n-n1)*nk+(k-k1))*nex+iex-1)*tx + 1 + (i-i1)
       sdata(id      ) = ml(j1+(iex-1),i,k,n)
@@ -506,10 +548,14 @@
 
     counts = [ sizex, sizex, sizey, sizey ]
     displs = [ 0, sizex, 2*sizex, 2*sizex+sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdata,rdata)
+#endif
     call mpi_neighbor_alltoallv(sdata, counts, displs, TK_MPI, &
         rdata, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -527,7 +573,9 @@
       if ( do_bt ) ml(j,i1-iex,k,n) = rdata(id      )
       if ( do_tp ) ml(j,i2+iex,k,n) = rdata(id+sizey)
     end do
+#ifdef STDPAR
     !$acc end data
+#endif
 
     end block exchange
     !@acc call nvtxEndRange
@@ -622,8 +670,9 @@
     TK_TYPE, dimension(ndx) :: sdata
     TK_TYPE, dimension(ndx), volatile :: rdata
     integer(ik4) :: id, iex, i, k
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdata,rdata)
+#endif
     do concurrent ( i = i1:i2, iex = 1:nex, k = k1:k2 )
       id = ((k-k1)*nex+iex-1)*tx + 1 + (i-i1)
       sdata(id      ) = ml(j1+(iex-1),i,k)
@@ -632,10 +681,14 @@
 
     counts = [ sizex, sizex, 0, 0 ]
     displs = [ 0, sizex, 2*sizex, 2*sizex ]
+#ifdef STDPAR
     !$acc host_data use_device(sdata,rdata)
+#endif
     call mpi_neighbor_alltoallv(sdata, counts, displs, TK_MPI, &
         rdata, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -647,7 +700,9 @@
       if ( do_lt ) ml(j1-iex,i,k) = rdata(id      )
       if ( do_rt ) ml(j2+iex,i,k) = rdata(id+sizex)
     end do
+#ifdef STDPAR
     !$acc end data
+#endif
     end block exchange
     !@acc call nvtxEndRange
   end subroutine TK_3D_EXCHANGE_LEFT_RIGHT
@@ -824,8 +879,9 @@
     TK_TYPE, dimension(ndy) :: sdata
     TK_TYPE, dimension(ndy), volatile :: rdata
     integer(ik4) :: id, iex, j, k
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdata,rdata)
+#endif
     do concurrent ( j = j1:j2, iex = 1:nex, k = k1:k2 )
       id = ((k-k1)*nex+iex-1)*ty + 1 + (j-j1)
       sdata(id      ) = ml(j,i1+(iex-1),k)
@@ -834,10 +890,14 @@
 
     counts = [ 0, 0, sizey, sizey ]
     displs = [ 0, 0, 0, sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdata,rdata)
+#endif
     call mpi_neighbor_alltoallv(sdata, counts, displs, TK_MPI, &
         rdata, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -848,7 +908,9 @@
       if ( do_bt ) ml(j,i1-iex,k) = rdata(id      )
       if ( do_tp ) ml(j,i2+iex,k) = rdata(id+sizey)
     end do
+#ifdef STDPAR
     !$acc end data
+#endif
     end block exchange
     !@acc call nvtxEndRange
   end subroutine TK_3D_EXCHANGE_BOTTOM_TOP
@@ -963,8 +1025,9 @@
     TK_TYPE, dimension(ndx), volatile :: rdatax
     TK_TYPE, dimension(ndy), volatile :: rdatay
     integer(ik4) :: ib1, ib2, iex
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdatax,sdatay,rdatax,rdatay)
+#endif
 
     do concurrent ( iex = 1:nex )
       ib1 = 1 + (iex-1)*(tx)
@@ -979,10 +1042,14 @@
 
     counts = [ sizex, sizex, 0, 0 ]
     displs = [ 0, sizex, 2*sizex, 2*sizex ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatax,rdatax)
+#endif
     call mpi_neighbor_alltoallv(sdatax, counts, displs, TK_MPI, &
         rdatax, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -1010,10 +1077,14 @@
 
     counts = [ 0, 0, sizey, sizey ]
     displs = [ 0, 0, 0, sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatay,rdatay)
+#endif
     call mpi_neighbor_alltoallv(sdatay, counts, displs, TK_MPI, &
         rdatay, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -1027,7 +1098,9 @@
         ml(j1-lb:j2,i1-iex) = rdatay(ib1:ib2)
       end do
     end if
+#ifdef STDPAR
     !$acc end data
+#endif
     end block exchange
 
   end subroutine TK_2D_EXCHANGE_LEFT_BOTTOM
@@ -1060,8 +1133,9 @@
     TK_TYPE, dimension(ndx), volatile :: rdatax
     TK_TYPE, dimension(ndy), volatile :: rdatay
     integer(ik4) :: id, ib1, ib2, iex, k
-
+#ifdef STDPAR
     !$acc data copy(ml) create(sdatax,sdatay,rdatax,rdatay)
+#endif
 
     do concurrent ( iex = 1:nex, k = k1:k2 )
       id = (k-k1)*nex + iex
@@ -1078,10 +1152,14 @@
 
     counts = [ sizex, sizex, 0, 0 ]
     displs = [ 0, sizex, 2*sizex, 2*sizex ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatax,rdatax)
+#endif
     call mpi_neighbor_alltoallv(sdatax, counts, displs, TK_MPI, &
         rdatax, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -1112,10 +1190,14 @@
 
     counts = [ 0, 0, sizey, sizey ]
     displs = [ 0, 0, 0, sizey ]
+#ifdef STDPAR
     !$acc host_data use_device(sdatay,rdatay)
+#endif
     call mpi_neighbor_alltoallv(sdatay, counts, displs, TK_MPI, &
         rdatay, counts, displs, TK_MPI, cartesian_communicator, mpierr)
+#ifdef STDPAR
     !$acc end host_data
+#endif
 #ifdef DEBUG
     if ( mpierr /= mpi_success ) then
       call fatal(__FILE__,__LINE__,'mpi_neighbor_alltoallv error.')
@@ -1130,7 +1212,9 @@
         ml(j1-lb:j2,i1-iex,k) = rdatay(ib1:ib2)
       end do
     end if
+#ifdef STDPAR
     !$acc end data
+#endif
     end block exchange
 
   end subroutine TK_3D_EXCHANGE_LEFT_BOTTOM

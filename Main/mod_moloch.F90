@@ -671,7 +671,10 @@ module mod_moloch
     ! function from the equation of state: the relaxation zone has the
     ! relaxed density, the nudging acts at constant density (volume).
     do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
-      if ( is_ring(j,i) ) then
+      if ( (ma%has_bdyleft   .and. j == jce1) .or. &
+           (ma%has_bdyright  .and. j == jce2) .or. &
+           (ma%has_bdybottom .and. i == ice1) .or. &
+           (ma%has_bdytop    .and. i == ice2) ) then
         dens(j,i,k) = p00*pai(j,i,k)**cpovr/(rgas*tvirt(j,i,k))
       else
         pai(j,i,k) = (rgas*dens(j,i,k)*tvirt(j,i,k)/p00)**rovcp
@@ -681,16 +684,6 @@ module mod_moloch
 
     !@acc call nvtxEndRange
   end subroutine boundary
-
-  pure logical function is_ring(j,i)
-!$acc routine seq
-    implicit none
-    integer(ik4), intent(in) :: j, i
-    is_ring = ( ma%has_bdyleft .and. j == jce1 ) .or. &
-      ( ma%has_bdyright .and. j == jce2 ) .or. &
-      ( ma%has_bdybottom .and. i == ice1 ) .or. &
-      ( ma%has_bdytop .and. i == ice2 )
-  end function is_ring
 
   subroutine sound(dts)
     !@acc use nvtx

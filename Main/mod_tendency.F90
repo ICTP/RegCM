@@ -1120,12 +1120,14 @@ module mod_tendency
 
     subroutine init_tendencies
       implicit none
-      !$acc kernels
-      aten%u(:,:,:,:) = d_zero
-      aten%v(:,:,:,:) = d_zero
-      aten%t(:,:,:,:) = d_zero
-      aten%qx(:,:,:,:,:) = d_zero
-      !$acc end kernels
+      associate (u => aten%u, v => aten%v, t => aten%t, qx => aten%qx)
+        !$acc kernels copyout(u,v,t,qx)
+        u(:,:,:,:) = d_zero
+        v(:,:,:,:) = d_zero
+        t(:,:,:,:) = d_zero
+        qx(:,:,:,:,:) = d_zero
+        !$acc end kernels
+      end associate
       !
       ! Pressure perturbations and vertical velocity tendencies in the
       ! nonhydrostatic model

@@ -112,9 +112,6 @@ module mod_clm_surfrd
         end if
       end do
     end do
-#ifdef OPENACC
-    !$acc update device(gridmask_id)
-#endif
     deallocate(mask)
 
     ! We receive only GOOD land points !
