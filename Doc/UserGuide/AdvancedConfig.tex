@@ -789,9 +789,15 @@ cumulus schemes and the SUBEX microphysics are no longer available.
                         ! interactive aerosol load affecting radiative scheme.
                         ! 0 => No aereosol considered
                         ! 1 => Use interpolated mixing ratios from chem ICBC
-                        ! 2 => Use climate MACV2 dataset
-                        ! 3 => Use inline CMIP6 plume model
+                        ! 2 => Use climate MERRA2 dataset (1980-2020)
+                        ! 3 => Use inline CMIP6/CMIP7 simple plume model
+                        !      (anthropogenic aerosol only)
+                        ! 4 => As 3, plus the MACv2 natural background
+                        !      climatology (Kinne 2019) read from
+                        !      AERGLOB/MACv2/MACv2_natural_background.nc
                         ! Must be 0 when ichem = 1.
+ radclimpath = 'OPPMONTH',! Path to the MERRA2 dataset for iclimaaer == 2
+                        ! https://b2share.fz-juelich.de/communities/EURO-CORDEX
  isolconst =         0, ! Use a constant 1367 W/m^2 instead of the prescribed
                         ! TSI recommended CMIP5 solar forcing data.
  islab_ocean =       0, ! Activate the SLAB ocean model

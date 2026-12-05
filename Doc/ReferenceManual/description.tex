@@ -1061,6 +1061,48 @@ the liquid radius of both schemes (first indirect, or Twomey, effect,
 \cite{Martin_94}, $r_e = (3\,LWC / (4\pi\,\rho_w\,k\,N_c))^{1/3}$, with
 $k = 0.67$ over land and $0.80$ over sea, bounded to $[4, 20]$~$\mu$m.
 
+\paragraph{Prescribed aerosol.}
+Without the chemistry module, \texttt{iclimaaer} selects the aerosol
+optical properties seen by both radiation schemes.
+With \texttt{iclimaaer}~=~2, the monthly MERRA2 reanalysis extinction,
+single scattering albedo and asymmetry factor
+\citep{Gelaro_17,Randles_17} are read at four RRTMG shortwave bands
+(0.20--0.26, 0.44--0.63, 1.30--1.63 and 2.15--2.50~$\mu$m) and one
+longwave band (700--820~cm$^{-1}$).  The properties in each shortwave band
+of the scheme are averages of these sources weighted by the solar
+(5778~K Planck) spectrum, interpolated linearly in the logarithm of the
+wavelength and held constant outside the source range; the single
+scattering albedo is weighted by the extinction and the asymmetry factor
+by the scattering optical depth.  The longwave absorption optical depth
+$\tau(1-\omega)$ of the 700--820~cm$^{-1}$ source is used in all RRTMG
+longwave bands.  For CCM3 it gives the longwave aerosol transmissivity
+between two flux levels, $\exp(-\frac{5}{3}\sum\tau(1-\omega))$, with
+the diffusivity factor 5/3.
+
+With \texttt{iclimaaer}~=~3, the anthropogenic aerosol comes from the
+MACv2-SP simple plume model \citep{Stevens_17}: nine plumes with a
+prescribed annual cycle and vertical profile, scaled by the CMIP6 or the
+CMIP7 emission scenario.  The plumes have no aerosol at wavelengths of
+0.7~$\mu$m or longer, nor in the longwave.
+\texttt{iclimaaer}~=~4 adds the natural, pre-industrial background aerosol
+of the MACv2 climatology \citep{Kinne_19}, as in the prescribed aerosol
+configuration of MPI-ESM1.2 and ICON.  The background (coarse mode dust and
+sea salt and pre-industrial fine mode) is a monthly 1$^\circ$ field of
+optical depth, single scattering albedo and asymmetry factor at 14
+wavelengths from 0.23 to 8~$\mu$m, with the fraction of the column optical
+depth in 20 layers of height above the ground, and the coarse mode
+absorption optical depth in the 16 RRTMG longwave bands.  The file
+\texttt{AERGLOB/MACv2/MACv2\_natural\_background.nc} is made by
+\texttt{Tools/Scripts/macv2\_background.py} from the MACv2 files.
+Shortwave properties are averaged over the bands of the scheme as for
+MERRA2, interpolated in time between mid-months, and distributed on the
+model layers by the overlap of their height above the ground with the
+MACv2 layers.  Plume and background combine as
+$\tau = \tau_p + \tau_b$, with $\omega$ weighted by $\tau$ and $g$ by
+$\tau\omega$.  In the longwave RRTMG uses the background absorption
+optical depth of each band; CCM3 uses the mean of the 820--1080~cm$^{-1}$
+window bands in the transmissivity above.
+
 \subsubsection{NCAR CCM3 Radiation Scheme}
 
 \ac{RegCM} can use the radiation scheme of the \ac{NCAR} Community Climate

@@ -63,6 +63,11 @@ module mod_rad_aerosol
     module procedure readvar3d_r4
     module procedure readvar3d_r8
   end interface readvar3d
+
+  interface bgread
+    module procedure bgread_1d_r8
+    module procedure bgread_4d_r8
+  end interface bgread
   !
   character(len=256) :: macv2sp_hist, macv2sp_scen
   ! Last year of the historical simple plumes data
@@ -114,6 +119,35 @@ module mod_rad_aerosol
   type(h_interpolator) :: hint
   integer(ik4) :: ncid = -1
   integer(ik4) :: clnlon, clnlat, clnlev
+  !
+  ! MACv2 natural background aerosol (iclimaaer = 4): monthly column
+  ! optical depth (bgtau), scattering optical depth (bgsca, tau*ssa) and
+  ! tau*ssa*asy (bgasc) at nbgwl SW wavelengths, LW absorption optical
+  ! depth in the nbglw RRTMG LW bands (bglwb), fraction of the column in
+  ! nbglay layers above the ground (bgfrac), layer LW absorption optical
+  ! depth (bglw) and SW band weights of the wavelengths (bgwmat).
+  !
+  character(len=256) :: macv2bg_file
+  integer(ik4), parameter :: nbgwl = 14
+  integer(ik4), parameter :: nbglay = 20
+  integer(ik4), parameter :: nbglw = 16
+  ! RRTMG LW window bands (820-1080 cm-1) for the broadband CCM scheme
+  integer(ik4), parameter :: lwwin1 = 6
+  integer(ik4), parameter :: lwwin2 = 7
+  real(rk8), dimension(nbgwl) :: bgwl
+  real(rk8), dimension(nbglay) :: bgzbot, bgztop
+  real(rk8), pointer, contiguous, dimension(:,:,:) :: bgtau => null( )
+  real(rk8), pointer, contiguous, dimension(:,:,:) :: bgsca => null( )
+  real(rk8), pointer, contiguous, dimension(:,:,:) :: bgasc => null( )
+  real(rk8), pointer, contiguous, dimension(:,:,:) :: bgfrac => null( )
+  real(rk8), pointer, contiguous, dimension(:,:,:) :: bglwb => null( )
+  real(rk8), pointer, contiguous, dimension(:,:,:) :: bglw => null( )
+  real(rk8), pointer, contiguous, dimension(:,:) :: bgwmat => null( )
+  !
+  ! MERRA2 optical properties (iclimaaer = 2): band weights of the five
+  ! MERRA2 wavebands (RRTMG SW bands 3, 6, 10, 13 and LW band 5)
+  !
+  real(rk8), pointer, contiguous, dimension(:,:) :: m2wmat => null( )
   !
   integer(ik4), parameter :: ncoefs = 5  ! Number of coefficients
   integer(ik4), parameter :: nwav = 19
@@ -1394,7 +1428,9 @@ module mod_rad_aerosol
         call getmem(extprof,jci1,jci2,ici1,ici2,1,kth,1,nacwb,'rad:extprof')
         call getmem(asyprof,jci1,jci2,ici1,ici2,1,kth,1,nacwb,'rad:asyprof')
         call getmem(ssaprof,jci1,jci2,ici1,ici2,1,kth,1,nacwb,'rad:ssaprof')
-      else if ( iclimaaer == 3 ) then
+        call getmem(m2wmat,1,nband,1,nacwb,'rad:m2wmat')
+        call merra2_band_weights( )
+      else if ( iclimaaer == 3 .or. iclimaaer == 4 ) then
         ! Errors in the simple plumes code stop the model with fatal
         sp_error => macv2sp_fatal
         if ( scenario(1:3) == 'SSP' .or. scenario(1:3) == 'ssp' ) then
@@ -1480,6 +1516,21 @@ module mod_rad_aerosol
             dz(:,k) = (stdhlevf(kk1)-stdhlevf(kk1-1))*1000.0_rk8
           end do
         end do
+        if ( iclimaaer == 4 ) then
+          macv2bg_file = trim(inpglob)//pthsep//'AERGLOB'//pthsep// &
+                'MACv2'//pthsep//'MACv2_natural_background.nc'
+          if ( myid == iocpu ) then
+            call getmem(alon,jcross1,jcross2,icross1,icross2,'aerosol:alon')
+            call getmem(alat,jcross1,jcross2,icross1,icross2,'aerosol:alat')
+          end if
+          call getmem(bgtau,1,npoints,1,nbgwl,1,12,'aerosol:bgtau')
+          call getmem(bgsca,1,npoints,1,nbgwl,1,12,'aerosol:bgsca')
+          call getmem(bgasc,1,npoints,1,nbgwl,1,12,'aerosol:bgasc')
+          call getmem(bgfrac,1,npoints,1,nbglay,1,12,'aerosol:bgfrac')
+          call getmem(bglwb,1,npoints,1,nbglw,1,12,'aerosol:bglwb')
+          call getmem(bglw,1,npoints,1,kth,1,nbglw,'aerosol:bglw')
+          call getmem(bgwmat,1,nband,1,nbgwl,'aerosol:bgwmat')
+        end if
       end if
 
       ! initialise aerosol properties in function of the radiation
@@ -2339,12 +2390,8 @@ module mod_rad_aerosol
       real(rk8), intent(in), pointer, contiguous, dimension(:,:) :: rh
 
       integer(ik4) :: n, l, ibin, jbin, itr, k1, k2, ns
-      integer(ik4) :: j, i, k, kk, visband
-      real(rk8) :: uaerdust, qabslw, rh0
-      real(rk8), dimension(13) :: wavn ! central sw wave number for rrtm
-      real(rk8), dimension(4) :: wavncl ! central sw wave number for clim data
-      real(rk8), dimension(4) :: src
-      real(rk8), dimension(13) :: dest
+      integer(ik4) :: j, i, k, kk
+      real(rk8) :: uaerdust, qabslw, rh0, tb, sb, gb
       !-
       ! Aerosol forced by Optical Properties Climatology
       ! distinguish between standard scheme and RRTM scheme
@@ -2353,132 +2400,82 @@ module mod_rad_aerosol
       ! Directly force aerosol properties passed to radiation driver and exit
 
       if ( iclimaaer == 2 ) then
+        !
+        ! MERRA2 wavebands mapped on all the SW bands with the solar
+        ! weighted band weights of tau, tau*ssa and tau*ssa*asy. In the LW
+        ! the absorption optical depth of waveband 19 (RRTMG LW band 5).
+        !
         if ( irrtm == 1 ) then
-          do ns = 1, 13
-            wavn(ns) = 0.5_rk8*(wavnm2(ns) + wavnm1(ns))
-          end do
-          !
-          ! wavncl are the climatological spectral bands 3,6,10,13
-          ! MIGHT EVOLVE IN FUTURE
-          !
-          wavncl(1)  = wavn(3)
-          wavncl(2)  = wavn(6)
-          wavncl(3)  = wavn(10)
-          wavncl(4)  = wavn(13)
-#ifdef STDPAR_FIXED
-          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kth ) &
-               local(src,dest)
-#else
-          !$acc parallel loop collapse(3) gang vector private(src,dest)
-          do k = 1, kth
-          do i = ici1, ici2
-          do j = jci1, jci2
-#endif
+          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kth )
             n = (j-jci1)+(i-ici1)*nj+1
-            ! Spectral interpolation for all RRTM band
-            ! Special band 14 is left aside. Use constant extrapolation
-            ! between clim data wn points ( check interp1d code in Share)
-            ! to avoid negative values at wn = 1
-            do ns = 1, 4
-              src(ns) = extprof(j,i,k,ns)
+            do ns = 1, nband
+              call m2band(j,i,k,ns,tb,sb,gb)
+              tauxar3d(n,k,ns) = min(tb,1.0_rk8)
+              if ( tb > minimum_utaer ) then
+                tauasc3d(n,k,ns) = min(sb/tb,0.999_rk8)
+              else
+                tauasc3d(n,k,ns) = 0.0_rk8
+              end if
+              if ( sb > minimum_utaer ) then
+                gtota3d(n,k,ns) = max(min(gb/sb,1.0_rk8),0.0_rk8)
+              else
+                gtota3d(n,k,ns) = 0.0_rk8
+              end if
             end do
-            call interp1d(wavncl,src,wavn,dest,1._rk8,1._rk8,0._rk8)
-            do ns = 1, 13
-              tauxar3d(n,k,ns) = min(max(dest(ns),0._rk8),1.0_rk8)
-            end do
-            do ns = 1, 4
-              src(ns) = ssaprof(j,i,k,ns)
-            end do
-            call interp1d(wavncl,src,wavn,dest,1._rk8,1._rk8,0._rk8)
-            do ns = 1, 13
-              tauasc3d(n,k,ns) = min(max(dest(ns),0._rk8),0.999_rk8)
-            end do
-            do ns = 1, 4
-              src(ns) = asyprof(j,i,k,ns)
-            end do
-            call interp1d(wavncl,src,wavn,dest,1._rk8,1._rk8,0._rk8)
-            do ns = 1, 13
-              gtota3d(n,k,ns) = min(max(dest(ns),0._rk8),1.0_rk8)
-            end do
-            ! The LW prop assumed to be spectrally constant for now
-            ! MIGHT CHANGE IN FUTURE
             do ns = 1, nbndlw
-              tauxar3d_lw(n,k,ns) = extprof(j,i,k,5)
+              tauxar3d_lw(n,k,ns) = max(extprof(j,i,k,5) * &
+                     (1.0_rk8-ssaprof(j,i,k,5)),0.0_rk8)
             end do
-#ifndef STDPAR_FIXED
-          end do
-          end do
-#endif
           end do
         else
-          !$acc kernels
-          aertrlw(:,:,:) = 1.0_rk8
-          !$acc end kernels
-          visband = 8
-          ns = visband
-          ! adapt the clim vert grid (1 to kth) to the standard
-          ! rad grid ( 0 to kz) first Treat the top radiative layer
-          ! tauxar3d(0,n,ns)
-          if ( kth > kz ) then
-#ifdef STDPAR_FIXED
-            do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-#else
-            !$acc parallel loop collapse(2) gang vector
-            do i = ici1, ici2
-            do j = jci1, jci2
-#endif
-              !
-              ! index 3 correponds to clim vis band
-              ! MIGHT CHANGE IN FUTURE
-              !
-              n = (j-jci1)+(i-ici1)*nj+1
-              tauxar3d(0,n,ns) = max(sum(extprof(j,i,1:kth-kz,3)),0.0_rk8)
-              tauasc3d(0,n,ns) = tauxar3d(0,n,ns) * &
-                max(sum(ssaprof(j,i,1:kth-kz,3))/real(kth-kz,rk8),0.0_rk8)
-              gtota3d(0,n,ns) = max(sum(asyprof(j,i,1:kth-kz,3)) / &
-                       real(kth-kz,rk8),0.0_rk8)
-#ifndef STDPAR_FIXED
-            end do
-#endif
-            end do
-          end if
-#ifdef STDPAR_FIXED
-          do concurrent( k = 1:kz, j = jci1:jci2, i = ici1:ici2 )
-#else
-          !$acc parallel loop collapse(3)
-          do i = ici1, ici2
-          do j = jci1, jci2
-          do k = 1, kz
-#endif
-            ! already scaled for layer height
-            ! grid is top down
-            ! FAB : index 2 is the vis band in MERRA aerclim
-            ! MIGHT CHANGE
+          ! kth == kz for the standard scheme: no hat layers
+          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
             n = (j-jci1)+(i-ici1)*nj+1
-            tauxar3d(k,n,ns) = max(extprof(j,i,kth-kz+k,3),0.0_rk8)
-            tauasc3d(k,n,ns) = max(ssaprof(j,i,kth-kz+k,3),0.0_rk8)
-            gtota3d(k,n,ns) = max(asyprof(j,i,kth-kz+k,3),0.0_rk8)
-#ifndef STDPAR_FIXED
+            do ns = 1, nband
+              call m2band(j,i,k,ns,tb,sb,gb)
+              ! the standard scheme expects layer scaled quantities
+              tauxar3d(k,n,ns) = tb
+              tauasc3d(k,n,ns) = sb
+              if ( sb > minimum_utaer ) then
+                gtota3d(k,n,ns) = gb
+                ftota3d(k,n,ns) = gb*gb/sb
+              else
+                gtota3d(k,n,ns) = 0.0_rk8
+                ftota3d(k,n,ns) = 0.0_rk8
+              end if
+            end do
           end do
+          do concurrent ( n = 1:npoints, ns = 1:nband )
+            tauxar3d(0,n,ns) = 0.0_rk8
+            tauasc3d(0,n,ns) = 0.0_rk8
+            gtota3d(0,n,ns) = 0.0_rk8
+            ftota3d(0,n,ns) = 0.0_rk8
           end do
-#endif
-          end do
-          do concurrent ( k = 0:kz, n = 1:npoints )
-            ! here the standard scheme expect layer scaled quantity
-            tauasc3d(k,n,ns) = tauasc3d(k,n,ns) * tauxar3d(k,n,ns)
-            ftota3d(k,n,ns) = gtota3d(k,n,ns)**2 * tauasc3d(k,n,ns)
-            gtota3d(k,n,ns) = gtota3d(k,n,ns) * tauasc3d(k,n,ns)
+          ! LW transmissivity between flux levels, diffusivity factor 5/3
+          do concurrent ( k2 = 1:kzp1, k1 = 1:kzp1, i = ici1:ici2, &
+                          j = jci1:jci2 )
+            n = (j-jci1)+(i-ici1)*nj+1
+            k = min(k1,k2)
+            kk = max(k1,k2)-1
+            aertrlw(k1,k2,n) = exp(-fiveothree * &
+              sum(max(extprof(j,i,k:kk,5)*(1.0_rk8-ssaprof(j,i,k:kk,5)), &
+                      0.0_rk8)))
           end do
         end if
         return  ! important
-      else if ( iclimaaer == 3 ) then
-        ! Limit only to SW (?)
+      else if ( iclimaaer == 3 .or. iclimaaer == 4 ) then
         if ( irrtm == 1 ) then
           do concurrent ( i = 1:npoints, k = 1:kth, ns = 1:nband )
             tauxar3d(i,k,ns) = extprofr4(i,k,ns)
             tauasc3d(i,k,ns) = ssaprofr4(i,k,ns)
             gtota3d(i,k,ns)  = asyprofr4(i,k,ns)
           end do
+          if ( iclimaaer == 4 ) then
+            ! natural background LW absorption optical depth
+            do concurrent ( i = 1:npoints, k = 1:kth, ns = 1:nbndlw )
+              tauxar3d_lw(i,k,ns) = bglw(i,k,ns)
+            end do
+          end if
         else
           !$acc kernels
           aertrlw(:,:,:) = 1.0_rk8
@@ -2493,6 +2490,16 @@ module mod_rad_aerosol
             ftota3d(k,i,ns)  = asyprofr4(i,k,ns)**2 * &
                    ssaprofr4(i,k,ns) * extprofr4(i,k,ns)
           end do
+          if ( iclimaaer == 4 ) then
+            ! LW transmissivity between flux levels, diffusivity 5/3,
+            ! absorption optical depth of the RRTMG LW window bands
+            do concurrent ( k2 = 1:kzp1, k1 = 1:kzp1, i = 1:npoints )
+              k = min(k1,k2)
+              kk = max(k1,k2)-1
+              aertrlw(k1,k2,i) = exp(-fiveothree * &
+                sum(bglw(i,k:kk,lwwin1:lwwin2))/real(lwwin2-lwwin1+1,rk8))
+            end do
+          end if
         end if
         return  ! important
       end if
@@ -2926,6 +2933,7 @@ module mod_rad_aerosol
             ibin = ibin + 1
           end do
         end do
+        if ( iclimaaer == 4 ) call init_macv2bg(m2r)
         lfirst = .false.
       end if
       call split_idate(x,iy,im,id)
@@ -2962,6 +2970,7 @@ module mod_rad_aerosol
             asyprofr4(:,:,n) = 0.0_rk8
           end if
         end do
+        if ( iclimaaer == 4 ) call add_macv2bg(x)
         if ( myid == italk ) then
           write(stdout,*) 'Updating aerosol optical properties...'
           do k = 1, kth
@@ -2980,6 +2989,363 @@ module mod_rad_aerosol
         idlast = id
       end if
     end subroutine cmip6_plume_profile
+    !
+    ! Wavelength limits (nm) of the shortwave bands of the radiation scheme
+    !
+    subroutine band_limits(lmin,lmax)
+      implicit none
+      real(rk8), dimension(nband), intent(out) :: lmin, lmax
+      integer(ik4) :: n
+      if ( irrtm == 1 ) then
+        do n = 1, nband
+          lmin(n) = 1.0e7_rk8/wavnm2(n)
+          lmax(n) = 1.0e7_rk8/wavnm1(n)
+        end do
+      else
+        do n = 1, nband
+          lmin(n) = wavmin(n)*1000.0_rk8
+          lmax(n) = wavmax(n)*1000.0_rk8
+        end do
+      end if
+    end subroutine band_limits
+    !
+    ! Weights w(nband,ns) of optical depths given at the ns wavelengths
+    ! ls (nm, ascending) for the band averages: linear interpolation in
+    ! log wavelength, constant outside the given range, weighted within
+    ! each band by the solar spectrum (Planck function at 5778 K).
+    !
+    subroutine band_weights(ns,ls,w)
+      implicit none
+      integer(ik4), intent(in) :: ns
+      real(rk8), dimension(ns), intent(in) :: ls
+      real(rk8), dimension(nband,ns), intent(out) :: w
+      integer(ik4), parameter :: nsub = 200
+      ! Second radiation constant hc/k (nm K) and solar temperature (K)
+      real(rk8), parameter :: c2 = 1.4388e7_rk8
+      real(rk8), parameter :: tsun = 5778.0_rk8
+      real(rk8), dimension(nband) :: lmin, lmax
+      real(rk8) :: l, b, bsum, x
+      integer(ik4) :: n, i, is
+      call band_limits(lmin,lmax)
+      do n = 1, nband
+        w(n,:) = 0.0_rk8
+        bsum = 0.0_rk8
+        do i = 1, nsub
+          l = lmin(n) + (lmax(n)-lmin(n)) * &
+                  (real(i,rk8)-0.5_rk8)/real(nsub,rk8)
+          b = 1.0_rk8/(l**5*(exp(c2/(l*tsun))-1.0_rk8))
+          bsum = bsum + b
+          if ( l <= ls(1) ) then
+            w(n,1) = w(n,1) + b
+          else if ( l >= ls(ns) ) then
+            w(n,ns) = w(n,ns) + b
+          else
+            is = 1
+            do while ( l >= ls(is+1) )
+              is = is + 1
+            end do
+            x = log(l/ls(is))/log(ls(is+1)/ls(is))
+            w(n,is) = w(n,is) + b*(1.0_rk8-x)
+            w(n,is+1) = w(n,is+1) + b*x
+          end if
+        end do
+        w(n,:) = w(n,:)/bsum
+      end do
+    end subroutine band_weights
+    !
+    ! MERRA2 wavebands wb3, wb6, wb10, wb13 are RRTMG SW bands 3, 6, 10
+    ! and 13, wb19 is RRTMG LW band 5 (700-820 cm-1)
+    !
+    subroutine merra2_band_weights
+      implicit none
+      integer(ik4), dimension(nacwb), parameter :: isrc = [4,3,2,1,5]
+      real(rk8), dimension(nacwb) :: ls
+      real(rk8), dimension(nband,nacwb) :: w
+      integer(ik4) :: n
+      ls(1) = 2.0e7_rk8/(wavnm1(13)+wavnm2(13))
+      ls(2) = 2.0e7_rk8/(wavnm1(10)+wavnm2(10))
+      ls(3) = 2.0e7_rk8/(wavnm1(6)+wavnm2(6))
+      ls(4) = 2.0e7_rk8/(wavnm1(3)+wavnm2(3))
+      ls(5) = 2.0e7_rk8/(700.0_rk8+820.0_rk8)
+      call band_weights(nacwb,ls,w)
+      do n = 1, nacwb
+        m2wmat(:,isrc(n)) = w(:,n)
+      end do
+    end subroutine merra2_band_weights
+    !
+    ! Band ns layer optical depth tb, scattering optical depth sb and
+    ! sb*asymmetry gb from the MERRA2 wavebands
+    !
+    pure subroutine m2band(j,i,k,ns,tb,sb,gb)
+!$acc routine seq
+      implicit none
+      integer(ik4), intent(in) :: j, i, k, ns
+      real(rk8), intent(out) :: tb, sb, gb
+      real(rk8) :: t, s
+      integer(ik4) :: is
+      tb = 0.0_rk8
+      sb = 0.0_rk8
+      gb = 0.0_rk8
+      do is = 1, nacwb
+        t = max(extprof(j,i,k,is),0.0_rk8)
+        s = t*min(max(ssaprof(j,i,k,is),0.0_rk8),1.0_rk8)
+        tb = tb + m2wmat(ns,is)*t
+        sb = sb + m2wmat(ns,is)*s
+        gb = gb + m2wmat(ns,is)*s*asyprof(j,i,k,is)
+      end do
+    end subroutine m2band
+    !
+    ! Read the MACv2 natural background climatology, interpolate it on the
+    ! model grid and compute the band weights of its wavelengths.
+    !
+    subroutine init_macv2bg(m2r)
+      implicit none
+      type(mod_2_rad), intent(in) :: m2r
+      real(rk8), pointer, contiguous, dimension(:,:,:) :: rd => null( )
+      real(rk8), pointer, contiguous, dimension(:,:,:) :: hz => null( )
+      real(rk8), pointer, contiguous, dimension(:,:,:) :: loc => null( )
+      real(rk8), dimension(:,:,:,:), allocatable :: va, vs, vg, vf, vl
+      real(rk8), dimension(:), allocatable :: clat, clon
+#ifdef OPENACC
+      real(rk8), dimension(:,:,:), allocatable :: tmp
+#endif
+      integer(ik4) :: ncb, nlon, nlat, nn, im, iw, l
+      integer(ik4) :: i, j, n
+
+      call grid_collect(m2r%xlon,alon,jce1,jce2,ice1,ice2)
+      call grid_collect(m2r%xlat,alat,jce1,jce2,ice1,ice2)
+      nn = max(nbgwl,nbglay,nbglw)*12
+      if ( myid == iocpu ) then
+        if ( myid == italk ) then
+          write(stdout,*) 'Reading MACv2 background aerosol ', &
+            trim(macv2bg_file)
+        end if
+        call outstream_netcdf_lock()
+        ncstatus = nf90_open(macv2bg_file,nf90_nowrite,ncb)
+        call check_ok(__FILE__,__LINE__,'Cannot open file', &
+                      trim(macv2bg_file))
+        nlon = bgdimlen(ncb,'lon')
+        nlat = bgdimlen(ncb,'lat')
+        call getmem(lat,1,nlat,'aerosol:lat')
+        call getmem(lon,1,nlon,'aerosol:lon')
+        allocate(va(nlon,nlat,nbgwl,12))
+        allocate(vs(nlon,nlat,nbgwl,12))
+        allocate(vg(nlon,nlat,nbgwl,12))
+        allocate(vf(nlon,nlat,nbglay,12))
+        allocate(vl(nlon,nlat,nbglw,12))
+        allocate(clat(nlat),clon(nlon))
+        call bgread(ncb,'lat',clat)
+        call bgread(ncb,'lon',clon)
+        lat = real(clat,rkx)
+        lon = real(clon,rkx)
+        deallocate(clat,clon)
+        call bgread(ncb,'wavelength',bgwl)
+        call bgread(ncb,'zbot',bgzbot)
+        call bgread(ncb,'ztop',bgztop)
+        call bgread(ncb,'aod',va)
+        call bgread(ncb,'ssa',vs)
+        call bgread(ncb,'asy',vg)
+        call bgread(ncb,'frac',vf)
+        call bgread(ncb,'lwabs',vl)
+        ncstatus = nf90_close(ncb)
+        call check_ok(__FILE__,__LINE__,'Cannot close','MACv2 FILE')
+        call outstream_netcdf_unlock()
+        call h_interpolator_create(hint,lat,lon,alat,alon)
+        ! Interpolate the extensive quantities tau, tau*ssa, tau*ssa*asy
+        vs = va*vs
+        vg = vs*vg
+        call getmem(rd,1,nlon,1,nlat,1,nn,'aerosol:rd')
+        call getmem(hz,1,njcross,1,nicross,1,nn,'aerosol:hz')
+#ifdef OPENACC
+        allocate(tmp(njcross,nicross,nn))
+#endif
+      end if
+      call bcast(bgwl)
+      call bcast(bgzbot)
+      call bcast(bgztop)
+      call getmem(loc,jci1,jci2,ici1,ici2,1,nn,'aerosol:loc')
+      do l = 1, 5
+        if ( myid == iocpu ) then
+          rd = 0.0_rk8
+          if ( l == 1 ) then
+            rd(:,:,1:nbgwl*12) = reshape(va,[nlon,nlat,nbgwl*12])
+          else if ( l == 2 ) then
+            rd(:,:,1:nbgwl*12) = reshape(vs,[nlon,nlat,nbgwl*12])
+          else if ( l == 3 ) then
+            rd(:,:,1:nbgwl*12) = reshape(vg,[nlon,nlat,nbgwl*12])
+          else if ( l == 4 ) then
+            rd(:,:,1:nbglay*12) = reshape(vf,[nlon,nlat,nbglay*12])
+          else
+            rd(:,:,1:nbglw*12) = reshape(vl,[nlon,nlat,nbglw*12])
+          end if
+          call remove_nans(rd,0.0_rk8)
+#ifdef OPENACC
+          call h_interpolate_cont(hint,rd,hz,tmp,nlon,nlat, &
+                                  njcross,nicross,nn)
+#else
+          call h_interpolate_cont(hint,rd,hz)
+#endif
+        end if
+        call grid_distribute(hz,loc,jci1,jci2,ici1,ici2,1,nn)
+        do im = 1, 12
+          if ( l < 4 ) then
+            do iw = 1, nbgwl
+              do i = ici1, ici2
+                do j = jci1, jci2
+                  n = (j-jci1)+(i-ici1)*nj+1
+                  if ( l == 1 ) then
+                    bgtau(n,iw,im) = max(loc(j,i,(im-1)*nbgwl+iw),0.0_rk8)
+                  else if ( l == 2 ) then
+                    bgsca(n,iw,im) = max(loc(j,i,(im-1)*nbgwl+iw),0.0_rk8)
+                  else
+                    bgasc(n,iw,im) = loc(j,i,(im-1)*nbgwl+iw)
+                  end if
+                end do
+              end do
+            end do
+          else if ( l == 4 ) then
+            do iw = 1, nbglay
+              do i = ici1, ici2
+                do j = jci1, jci2
+                  n = (j-jci1)+(i-ici1)*nj+1
+                  bgfrac(n,iw,im) = max(loc(j,i,(im-1)*nbglay+iw),0.0_rk8)
+                end do
+              end do
+            end do
+          else
+            do iw = 1, nbglw
+              do i = ici1, ici2
+                do j = jci1, jci2
+                  n = (j-jci1)+(i-ici1)*nj+1
+                  bglwb(n,iw,im) = max(loc(j,i,(im-1)*nbglw+iw),0.0_rk8)
+                end do
+              end do
+            end do
+          end if
+        end do
+      end do
+      call relmem(loc)
+      if ( myid == iocpu ) then
+        deallocate(va,vs,vg,vf,vl)
+        call relmem(rd)
+        call relmem(hz)
+#ifdef OPENACC
+        deallocate(tmp)
+#endif
+      end if
+      call band_weights(nbgwl,bgwl,bgwmat)
+
+    contains
+
+      integer(ik4) function bgdimlen(ncid,dname) result(nd)
+        implicit none
+        integer(ik4), intent(in) :: ncid
+        character(len=*), intent(in) :: dname
+        integer(ik4) :: idim
+        ncstatus = nf90_inq_dimid(ncid,dname,idim)
+        call check_ok(__FILE__,__LINE__,'No dimension '//dname,'MACv2 FILE')
+        ncstatus = nf90_inquire_dimension(ncid,idim,len=nd)
+        call check_ok(__FILE__,__LINE__,'Dimension '//dname,'MACv2 FILE')
+      end function bgdimlen
+
+    end subroutine init_macv2bg
+    !
+    ! Add the MACv2 natural background to the simple plume optical
+    ! properties (layer optical depth, single scattering albedo and
+    ! asymmetry factor), monthly climatology interpolated in time.
+    ! The column is distributed in the model layers following the MACv2
+    ! profile of height above the ground, as the LW absorption optical
+    ! depth of the RRTMG LW bands.
+    !
+    subroutine add_macv2bg(x)
+      implicit none
+      type (rcm_time_and_date), intent(in) :: x
+      type (rcm_time_and_date) :: imid, iref1, iref2
+      real(rk8), dimension(nbgwl) :: tw, sw, gw
+      real(rk8), dimension(nbglay) :: fl
+      real(rk8), dimension(nbglw) :: lw
+      real(rk8), dimension(kth) :: fk
+      real(rk8) :: w1, w2, zc, zb, zt, ov, fs, tb, sb, gb
+      real(rk8) :: t1, s1, g1, tt, st, gt
+      integer(ik4) :: iy, im, id, ih, im1, im2, n, k, l, ib
+
+      call split_idate(x,iy,im,id,ih)
+      imid = monmiddle(x)
+      if ( x > imid ) then
+        im1 = im
+        im2 = mod(im,12) + 1
+        iref1 = imid
+        iref2 = monmiddle(nextmon(x))
+      else
+        im1 = mod(im+10,12) + 1
+        im2 = im
+        iref1 = monmiddle(prevmon(x))
+        iref2 = imid
+      end if
+      w2 = real(tohours(x-iref1),rk8)/real(tohours(iref2-iref1),rk8)
+      w1 = 1.0_rk8 - w2
+      do n = 1, npoints
+        do l = 1, nbgwl
+          tw(l) = w1*bgtau(n,l,im1) + w2*bgtau(n,l,im2)
+          sw(l) = w1*bgsca(n,l,im1) + w2*bgsca(n,l,im2)
+          gw(l) = w1*bgasc(n,l,im1) + w2*bgasc(n,l,im2)
+        end do
+        do l = 1, nbglay
+          fl(l) = w1*bgfrac(n,l,im1) + w2*bgfrac(n,l,im2)
+        end do
+        do l = 1, nbglw
+          lw(l) = w1*bglwb(n,l,im1) + w2*bglwb(n,l,im2)
+        end do
+        ! Layer fractions of the column: z is above the ground in the
+        ! model layers and above the sea level in the hat
+        do k = 1, kth
+          zc = z(n,k)
+          if ( k <= kth-kz ) zc = zc - altr4(n)
+          zb = max(zc - 0.5_rk8*dz(n,k),0.0_rk8)
+          zt = max(zc + 0.5_rk8*dz(n,k),0.0_rk8)
+          fk(k) = 0.0_rk8
+          do l = 1, nbglay
+            ov = min(zt,bgztop(l)) - max(zb,bgzbot(l))
+            if ( ov > 0.0_rk8 ) then
+              fk(k) = fk(k) + fl(l)*ov/(bgztop(l)-bgzbot(l))
+            end if
+          end do
+        end do
+        fs = sum(fk)
+        if ( fs > 0.0_rk8 ) then
+          fk = fk/fs
+        end if
+        do ib = 1, nband
+          tb = sum(bgwmat(ib,:)*tw)
+          sb = sum(bgwmat(ib,:)*sw)
+          gb = sum(bgwmat(ib,:)*gw)
+          do k = 1, kth
+            t1 = extprofr4(n,k,ib)
+            s1 = t1*ssaprofr4(n,k,ib)
+            g1 = s1*asyprofr4(n,k,ib)
+            tt = t1 + fk(k)*tb
+            st = s1 + fk(k)*sb
+            gt = g1 + fk(k)*gb
+            extprofr4(n,k,ib) = tt
+            if ( tt > minimum_utaer ) then
+              ssaprofr4(n,k,ib) = min(st/tt,1.0_rk8)
+            else
+              ssaprofr4(n,k,ib) = 0.0_rk8
+            end if
+            if ( st > minimum_utaer ) then
+              asyprofr4(n,k,ib) = max(min(gt/st,1.0_rk8),-1.0_rk8)
+            else
+              asyprofr4(n,k,ib) = 0.0_rk8
+            end if
+          end do
+        end do
+        do l = 1, nbglw
+          do k = 1, kth
+            bglw(n,k,l) = fk(k)*lw(l)
+          end do
+        end do
+      end do
+    end subroutine add_macv2bg
 
     subroutine getfile(year,month,ncid,wbclim)
       implicit none
@@ -3040,6 +3406,33 @@ module mod_rad_aerosol
          'Error reading dimension lat in file '//trim(infile),'OPP FILE')
       call outstream_netcdf_unlock()
     end subroutine getfile
+
+    !
+    ! Readers of the MACv2 background file (caller holds the netCDF lock)
+    !
+    subroutine bgread_1d_r8(ncid,vname,val)
+      implicit none
+      integer(ik4), intent(in) :: ncid
+      character(len=*), intent(in) :: vname
+      real(rk8), dimension(:), intent(out) :: val
+      integer(ik4) :: ivar
+      ncstatus = nf90_inq_varid(ncid,vname,ivar)
+      call check_ok(__FILE__,__LINE__,'No variable '//vname,'MACv2 FILE')
+      ncstatus = nf90_get_var(ncid,ivar,val)
+      call check_ok(__FILE__,__LINE__,'Read '//vname,'MACv2 FILE')
+    end subroutine bgread_1d_r8
+
+    subroutine bgread_4d_r8(ncid,vname,val)
+      implicit none
+      integer(ik4), intent(in) :: ncid
+      character(len=*), intent(in) :: vname
+      real(rk8), dimension(:,:,:,:), intent(out) :: val
+      integer(ik4) :: ivar
+      ncstatus = nf90_inq_varid(ncid,vname,ivar)
+      call check_ok(__FILE__,__LINE__,'No variable '//vname,'MACv2 FILE')
+      ncstatus = nf90_get_var(ncid,ivar,val)
+      call check_ok(__FILE__,__LINE__,'Read '//vname,'MACv2 FILE')
+    end subroutine bgread_4d_r8
 
     subroutine remove_nans(val,set)
       implicit none

@@ -1466,7 +1466,7 @@ module mod_moloch
           !@acc call nvtxStartRange("updateaero_2")
           call updateaeropp(rcmtimer%idate)
           !@acc call nvtxEndRange
-        else if ( iclimaaer == 3 ) then
+        else if ( iclimaaer == 3 .or. iclimaaer == 4 ) then
           !@acc call nvtxStartRange("updateaero_3")
           call updateaeropp_cmip6(rcmtimer%idate)
           !@acc call nvtxEndRange
