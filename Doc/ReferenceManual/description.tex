@@ -1063,7 +1063,14 @@ $k = 0.67$ over land and $0.80$ over sea, bounded to $[4, 20]$~$\mu$m.
 
 \paragraph{Prescribed aerosol.}
 Without the chemistry module, \texttt{iclimaaer} selects the aerosol
-optical properties seen by both radiation schemes.
+optical properties seen by both radiation schemes.  A prescribed aerosol
+is always present: \texttt{iclimaaer}~=~0 uses the natural background
+alone, 2 the MERRA2 reanalysis and 4 the simple plumes plus the natural
+background, both described below (1 takes the aerosol of the chemistry
+boundary conditions).  Runs driven by reanalysis should use MERRA2 for
+1980--2020; runs driven by CMIP6 or CMIP7 models always use
+\texttt{iclimaaer}~=~4, which the model sets for these boundary
+conditions.
 With \texttt{iclimaaer}~=~2, the monthly MERRA2 reanalysis extinction,
 single scattering albedo and asymmetry factor
 \citep{Gelaro_17,Randles_17} are read at four RRTMG shortwave bands
@@ -1079,14 +1086,15 @@ longwave bands.  For CCM3 it gives the longwave aerosol transmissivity
 between two flux levels, $\exp(-\frac{5}{3}\sum\tau(1-\omega))$, with
 the diffusivity factor 5/3.
 
-With \texttt{iclimaaer}~=~3, the anthropogenic aerosol comes from the
+With \texttt{iclimaaer}~=~4, the anthropogenic aerosol comes from the
 MACv2-SP simple plume model \citep{Stevens_17}: nine plumes with a
 prescribed annual cycle and vertical profile, scaled by the CMIP6 or the
 CMIP7 emission scenario.  The plumes have no aerosol at wavelengths of
-0.7~$\mu$m or longer, nor in the longwave.
-\texttt{iclimaaer}~=~4 adds the natural, pre-industrial background aerosol
-of the MACv2 climatology \citep{Kinne_19}, as in the prescribed aerosol
-configuration of MPI-ESM1.2 and ICON.  The background (coarse mode dust and
+0.7~$\mu$m or longer, nor in the longwave.  They are added to the
+natural, pre-industrial background aerosol of the MACv2 climatology
+\citep{Kinne_19}, as in the prescribed aerosol configuration of
+MPI-ESM1.2 and ICON; \texttt{iclimaaer}~=~0 uses this background alone.
+The background (coarse mode dust and
 sea salt and pre-industrial fine mode) is a monthly 1$^\circ$ field of
 optical depth, single scattering albedo and asymmetry factor at 14
 wavelengths from 0.23 to 8~$\mu$m, with the fraction of the column optical
@@ -1111,9 +1119,14 @@ Model version 3 (CCM3), which is described in detail in \cite{Kiehl_96}.
 \paragraph{Shortwave.}
 The solar component accounts for absorption and scattering by \ce{O_3},
 \ce{H_2O}, \ce{CO_2}, and \ce{O_2} using the $\delta$-Eddington
-two-stream approximation of \cite{Kiehl_96}.  It spans 18 spectral
+two-stream approximation of \cite{Kiehl_96}.  It spans 19 spectral
 intervals from 0.2 to 5~$\mu$m.  Rayleigh scattering is included in all
-intervals.  The earth--sun distance correction factor accounts for the
+intervals.  The water vapour absorption coefficients, the Rayleigh optical
+depths of the seven near infrared water vapour intervals and the pressure
+of the stratospheric water vapour limit are those of the CAM3 update
+\citep{Collins_06b}, fitted to HITRAN 2000 and the CKD 2.4 continuum: the
+original CCM3 values absorb 7 to 20~W\,m$^{-2}$ less than RRTMG in moist
+clear sky columns, and these 0 to 4~W\,m$^{-2}$ less.  The earth--sun distance correction factor accounts for the
 eccentricity of the orbit.
 
 \paragraph{Longwave.}

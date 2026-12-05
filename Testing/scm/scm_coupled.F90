@@ -1870,7 +1870,7 @@ program scm_coupled
     kth = kz
     ktf = kzp1
     iclimao3 = 0
-    iclimaaer = 0
+    iclimaaer = -1
     idirect = 0
     itweak = 0
     lsrfhack = .false.

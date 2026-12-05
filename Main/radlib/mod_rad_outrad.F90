@@ -241,7 +241,7 @@ module mod_rad_outrad
 
     if ( rcmtimer%start( ) ) return
 
-    if ( ifopt .and. (iaerosol == 1 .or. iclimaaer > 0) ) then
+    if ( ifopt .and. (iaerosol == 1 .or. iclimaaer >= 0) ) then
       ! when outputing aerosol properties, back to extinction m-1, ssa, and g
       if ( irrtm == 1 ) then
         visband = 10
@@ -262,7 +262,7 @@ module mod_rad_outrad
       end if
 
       call copy4d2(deltaz,opt_deltaz_out)
-      if ( idirect > 0 .or. iclimaaer > 0 ) then
+      if ( idirect > 0 .or. iclimaaer >= 0 ) then
         call copy2d_add(aeradfo,opt_acstoarf_out)
         call copy2d_add(aeradfos,opt_acstsrrf_out)
         if ( associated(asaeradfo) )  &

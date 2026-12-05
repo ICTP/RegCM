@@ -441,17 +441,22 @@
                         !   'ccm'   => CCM3 radiation (NCAR CCSM)
                         !   'rrtmg' => RRTMG
  iclimao3 =          0, ! Use O3 climatic dataset from SPARC CMIP5
- iclimaaer =         0, ! Use AEROSOL climatic dataset from AERGLOB for non
-                        ! interactive aerosol load affecting radiative scheme.
-                        ! 0 => No aereosol considered
-                        ! 1 => Use interpolated mixing ratios from chem ICBC
-                        ! 2 => Use climate MERRA2 dataset (1980-2020)
-                        ! 3 => Use inline CMIP6/CMIP7 simple plume model
-                        !      (anthropogenic aerosol only)
-                        ! 4 => As 3, plus the MACv2 natural background
-                        !      climatology (Kinne 2019) read from
+ iclimaaer =         0, ! Prescribed (non interactive) aerosol affecting the
+                        ! radiation schemes when ichem = 0. The model must
+                        ! NOT run without aerosol: all options include one.
+                        ! 0 => MACv2 natural background climatology only
+                        !      (Kinne 2019) read from
                         !      AERGLOB/MACv2/MACv2_natural_background.nc
-                        ! Must be 0 when ichem = 1.
+                        ! 1 => Use interpolated mixing ratios from chem ICBC
+                        ! 2 => MERRA2 monthly aerosol (1980-2020). This is
+                        !      the option for reanalysis driven runs. Data
+                        !      from Fabien Solmon, who will extend them
+                        !      after 2020.
+                        ! 4 => CMIP6/CMIP7 simple plume (anthropogenic)
+                        !      plus the MACv2 natural background. Forced
+                        !      when dattyp is CMIP6 or CMIP7.
+                        ! 3 (simple plumes alone) is not allowed and is
+                        ! changed into 4. Must be 0 when ichem = 1.
  radclimpath = 'OPPMONTH',! Path to the MERRA2 dataset for iclimaaer == 2
                         ! https://b2share.fz-juelich.de/communities/EURO-CORDEX
  isolconst =         0, ! Use a constant 1367 W/m^2 instead of the prescribed

@@ -188,9 +188,10 @@ module mod_rad_radiation
   real(rk8), parameter :: cplol = v0/(amd*egrav*p0)*0.5_rk8*100.0_rk8
   !
   ! delta    - Pressure (atmospheres) for stratos. h2o limit
+  !            (CAM3 value, fitted to HITRAN 2000 and CKD 2.4)
   ! o2mmr    - O2 mass mixing ratio
   !
-  real(rk8), parameter :: delta = 1.70e-3_rk8
+  real(rk8), parameter :: delta = 0.0014257179260883_rk8
   real(rk8), parameter :: o2mmr = 0.23143_rk8
   !
   ! Minimum total transmission below which no layer computation are done:
@@ -367,20 +368,28 @@ module mod_rad_radiation
       1.000000_rk8, 1.000000_rk8, 1.000000_rk8, 1.000000_rk8, &
       1.000000_rk8, 1.000000_rk8, 1.000000_rk8 ]
 
+  ! Rayleigh optical depth of the near infrared water vapour intervals
+  ! and water vapour absorption coefficients from the CAM3 update of the
+  ! near infrared absorption (Collins et al., 2006, JGR 111, D18109),
+  ! fitted to HITRAN 2000 and the CKD 2.4 continuum. The CCM3 values
+  ! underestimate the clear sky absorption.
+  !
   real(rk8), dimension(nspi), parameter :: raytau = [     &
       4.0200_rk8, 2.1800_rk8, 1.7000_rk8, 1.4500_rk8,   &
       1.2500_rk8, 1.0850_rk8, 0.7300_rk8, 0.155208_rk8, &
-      0.0392_rk8, 0.0200_rk8, 0.0001_rk8, 0.0001_rk8,   &
-      0.0001_rk8, 0.0001_rk8, 0.0001_rk8, 0.0001_rk8,   &
-      0.0001_rk8, 0.0001_rk8, 0.0001_rk8 ]
+      0.0392_rk8, 0.02899756_rk8, 0.01356763_rk8,       &
+      0.00537341_rk8, 0.00228515_rk8, 0.00105028_rk8,   &
+      0.00046631_rk8, 0.00025734_rk8, 0.0001_rk8,       &
+      0.0001_rk8, 0.0001_rk8 ]
   !
   ! Absorption coefficients
   !
-  real(rk8), dimension(nspi), parameter :: abh2o = [             &
-      0.000_rk8, 0.000_rk8, 0.000_rk8, 0.000_rk8,  0.000_rk8, &
-      0.000_rk8, 0.000_rk8, 0.000_rk8, 0.000_rk8,  0.002_rk8, &
-      0.035_rk8, 0.377_rk8, 1.950_rk8, 9.400_rk8, 44.600_rk8, &
-    190.000_rk8, 0.000_rk8, 0.000_rk8, 0.000_rk8 ]
+  real(rk8), dimension(nspi), parameter :: abh2o = [        &
+      0.0_rk8, 0.0_rk8, 0.0_rk8, 0.0_rk8, 0.0_rk8,          &
+      0.0_rk8, 0.0_rk8, 0.0_rk8, 0.0_rk8, 0.00256608_rk8,   &
+      0.06310504_rk8, 0.42287445_rk8, 2.45397941_rk8,       &
+      11.20070807_rk8, 47.66091389_rk8, 240.19010243_rk8,   &
+      0.0_rk8, 0.0_rk8, 0.0_rk8 ]
 
   real(rk8), dimension(nspi), parameter :: abo3 = [                  &
       5.370e+4_rk8, 13.080e+4_rk8, 9.292e+4_rk8, 4.530e+4_rk8,     &
@@ -1249,11 +1258,11 @@ module mod_rad_radiation
     ! Set execution flag for aerosol and their interaction with radiation
     !
     lzero = .true.
-    linteract = ( (ichem == 1 .and. idirect > 0) .or. iclimaaer > 0 )
+    linteract = ( (ichem == 1 .and. idirect > 0) .or. iclimaaer >= 0 )
     if ( ichem == 1 ) then
       if ( idirect == 2 ) lzero = .false.
     end if
-    if ( iclimaaer > 0 ) then
+    if ( iclimaaer >= 0 ) then
       lzero = .false.
     end if
   end subroutine radini

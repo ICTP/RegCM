@@ -49,7 +49,7 @@ On this directory, you are required to make the following directories:
 
 \begin{Verbatim}
 $> cd $REGCM_GLOBEDAT
-$> mkdir SURFACE CLM45 CMIP6 ERA5
+$> mkdir SURFACE CLM45 CMIP6 AERGLOB ERA5
 \end{Verbatim}
 
 This does not fill all possible global data sources paths, but will be enough
@@ -96,6 +96,32 @@ $> for dir in AEROSOL GHG O3 SOLAR; do cd $dir; \
       -nd -Fri -; done
 $> cd $REGCM_GLOBEDAT
 \end{Verbatim}
+
+\section{Aerosol Dataset}
+\label{aerosoldata}
+
+The model needs a prescribed aerosol in the radiation scheme, and it must
+{\bf not} be run without aerosol.  The MACv2 natural background aerosol
+climatology is {\bf required} for all runs without the chemistry module
+(\verb=iclimaaer= 0, the default, and 4):
+
+\begin{Verbatim}
+$> cd $REGCM_GLOBEDAT
+$> cd AERGLOB
+$> mkdir MACv2
+$> cd MACv2
+$> curl -o MACv2_natural_background.nc \
+    ${ICTP_DATASITE}/AERGLOB/MACv2/MACv2_natural_background.nc
+$> cd $REGCM_GLOBEDAT
+\end{Verbatim}
+
+The simple plume anthropogenic aerosol used with it (\verb=iclimaaer= 4,
+always used for CMIP6 and CMIP7 driven runs) is in the \verb=CMIP6/AEROSOL=
+directory downloaded above.  Runs driven by reanalysis for the period
+1980--2020 should use the MERRA2 aerosol (\verb=iclimaaer= 2, path in
+\verb=radclimpath=).  The MERRA2 aerosol optical properties are available
+from Fabien Solmon, who has promised to extend the coverage from 2020
+onward.
 
 \section{CLM 4.5 Dataset}
 \label{clm45data}

@@ -274,7 +274,7 @@ module mod_rrtmg_driver
     call getmem(cfc110,1,npr,'rrtmg:cfc110')
     call getmem(cfc120,1,npr,'rrtmg:cfc120')
 
-    if ( ichem == 1 .or. iclimaaer > 0 ) then
+    if ( ichem == 1 .or. iclimaaer >= 0 ) then
       call getmem(pint,1,npr,1,kzp1,'rrtmg:pint')
       call getmem(rh,1,npr,1,kz,'rrtmg:rh')
     end if
@@ -417,7 +417,7 @@ module mod_rrtmg_driver
     ldirect = 0
     if ( ichem == 1 .and. iaerosol == 1 ) then
       ldirect = idirect
-    else if ( iclimaaer > 0 ) then
+    else if ( iclimaaer >= 0 ) then
       ldirect = 2
     end if
 
@@ -973,7 +973,7 @@ module mod_rrtmg_driver
         end do
       end do
     end if
-    if ( ichem == 1 .or. iclimaaer > 0 ) then
+    if ( ichem == 1 .or. iclimaaer >= 0 ) then
       do k = 1, kz
         do i = ici1, ici2
           do j = jci1, jci2

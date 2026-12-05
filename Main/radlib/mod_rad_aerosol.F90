@@ -120,7 +120,7 @@ module mod_rad_aerosol
   integer(ik4) :: ncid = -1
   integer(ik4) :: clnlon, clnlat, clnlev
   !
-  ! MACv2 natural background aerosol (iclimaaer = 4): monthly column
+  ! MACv2 natural background aerosol (iclimaaer = 0 and 4): monthly column
   ! optical depth (bgtau), scattering optical depth (bgsca, tau*ssa) and
   ! tau*ssa*asy (bgasc) at nbgwl SW wavelengths, LW absorption optical
   ! depth in the nbglw RRTMG LW bands (bglwb), fraction of the column in
@@ -1430,7 +1430,7 @@ module mod_rad_aerosol
         call getmem(ssaprof,jci1,jci2,ici1,ici2,1,kth,1,nacwb,'rad:ssaprof')
         call getmem(m2wmat,1,nband,1,nacwb,'rad:m2wmat')
         call merra2_band_weights( )
-      else if ( iclimaaer == 3 .or. iclimaaer == 4 ) then
+      else if ( iclimaaer == 0 .or. iclimaaer == 4 ) then
         ! Errors in the simple plumes code stop the model with fatal
         sp_error => macv2sp_fatal
         if ( scenario(1:3) == 'SSP' .or. scenario(1:3) == 'ssp' ) then
@@ -1497,7 +1497,7 @@ module mod_rad_aerosol
                 trim(sp7)//'_scenario.nc'
           end if
         end if
-        call macv2sp_setup( )
+        if ( iclimaaer == 4 ) call macv2sp_setup( )
         call getmem(dnovrnr4,1,npoints,'rad:dnovrnr4')
         call getmem(extprofr4,1,npoints,1,kth,1,nband,'rad:extprofr4')
         call getmem(asyprofr4,1,npoints,1,kth,1,nband,'rad:asyprofr4')
@@ -1516,21 +1516,19 @@ module mod_rad_aerosol
             dz(:,k) = (stdhlevf(kk1)-stdhlevf(kk1-1))*1000.0_rk8
           end do
         end do
-        if ( iclimaaer == 4 ) then
-          macv2bg_file = trim(inpglob)//pthsep//'AERGLOB'//pthsep// &
-                'MACv2'//pthsep//'MACv2_natural_background.nc'
-          if ( myid == iocpu ) then
-            call getmem(alon,jcross1,jcross2,icross1,icross2,'aerosol:alon')
-            call getmem(alat,jcross1,jcross2,icross1,icross2,'aerosol:alat')
-          end if
-          call getmem(bgtau,1,npoints,1,nbgwl,1,12,'aerosol:bgtau')
-          call getmem(bgsca,1,npoints,1,nbgwl,1,12,'aerosol:bgsca')
-          call getmem(bgasc,1,npoints,1,nbgwl,1,12,'aerosol:bgasc')
-          call getmem(bgfrac,1,npoints,1,nbglay,1,12,'aerosol:bgfrac')
-          call getmem(bglwb,1,npoints,1,nbglw,1,12,'aerosol:bglwb')
-          call getmem(bglw,1,npoints,1,kth,1,nbglw,'aerosol:bglw')
-          call getmem(bgwmat,1,nband,1,nbgwl,'aerosol:bgwmat')
+        macv2bg_file = trim(inpglob)//pthsep//'AERGLOB'//pthsep// &
+              'MACv2'//pthsep//'MACv2_natural_background.nc'
+        if ( myid == iocpu ) then
+          call getmem(alon,jcross1,jcross2,icross1,icross2,'aerosol:alon')
+          call getmem(alat,jcross1,jcross2,icross1,icross2,'aerosol:alat')
         end if
+        call getmem(bgtau,1,npoints,1,nbgwl,1,12,'aerosol:bgtau')
+        call getmem(bgsca,1,npoints,1,nbgwl,1,12,'aerosol:bgsca')
+        call getmem(bgasc,1,npoints,1,nbgwl,1,12,'aerosol:bgasc')
+        call getmem(bgfrac,1,npoints,1,nbglay,1,12,'aerosol:bgfrac')
+        call getmem(bglwb,1,npoints,1,nbglw,1,12,'aerosol:bglwb')
+        call getmem(bglw,1,npoints,1,kth,1,nbglw,'aerosol:bglw')
+        call getmem(bgwmat,1,nband,1,nbgwl,'aerosol:bgwmat')
       end if
 
       ! initialise aerosol properties in function of the radiation
@@ -2463,19 +2461,17 @@ module mod_rad_aerosol
           end do
         end if
         return  ! important
-      else if ( iclimaaer == 3 .or. iclimaaer == 4 ) then
+      else if ( iclimaaer == 0 .or. iclimaaer == 4 ) then
         if ( irrtm == 1 ) then
           do concurrent ( i = 1:npoints, k = 1:kth, ns = 1:nband )
             tauxar3d(i,k,ns) = extprofr4(i,k,ns)
             tauasc3d(i,k,ns) = ssaprofr4(i,k,ns)
             gtota3d(i,k,ns)  = asyprofr4(i,k,ns)
           end do
-          if ( iclimaaer == 4 ) then
-            ! natural background LW absorption optical depth
-            do concurrent ( i = 1:npoints, k = 1:kth, ns = 1:nbndlw )
-              tauxar3d_lw(i,k,ns) = bglw(i,k,ns)
-            end do
-          end if
+          ! natural background LW absorption optical depth
+          do concurrent ( i = 1:npoints, k = 1:kth, ns = 1:nbndlw )
+            tauxar3d_lw(i,k,ns) = bglw(i,k,ns)
+          end do
         else
           !$acc kernels
           aertrlw(:,:,:) = 1.0_rk8
@@ -2490,16 +2486,14 @@ module mod_rad_aerosol
             ftota3d(k,i,ns)  = asyprofr4(i,k,ns)**2 * &
                    ssaprofr4(i,k,ns) * extprofr4(i,k,ns)
           end do
-          if ( iclimaaer == 4 ) then
-            ! LW transmissivity between flux levels, diffusivity 5/3,
-            ! absorption optical depth of the RRTMG LW window bands
-            do concurrent ( k2 = 1:kzp1, k1 = 1:kzp1, i = 1:npoints )
-              k = min(k1,k2)
-              kk = max(k1,k2)-1
-              aertrlw(k1,k2,i) = exp(-fiveothree * &
-                sum(bglw(i,k:kk,lwwin1:lwwin2))/real(lwwin2-lwwin1+1,rk8))
-            end do
-          end if
+          ! LW transmissivity between flux levels, diffusivity 5/3,
+          ! absorption optical depth of the RRTMG LW window bands
+          do concurrent ( k2 = 1:kzp1, k1 = 1:kzp1, i = 1:npoints )
+            k = min(k1,k2)
+            kk = max(k1,k2)-1
+            aertrlw(k1,k2,i) = exp(-fiveothree * &
+              sum(bglw(i,k:kk,lwwin1:lwwin2))/real(lwwin2-lwwin1+1,rk8))
+          end do
         end if
         return  ! important
       end if
@@ -2933,7 +2927,7 @@ module mod_rad_aerosol
             ibin = ibin + 1
           end do
         end do
-        if ( iclimaaer == 4 ) call init_macv2bg(m2r)
+        call init_macv2bg(m2r)
         lfirst = .false.
       end if
       call split_idate(x,iy,im,id)
@@ -2950,7 +2944,8 @@ module mod_rad_aerosol
           end do
         end do
         year_fr = real(iy) + real(yeardayfrac(x))/real(yeardays(iy,x%calendar))
-        if ( len_trim(macv2sp_scen) == 0 .and. iy > macv2sp_hist_end ) then
+        if ( iclimaaer == 4 .and. len_trim(macv2sp_scen) == 0 .and. &
+             iy > macv2sp_hist_end ) then
           write(stderr,*) 'CMIP7 simple plumes historical data end in ', &
             macv2sp_hist_end
           write(stderr,*) 'Select a CMIP7 scenario: SCEN7-H, SCEN7-HL, ', &
@@ -2958,7 +2953,8 @@ module mod_rad_aerosol
           call fatal(__FILE__,__LINE__,'NO CMIP7 AEROSOL SCENARIO')
         end if
         do n = 1, nband
-          if ( lambdaw(n) < 700.0_rk8 ) then
+          ! Simple plumes (iclimaaer = 4) have no aerosol above 700 nm
+          if ( iclimaaer == 4 .and. lambdaw(n) < 700.0_rk8 ) then
             call sp_aop_profile(macv2sp_hist,macv2sp_scen, &
                                 macv2sp_hist_end,kth,npoints,lambdaw(n), &
                                 altr4,lonr4,latr4,year_fr,z,dz, &
@@ -2970,7 +2966,7 @@ module mod_rad_aerosol
             asyprofr4(:,:,n) = 0.0_rk8
           end if
         end do
-        if ( iclimaaer == 4 ) call add_macv2bg(x)
+        call add_macv2bg(x)
         if ( myid == italk ) then
           write(stdout,*) 'Updating aerosol optical properties...'
           do k = 1, kth

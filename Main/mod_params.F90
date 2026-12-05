@@ -1141,6 +1141,28 @@ module mod_params
           write(stdout,*) 'Read chemparam OK'
 #endif
         end if
+        ! The chemistry model computes the aerosol: no prescribed one
+        iclimaaer = -1
+      else
+        ! A prescribed aerosol is always used without chemistry. The
+        ! simple plumes alone (anthropogenic only) are not allowed.
+        if ( iclimaaer == 3 ) then
+          write(stderr,*) 'iclimaaer = 3 (simple plumes only) removed: '// &
+            'using iclimaaer = 4 (plumes and natural background)'
+          iclimaaer = 4
+        end if
+        if ( dattyp == 'CMIP6' .or. dattyp == 'CMIP7' ) then
+          if ( iclimaaer /= 4 ) then
+            write(stderr,*) 'Forcing iclimaaer = 4 for '//dattyp// &
+              ' boundary conditions'
+            iclimaaer = 4
+          end if
+        end if
+        if ( iclimaaer < 0 .or. iclimaaer > 4 ) then
+          write(stderr,*) 'Unknown iclimaaer = ', iclimaaer
+          call fatal(__FILE__,__LINE__, &
+                     'INPUT NAMELIST INCONSISTENT AEROSOLS')
+        end if
       end if
 #ifndef CLM45
       if ( isnowdark > 0 ) then
@@ -1492,7 +1514,6 @@ module mod_params
 
     if ( ichem /= 1 ) then
       ifchem = .false.
-      if (iclimaaer == 0) ifopt = .false.
     end if
 
     !
@@ -2381,6 +2402,12 @@ module mod_params
       if ( iclimaaer == 2 ) then
         write(stdout,'(a,a)') '  MERRA2 aerosol data path    : ', &
           trim(radclimpath)
+      else if ( iclimaaer == 0 ) then
+        write(stdout,'(a)') '  Aerosol                     : '// &
+          'MACv2 natural background'
+      else if ( iclimaaer == 4 ) then
+        write(stdout,'(a)') '  Aerosol                     : '// &
+          'simple plumes and MACv2 natural background'
       end if
       write(stdout,'(a,a)') '  PBL scheme                  : ', &
         trim(scheme_name('pbl',ibltyp))
