@@ -267,11 +267,6 @@ module mod_clm_control
       ! Consistency checks on input namelist.
       ! ----------------------------------------------------------------------
 
-      if ( ialblawr == 1 .and. ialbictp == 1 ) then
-        write(stderr,*) 'Select only one of ialblawr and ialbictp'
-        call fatal(__FILE__,__LINE__,'clm now stopping')
-      end if
-
       if ( urban_traffic ) then
         write(stderr,*)'Urban traffic fluxes are not implemented currently'
         call fatal(__FILE__,__LINE__,'clm now stopping')

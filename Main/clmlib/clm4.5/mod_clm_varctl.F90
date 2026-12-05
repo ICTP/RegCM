@@ -107,8 +107,9 @@ module mod_clm_varctl
   ! Use (1) or not Lawrence 2007 Albedoes
   integer(ik4), public :: ialblawr = 0
   ! Use (1) or not soil albedo tables with the vis/nir ratio of the
-  ! MODIS MCD43D climatology (same broadband albedo as the default)
-  integer(ik4), public :: ialbictp = 0
+  ! MODIS MCD43D climatology (same broadband albedo as the default).
+  ! ialblawr = 1 takes precedence.
+  integer(ik4), public :: ialbictp = 1
   !use subgrid fluxes
   integer(ik4), public :: subgridflag = 1
   ! true => write global average diagnostics to std out

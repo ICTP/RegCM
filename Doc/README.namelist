@@ -930,10 +930,11 @@
  urban_hac = 'OFF', ! Valid values: OFF, ON, ON_WASTEHEAT
  urban_traffic = .false.,
  ialblawr = 0,   ! 1 => Lawrence 2007 soil albedo tables
- ialbictp = 0,   ! 1 => soil albedo tables with the vis/nir ratio of the
+ ialbictp = 1,   ! 1 => soil albedo tables with the vis/nir ratio of the
                  !      MODIS MCD43D climatology (Roccetti et al. 2024),
-                 !      same broadband albedo per class as the default.
-                 !      Select only one of ialblawr, ialbictp.
+                 !      same broadband albedo per class as the CLM
+                 !      tables; 0 => CLM 4.5 tables.
+                 !      ialblawr = 1 takes precedence.
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,
