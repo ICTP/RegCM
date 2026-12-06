@@ -235,8 +235,8 @@ module mod_rad_radiation
    [4,4])
 
   real(rk8), dimension(3,4), parameter :: coefe = reshape([ &
-    3.93137e-2_rk8, -4.34341e-5_rk8, 3.74545e-8_rk8, &
-    3.67785e-2_rk8, -3.10794e-5_rk8, 2.94436e-8_rk8, &
+    3.93137e-2_rk8, -4.34341e-5_rk8, 3.74545e-7_rk8, &
+    3.67785e-2_rk8, -3.10794e-5_rk8, 2.94436e-7_rk8, &
     7.42500e-2_rk8,  3.97397e-5_rk8, 0.00000e+0_rk8, &
     7.52859e-2_rk8,  4.18073e-5_rk8, 0.00000e+0_rk8], [3,4])
 
@@ -4636,7 +4636,14 @@ module mod_rad_radiation
         !
         ! Computation of clear sky fluxes always set first level of fsul
         !
-        fsul(kzp1,n) = emiss(n) * stebol * ts(n)**4
+        ! Clear sky downward flux at the surface does not depend on
+        ! the surface upward flux: compute it first and add the
+        ! reflected part (1-emiss)*fsdl to the surface upward flux.
+        !
+        absbt = emstot(kzp1,n) * stebol * tplnke(n)**4
+        fsdl(kzp1,n) = absbt - fis(kzp1,2,n)
+        fsul(kzp1,n) = emiss(n) * stebol * ts(n)**4 + &
+                       (1.0_rk8 - emiss(n)) * fsdl(kzp1,n)
         !
         ! Downward clear sky fluxes store intermediate quantities in down
         ! flux Initialize fluxes to clear sky values.
@@ -4661,8 +4668,6 @@ module mod_rad_radiation
         ! sigma t**4.  fsdl does not yet include all terms
         !
         ful(kzp1,n) = fsul(kzp1,n)
-        absbt = emstot(kzp1,n) * stebol * tplnke(n)**4
-        fsdl(kzp1,n) = absbt - fis(kzp1,2,n)
         fdl(kzp1,n) = fsdl(kzp1,n)
       end do
       !
@@ -4828,6 +4833,11 @@ module mod_rad_radiation
     !
     do concurrent ( n = n1:n2 )
       flwds(n) = fdl(kzp1,n)
+      !
+      ! Reflected part of the cloud enhanced downward flux
+      !
+      ful(kzp1,n) = ful(kzp1,n) + &
+                    (1.0_rk8 - emiss(n)) * (fdl(kzp1,n) - fsdl(kzp1,n))
       !
       ! Net flux
       !
