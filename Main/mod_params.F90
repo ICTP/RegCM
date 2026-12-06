@@ -21,6 +21,7 @@ module mod_params
     alarm_out_srf, alarm_out_sts, alarm_out_sub, allocate_mod_runparams, &
     alphae, atwo, auto_rate_kessl, auto_rate_khair, auto_rate_klepi, &
     base_state_ts0, bdydate1, betae, bk, budget_compute, carb_aging_control, &
+    ccm_h2otab, &
     chechgact, chemsimtype, chtrname, ckh, cldinhom, clfrcv, coef_ccn, &
     coeffr, coeffs, cpldt, cu, cu_cfmax, czero, damp, detrpen_lnd, &
     detrpen_ocn, diaghf, diaghfs, diffu_hgtf, do_parallel_netcdf_in, &
@@ -192,7 +193,8 @@ module mod_params
       microphysics, idiffu,                                         &
       iocnflux, iocncpl, iwavcpl, icopcpl, izengrough,              &
       ichem, scenario, idcsst, iwhitecap, iseaice,                  &
-      icldmstrat, cloud_fraction, radiation_scheme, iclimao3,       &
+      icldmstrat, cloud_fraction, radiation_scheme, ccm_h2otab,     &
+      iclimao3,                                                     &
       iclimaaer, isolconst, &
       islab_ocean, itweak, temp_tend_maxval,            &
       wind_tend_maxval, ghg_year_const, ifixsolar, fixedsolarval,  &
@@ -400,6 +402,7 @@ module mod_params
 #endif
     icldmstrat = 0
     radiation_scheme = 'ccm'
+    ccm_h2otab = .false.
     islab_ocean = 0
     iclimao3 = 0
     iclimaaer = 0
@@ -1706,6 +1709,7 @@ module mod_params
     call bcast(icldfrac)
     call bcast(icldmstrat)
     call bcast(irrtm)
+    call bcast(ccm_h2otab)
     call bcast(iclimao3)
     call bcast(isolconst)
     call bcast(ifixsolar)
@@ -2416,6 +2420,9 @@ module mod_params
       end if
       write(stdout,'(a,i2)') '  Whitecap effect on albedo   : ', iwhitecap
       write(stdout,'(a,i2)') '  RRTM radiation scheme       : ', irrtm
+      if ( irrtm == 0 ) then
+        write(stdout,'(a,l2)') '  CCM H2O long wave CAM tables: ', ccm_h2otab
+      end if
       write(stdout,'(a,i2)') '  Constant solar constant     : ', isolconst
       write(stdout,'(a,i2)') '  Fixed solar value           : ', ifixsolar
       if ( ifixsolar == 1 ) then

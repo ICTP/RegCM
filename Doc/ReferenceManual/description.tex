@@ -1130,13 +1130,24 @@ clear sky columns, and these 0 to 4~W\,m$^{-2}$ less.  The earth--sun distance c
 eccentricity of the orbit.
 
 \paragraph{Longwave.}
-The thermal infrared component uses pre-computed look-up tables for the
-absorptivity and emissivity of the major greenhouse gases (\ce{H_2O},
-\ce{CO_2}, \ce{O_3}, and the \ce{CH_4}/\ce{N_2O} minor-gas pair) in a
-broadband scheme following \cite{Kiehl_96}.  Absorptivity tables are
-evaluated once per radiation timestep and stored for efficiency.  The
-surface emissivity supplied by the land and ocean modules is applied at the
-lower boundary.
+The thermal infrared component uses the broadband absorptivity and
+emissivity formulation of \cite{Kiehl_96} for \ce{H_2O}, \ce{CO_2},
+\ce{O_3}, \ce{CH_4}, \ce{N_2O} and the CFCs.  The absorptivities and
+emissivities are evaluated at the interval \texttt{dtabem} and stored
+between evaluations.  By default the water vapour bands use the CCM3
+polynomial fits.  With \texttt{ccm\_h2otab} the water vapour
+absorptivity and emissivity come instead from the look-up tables of CAM
+\citep{Collins_02,Collins_04}, refitted to HITRAN 2000 and the CKD 2.4
+continuum.  The tables have two bands, 0--800 plus 1200--2200~cm$^{-1}$
+and the 800--1200~cm$^{-1}$ window.  They are functions of the pressure
+and the path temperature (Hulst--Curtis--Godson scaled), the water vapour
+path, the emission temperature and the path relative humidity.  In
+tropical clear-sky columns the CCM3 fits give 7 to 8~W\,m$^{-2}$ more
+outgoing longwave radiation than RRTMG and a 5 to 9~W\,m$^{-2}$ larger
+surface net longwave loss; with the tables these drop to about 3 and
+0 to 2~W\,m$^{-2}$.  The surface emissivity supplied by the land and
+ocean modules sets the upward flux at the lower boundary, which includes
+the reflected part of the downward flux, $(1-\epsilon)F^{\downarrow}$.
 
 \paragraph{Cloud optical properties.}
 Cloud scattering and absorption in the shortwave follow \cite{Slingo_89},

@@ -16,7 +16,9 @@
 module mod_rad_radiation
 
   use mod_intkinds, only : ik4
-  use mod_realkinds, only : rk8
+  use mod_realkinds, only : rk8, rkx
+  use mod_stdio, only : stderr
+  use mod_mpmessage, only : fatal
   use mod_dynparam, only : kz, kzp1, kzp2, kzp3, kzp4, nspi
   use mod_constants, only : amcfc11, amcfc12, amch4, amco2, amd, amn2o, amo3, &
     cpd, dlowval, egrav, ep2, navgdr, sigm, stdp
@@ -38,7 +40,7 @@ module mod_rad_radiation
 
   private
 
-  public :: radctl, radtype, radtables
+  public :: radctl, radtype, radtables, radae_init
   ! Cloud extinction coefficients (visible band 1 for the COSP
   ! satellite simulators, mod_rad_cosp)
   public :: abarl, bbarl, abari, bbari
@@ -544,7 +546,380 @@ module mod_rad_radiation
 
 !!!$acc declare create(g1,g2,g3,g4,ab,bb,abp,bbp)
 
+  !
+  ! Water vapour absorptivity and emissivity from the look-up tables of
+  ! CAM (Collins, Hackney and Edwards, 2001, JGR 106, 26937; refitted by
+  ! Collins, Lee-Taylor and Edwards with line-by-line calculations based
+  ! on HITRAN 2000 and the CKD 2.4 continuum). They replace the CCM3
+  ! polynomial fits of the water vapour bands when lh2otab is true. Two
+  ! bands: 0-800 and 1200-2200 cm-1 (non window) and 800-1200 cm-1
+  ! (window). The tables are functions of
+  !
+  !   log10(P/P0), path temperature Tp, log10(U), Te - Tp and path RH,
+  !
+  ! with U the pressure weighted water vapour path (times the diffusivity
+  ! factor 1.66), Te the emission temperature.
+  !
+  logical, public :: lh2otab = .false.
+
+  integer(ik4), parameter :: n_u = 25  ! log10(U) in the tables
+  integer(ik4), parameter :: n_p = 10  ! log10(P) in the tables
+  integer(ik4), parameter :: n_tp = 10 ! Tp in the tables
+  integer(ik4), parameter :: n_te = 21 ! Te - Tp in the tables
+  integer(ik4), parameter :: n_rh = 7  ! RH in the tables
+
+  ! Absorptivity and emissivity, non window
+  real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh) :: ah2onw
+  real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh) :: eh2onw
+  ! Absorptivity, window, nearest layers
+  real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh) :: ah2ow
+  ! Continuum transmission, window, absorptivity and emissivity
+  real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh) :: cn_ah2ow
+  real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh) :: cn_eh2ow
+  ! Line transmission, window, absorptivity and emissivity
+  real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh) :: ln_ah2ow
+  real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh) :: ln_eh2ow
+
+  !$acc declare create(ah2onw,eh2onw,ah2ow,cn_ah2ow,cn_eh2ow)
+  !$acc declare create(ln_ah2ow,ln_eh2ow)
+
+  ! Table bounds (the maxima slightly below the last value to keep the
+  ! interpolation inside the tables)
+  real(rk8), parameter :: min_tp_h2o = 160.0_rk8
+  real(rk8), parameter :: max_tp_h2o = 349.999999_rk8
+  real(rk8), parameter :: dtp_h2o = 21.111111111111_rk8
+  real(rk8), parameter :: min_lp_h2o = -3.0_rk8
+  real(rk8), parameter :: min_p_h2o = 1.0e-3_rk8
+  real(rk8), parameter :: max_lp_h2o = -0.0000001_rk8
+  real(rk8), parameter :: dlp_h2o = 0.3333333333333_rk8
+  real(rk8), parameter :: min_rh_h2o = 0.0_rk8
+  real(rk8), parameter :: max_rh_h2o = 1.19999999_rk8
+  real(rk8), parameter :: drh_h2o = 0.2_rk8
+  real(rk8), parameter :: min_te_h2o = -120.0_rk8
+  real(rk8), parameter :: max_te_h2o = 79.999999_rk8
+  real(rk8), parameter :: dte_h2o = 10.0_rk8
+  real(rk8), parameter :: min_lu_h2o = -8.0_rk8
+  real(rk8), parameter :: min_u_h2o = 1.0e-8_rk8
+  real(rk8), parameter :: max_lu_h2o = 3.9999999_rk8
+  real(rk8), parameter :: dlu_h2o = 0.5_rk8
+  ! Diffusivity factor
+  real(rk8), parameter :: fdif = 1.66_rk8
+  ! Minimum path specific humidity in the tables
+  real(rk8), parameter :: minqpath = 1.0e-12_rk8
+
+  ! Polynomials in Te of the absorptivity (fat) and emissivity (fet) as
+  ! U goes to infinity (Planck function integrals) for the two bands
+  real(rk8), dimension(6,2), parameter :: fat = reshape([ &
+    -1.06665373e-01_rk8,  2.90617375e-02_rk8, -2.70642049e-04_rk8, &
+     1.07595511e-06_rk8, -1.97419681e-09_rk8,  1.37763374e-12_rk8, &
+     1.10666537e+00_rk8, -2.90617375e-02_rk8,  2.70642049e-04_rk8, &
+    -1.07595511e-06_rk8,  1.97419681e-09_rk8, -1.37763374e-12_rk8], &
+    [6,2])
+  real(rk8), dimension(6,2), parameter :: fet = reshape([ &
+     3.46148163e-01_rk8,  1.51240299e-02_rk8, -1.21846479e-04_rk8, &
+     4.04970123e-07_rk8, -6.15368936e-10_rk8,  3.52415071e-13_rk8, &
+     6.53851837e-01_rk8, -1.51240299e-02_rk8,  1.21846479e-04_rk8, &
+    -4.04970123e-07_rk8,  6.15368936e-10_rk8, -3.52415071e-13_rk8], &
+    [6,2])
+
+  ! Hulst-Curtis-Godson temperature factors (Goody and Yung, 1989,
+  ! eq. 6.25 and 6.30) for the water vapour path (phi) and the pressure
+  ! along the path (psi) in the two bands, normalized at 160 K
+  real(rk8), dimension(2), parameter :: phi_r0 = &
+    [ 9.60917711e-01_rk8, -2.21031342e+01_rk8 ]
+  real(rk8), dimension(2), parameter :: phi_r1 = &
+    [ 4.86076751e-04_rk8,  4.24062610e-01_rk8 ]
+  real(rk8), dimension(2), parameter :: phi_r2 = &
+    [-1.84806265e-06_rk8, -2.95543415e-03_rk8 ]
+  real(rk8), dimension(2), parameter :: phi_r3 = &
+    [ 2.11239959e-09_rk8,  7.52470896e-06_rk8 ]
+  real(rk8), dimension(2), parameter :: psi_r0 = &
+    [ 5.65308452e-01_rk8, -7.30087891e+01_rk8 ]
+  real(rk8), dimension(2), parameter :: psi_r1 = &
+    [ 4.07519005e-03_rk8,  1.22199547e+00_rk8 ]
+  real(rk8), dimension(2), parameter :: psi_r2 = &
+    [-1.04347237e-05_rk8, -7.12256227e-03_rk8 ]
+  real(rk8), dimension(2), parameter :: psi_r3 = &
+    [ 1.23765354e-08_rk8,  1.47852825e-05_rk8 ]
+
   contains
+
+#include <saturation.inc>
+
+  !
+  ! Read the CAM water vapour absorptivity and emissivity tables and
+  ! switch the water vapour bands to them.
+  !
+  subroutine radae_init(fname)
+    use netcdf
+    implicit none
+    character(len=*), intent(in) :: fname
+    integer(ik4) :: ncid, istat
+    integer(ik4) :: i
+    integer(ik4), dimension(5) :: nd
+    character(len=4), dimension(5), parameter :: dnames = &
+      [ 'p   ', 'tp  ', 'u   ', 'te  ', 'rh  ' ]
+    istat = nf90_open(fname,nf90_nowrite,ncid)
+    call h2otab_check(istat,'Cannot open '//trim(fname))
+    do i = 1, 5
+      call h2otab_dimlen(ncid,trim(dnames(i)),nd(i))
+    end do
+    if ( nd(1) /= n_p .or. nd(2) /= n_tp .or. nd(3) /= n_u .or. &
+         nd(4) /= n_te .or. nd(5) /= n_rh ) then
+      write(stderr,*) 'Dimensions in ',trim(fname),' : ',nd
+      call fatal(__FILE__,__LINE__,'Water vapour table dimension mismatch')
+    end if
+    call h2otab_read(ncid,'ah2onw',ah2onw)
+    call h2otab_read(ncid,'eh2onw',eh2onw)
+    call h2otab_read(ncid,'ah2ow',ah2ow)
+    call h2otab_read(ncid,'cn_ah2ow',cn_ah2ow)
+    call h2otab_read(ncid,'cn_eh2ow',cn_eh2ow)
+    call h2otab_read(ncid,'ln_ah2ow',ln_ah2ow)
+    call h2otab_read(ncid,'ln_eh2ow',ln_eh2ow)
+    istat = nf90_close(ncid)
+    !$acc update device(ah2onw,eh2onw,ah2ow,cn_ah2ow,cn_eh2ow)
+    !$acc update device(ln_ah2ow,ln_eh2ow)
+    lh2otab = .true.
+
+    contains
+
+    subroutine h2otab_check(ierr,message)
+      implicit none
+      integer(ik4), intent(in) :: ierr
+      character(len=*), intent(in) :: message
+      if ( ierr /= nf90_noerr ) then
+        write(stderr,*) trim(message),': ',trim(nf90_strerror(ierr))
+        call fatal(__FILE__,__LINE__,'Water vapour table read error')
+      end if
+    end subroutine h2otab_check
+
+    subroutine h2otab_dimlen(ncid,dname,nlen)
+      implicit none
+      integer(ik4), intent(in) :: ncid
+      character(len=*), intent(in) :: dname
+      integer(ik4), intent(out) :: nlen
+      integer(ik4) :: idim
+      istat = nf90_inq_dimid(ncid,dname,idim)
+      call h2otab_check(istat,'Dimension '//dname)
+      istat = nf90_inquire_dimension(ncid,idim,len=nlen)
+      call h2otab_check(istat,'Dimension '//dname)
+    end subroutine h2otab_dimlen
+
+    subroutine h2otab_read(ncid,vname,tab)
+      implicit none
+      integer(ik4), intent(in) :: ncid
+      character(len=*), intent(in) :: vname
+      real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh), intent(out) :: tab
+      integer(ik4) :: ivar
+      istat = nf90_inq_varid(ncid,vname,ivar)
+      call h2otab_check(istat,'Variable '//vname)
+      istat = nf90_get_var(ncid,ivar,tab)
+      call h2otab_check(istat,'Variable '//vname)
+    end subroutine h2otab_read
+
+  end subroutine radae_init
+  !
+  ! Water vapour self continuum temperature factor: ratio of the self
+  ! continuum at the temperature t to the one at 296 K, exponential in
+  ! t between the CKD 2.4 values at 260 K and 296 K (ratio 2.0727)
+  !
+  pure real(rk8) function fh2oself(t)
+    !$acc routine seq
+    implicit none
+    real(rk8), intent(in) :: t
+    fh2oself = 2.0727484_rk8**((296.0_rk8-t)/36.0_rk8)
+  end function fh2oself
+  !
+  ! Hulst-Curtis-Godson temperature factor for the water vapour path
+  !
+  pure real(rk8) function hcgphi(t,ib)
+    !$acc routine seq
+    implicit none
+    real(rk8), intent(in) :: t
+    integer(ik4), intent(in) :: ib
+    hcgphi = ((phi_r3(ib)*t+phi_r2(ib))*t+phi_r1(ib))*t+phi_r0(ib)
+  end function hcgphi
+  !
+  ! Hulst-Curtis-Godson temperature factor for the pressure along the
+  ! water vapour path
+  !
+  pure real(rk8) function hcgpsi(t,ib)
+    !$acc routine seq
+    implicit none
+    real(rk8), intent(in) :: t
+    integer(ik4), intent(in) :: ib
+    hcgpsi = ((psi_r3(ib)*t+psi_r2(ib))*t+psi_r1(ib))*t+psi_r0(ib)
+  end function hcgpsi
+  !
+  ! Absorptivity (lems false) or emissivity (lems true) of the band ib
+  ! as U goes to infinity, function of the emission temperature only
+  !
+  pure real(rk8) function fasym(lems,ib,t)
+    !$acc routine seq
+    implicit none
+    logical, intent(in) :: lems
+    integer(ik4), intent(in) :: ib
+    real(rk8), intent(in) :: t
+    real(rk8) :: t2, t3, t4, t5
+    t2 = t*t
+    t3 = t2*t
+    t4 = t3*t
+    t5 = t4*t
+    if ( lems ) then
+      fasym = fet(1,ib) + fet(2,ib)*t + fet(3,ib)*t2 + &
+              fet(4,ib)*t3 + fet(5,ib)*t4 + fet(6,ib)*t5
+    else
+      fasym = fat(1,ib) + fat(2,ib)*t + fat(3,ib)*t2 + &
+              fat(4,ib)*t3 + fat(5,ib)*t4 + fat(6,ib)*t5
+    end if
+  end function fasym
+  !
+  ! Lower index and weight of the upper point of x in a table axis
+  ! starting at xmin with spacing dx and nx points
+  !
+  pure subroutine tabidx(x,xmin,dx,nx,i,w)
+    !$acc routine seq
+    implicit none
+    real(rk8), intent(in) :: x, xmin, dx
+    integer(ik4), intent(in) :: nx
+    integer(ik4), intent(out) :: i
+    real(rk8), intent(out) :: w
+    real(rk8) :: dvar
+    dvar = (x-xmin)/dx
+    i = min(max(int(dvar)+1,1),nx-1)
+    w = dvar - floor(dvar)
+  end subroutine tabidx
+  !
+  ! Linear interpolation in the five dimensions of a table
+  !
+  pure real(rk8) function tabint(tab,ip,itp,iu,ite,irh, &
+                                 wp,wtp,wu,wte,wrh) result(x)
+    !$acc routine seq
+    implicit none
+    real(rk8), dimension(n_p,n_tp,n_u,n_te,n_rh), intent(in) :: tab
+    integer(ik4), intent(in) :: ip, itp, iu, ite, irh
+    real(rk8), intent(in) :: wp, wtp, wu, wte, wrh
+    integer(ik4) :: l1, l2, l3, l4, l5
+    real(rk8) :: w1, w2, w3, w4, w5
+    x = 0.0_rk8
+    do l5 = 0, 1
+      w5 = (1-l5)*(1.0_rk8-wrh) + l5*wrh
+      do l4 = 0, 1
+        w4 = w5*((1-l4)*(1.0_rk8-wte) + l4*wte)
+        do l3 = 0, 1
+          w3 = w4*((1-l3)*(1.0_rk8-wu) + l3*wu)
+          do l2 = 0, 1
+            w2 = w3*((1-l2)*(1.0_rk8-wtp) + l2*wtp)
+            do l1 = 0, 1
+              w1 = w2*((1-l1)*(1.0_rk8-wp) + l1*wp)
+              x = x + w1*tab(ip+l1,itp+l2,iu+l3,ite+l4,irh+l5)
+            end do
+          end do
+        end do
+      end do
+    end do
+  end function tabint
+  !
+  ! Path relative humidity over liquid water, as used for the tables:
+  ! path specific humidity qpath at the path temperature tp (K) and
+  ! the path pressure pp (Pa)
+  !
+  pure real(rk8) function h2orh(qpath,tp,pp) result(rh)
+    !$acc routine seq
+    implicit none
+    real(rk8), intent(in) :: qpath, tp, pp
+    real(rk8) :: qs
+    qs = real(pfqsatl(real(tp,rkx),real(pp,rkx)),rk8)
+    rh = min(max(qpath/qs,min_rh_h2o),max_rh_h2o)
+  end function h2orh
+  !
+  ! Water vapour absorptivity (lems false) or emissivity (lems true) of
+  ! a non adjacent path from the tables: hnw non window, hw window.
+  !
+  ! ub1, ub2       - Hulst-Curtis-Godson effective U in the two bands
+  ! pnewb1, pnewb2 - Hulst-Curtis-Godson effective P/P0 in the two bands
+  ! uch2o          - U for the window self continuum
+  ! tp             - Path temperature (within the table range)
+  ! te             - Emission temperature
+  ! rh             - Path relative humidity (within the table range)
+  !
+  pure subroutine h2otab(lems,ub1,ub2,pnewb1,pnewb2,uch2o,tp,te,rh,hnw,hw)
+    !$acc routine seq
+    implicit none
+    logical, intent(in) :: lems
+    real(rk8), intent(in) :: ub1, ub2, pnewb1, pnewb2, uch2o, tp, te, rh
+    real(rk8), intent(out) :: hnw, hw
+    integer(ik4) :: ip, itp, iu, ite, irh, iuc
+    real(rk8) :: wp, wtp, wu, wte, wrh, wuc, uvar, xstar, lstar, cstar
+    call tabidx(tp,min_tp_h2o,dtp_h2o,n_tp,itp,wtp)
+    call tabidx(min(max(te-tp,min_te_h2o),max_te_h2o), &
+                min_te_h2o,dte_h2o,n_te,ite,wte)
+    call tabidx(rh,min_rh_h2o,drh_h2o,n_rh,irh,wrh)
+    !
+    ! Non window: 0-800 and 1200-2200 cm-1
+    !
+    uvar = ub1*fdif
+    call tabidx(min(log10(max(uvar,min_u_h2o)),max_lu_h2o), &
+                min_lu_h2o,dlu_h2o,n_u,iu,wu)
+    call tabidx(min(log10(max(pnewb1,min_p_h2o)),max_lp_h2o), &
+                min_lp_h2o,dlp_h2o,n_p,ip,wp)
+    if ( lems ) then
+      xstar = tabint(eh2onw,ip,itp,iu,ite,irh,wp,wtp,wu,wte,wrh)
+    else
+      xstar = tabint(ah2onw,ip,itp,iu,ite,irh,wp,wtp,wu,wte,wrh)
+    end if
+    hnw = min(max(fasym(lems,1,te)*xstar,0.0_rk8),1.0_rk8)
+    ! Linear limit below the minimum U
+    if ( uvar < min_u_h2o ) hnw = hnw*uvar/min_u_h2o
+    !
+    ! Window: 800-1200 cm-1, line and self continuum transmissions
+    !
+    uvar = ub2*fdif
+    call tabidx(min(log10(max(uvar,min_u_h2o)),max_lu_h2o), &
+                min_lu_h2o,dlu_h2o,n_u,iu,wu)
+    call tabidx(min(log10(max(pnewb2,min_p_h2o)),max_lp_h2o), &
+                min_lp_h2o,dlp_h2o,n_p,ip,wp)
+    call tabidx(min(log10(max(uch2o*fdif,min_u_h2o)),max_lu_h2o), &
+                min_lu_h2o,dlu_h2o,n_u,iuc,wuc)
+    if ( lems ) then
+      lstar = tabint(ln_eh2ow,ip,itp,iu,ite,irh,wp,wtp,wu,wte,wrh)
+      cstar = tabint(cn_eh2ow,ip,itp,iuc,ite,irh,wp,wtp,wuc,wte,wrh)
+    else
+      lstar = tabint(ln_ah2ow,ip,itp,iu,ite,irh,wp,wtp,wu,wte,wrh)
+      cstar = tabint(cn_ah2ow,ip,itp,iuc,ite,irh,wp,wtp,wuc,wte,wrh)
+    end if
+    hw = min(max(fasym(lems,2,te)*(1.0_rk8-lstar*cstar), &
+                 0.0_rk8),1.0_rk8)
+    if ( uvar < min_u_h2o ) hw = hw*uvar/min_u_h2o
+  end subroutine h2otab
+  !
+  ! Water vapour absorptivity of a sub-layer of the nearest layer from
+  ! the tables (no Hulst-Curtis-Godson scaling): hnw non window, hw
+  ! window. u is the pressure weighted path, pnew the path P/P0.
+  !
+  pure subroutine h2otabnxt(u,pnew,tp,te,rh,hnw,hw)
+    !$acc routine seq
+    implicit none
+    real(rk8), intent(in) :: u, pnew, tp, te, rh
+    real(rk8), intent(out) :: hnw, hw
+    integer(ik4) :: ip, itp, iu, ite, irh
+    real(rk8) :: wp, wtp, wu, wte, wrh, uvar, xstar
+    uvar = u*fdif
+    call tabidx(min(log10(max(uvar,min_u_h2o)),max_lu_h2o), &
+                min_lu_h2o,dlu_h2o,n_u,iu,wu)
+    call tabidx(min(log10(max(pnew,min_p_h2o)),max_lp_h2o), &
+                min_lp_h2o,dlp_h2o,n_p,ip,wp)
+    call tabidx(tp,min_tp_h2o,dtp_h2o,n_tp,itp,wtp)
+    call tabidx(min(max(te-tp,min_te_h2o),max_te_h2o), &
+                min_te_h2o,dte_h2o,n_te,ite,wte)
+    call tabidx(rh,min_rh_h2o,drh_h2o,n_rh,irh,wrh)
+    xstar = tabint(ah2onw,ip,itp,iu,ite,irh,wp,wtp,wu,wte,wrh)
+    hnw = min(max(fasym(.false.,1,te)*xstar,0.0_rk8),1.0_rk8)
+    if ( uvar < min_u_h2o ) hnw = hnw*uvar/min_u_h2o
+    xstar = tabint(ah2ow,ip,itp,iu,ite,irh,wp,wtp,wu,wte,wrh)
+    hw = min(max(fasym(.false.,2,te)*xstar,0.0_rk8),1.0_rk8)
+    if ( uvar < min_u_h2o ) hw = hw*uvar/min_u_h2o
+  end subroutine h2otabnxt
   !
   !----------------------------------------------------------------------
   ! Calculate absorptivity for non nearest layers for CH4, N2O, CFC11 and
@@ -1388,7 +1763,8 @@ module mod_rad_radiation
   !-----------------------------------------------------------------------
   !
   subroutine radtpl(n1,n2,ts,tnm,pnm,h2ommr,pmln,piln,plh2o, &
-                    tint,tint4,tlayr,tlayr4,tplnka,s2t,s2c,wh2op,tplnke)
+                    tint,tint4,tlayr,tlayr4,tplnka,s2t,s2c,wh2op,tplnke, &
+                    tcg,plh2ob,wb)
     implicit none
     integer(ik4), intent(in) :: n1, n2
     real(rk8), dimension(n1:n2), intent(in) :: ts
@@ -1398,6 +1774,8 @@ module mod_rad_radiation
     real(rk8), dimension(kzp1,n1:n2), intent(out) :: tlayr, tlayr4
     real(rk8), dimension(kzp1,n1:n2), intent(out) :: s2t, s2c, wh2op
     real(rk8), dimension(n1:n2), intent(out) :: tplnke
+    real(rk8), dimension(kzp1,n1:n2), intent(out) :: tcg
+    real(rk8), dimension(2,kzp1,n1:n2), intent(out) :: plh2ob, wb
     !
     ! dy     - Thickness of layer for tmp interp
     ! dpnm   - Pressure thickness of layer
@@ -1405,8 +1783,8 @@ module mod_rad_radiation
     ! rtnm   - Inverse level temperature
     !
     integer(ik4) :: n
-    integer(ik4) :: k
-    real(rk8) :: dpnm, dpnmsq, dy, rtnm
+    integer(ik4) :: k, ib
+    real(rk8) :: dpnm, dpnmsq, dy, rtnm, dw, dplh2o
     !
     ! Set the top and bottom intermediate level temperatures,
     ! top level planck temperature and top layer temp**4.
@@ -1456,17 +1834,46 @@ module mod_rad_radiation
       ! s2c(1,n) = plh2o(1,n) * h2ommr(1,n) * repsil
       ! ccm3.6.6
       wh2op(1,n) = sslp*(plh2o(1,n)*2.0_rk8)/pnm(1,n)
-      rtnm = 1.0_rk8/tnm(1,n)
-      s2c(1,n) = plh2o(1,n)*exp(1800.0_rk8*(rtnm-r296))*h2ommr(1,n)*repsil
-      do k = 1, kz
-        dpnm = pnm(k+1,n) - pnm(k,n)
-        dpnmsq = pnm(k+1,n)**2 - pnm(k,n)**2
-        rtnm = 1.0_rk8/tnm(k,n)
-        s2t(k+1,n) = s2t(k,n) + rgsslp*dpnmsq*h2ommr(k,n)*tnm(k,n)
-        wh2op(k+1,n) = wh2op(k,n) + regravgts*h2ommr(k,n)*dpnm
-        s2c(k+1,n) = s2c(k,n) + rgsslp*dpnmsq*h2ommr(k,n) * &
-                     exp(1800.0_rk8*(rtnm-r296))*h2ommr(k,n)*repsil
-      end do
+      if ( lh2otab ) then
+        !
+        ! CAM: Curtis-Godson (water vapour mass weighted) path temperature,
+        ! Hulst-Curtis-Godson scaled paths and CKD 2.4 self continuum
+        !
+        tcg(1,n) = wh2op(1,n)*tnm(1,n)
+        do ib = 1, 2
+          wb(ib,1,n) = wh2op(1,n)*hcgphi(tnm(1,n),ib)
+          plh2ob(ib,1,n) = plh2o(1,n)*hcgpsi(tnm(1,n),ib)
+        end do
+        s2c(1,n) = plh2o(1,n)*fh2oself(tnm(1,n))*h2ommr(1,n)*repsil
+        do k = 1, kz
+          dpnm = pnm(k+1,n) - pnm(k,n)
+          dpnmsq = pnm(k+1,n)**2 - pnm(k,n)**2
+          dw = regravgts*h2ommr(k,n)*dpnm
+          dplh2o = plh2o(k+1,n) - plh2o(k,n)
+          s2t(k+1,n) = s2t(k,n) + rgsslp*dpnmsq*h2ommr(k,n)*tnm(k,n)
+          wh2op(k+1,n) = wh2op(k,n) + dw
+          tcg(k+1,n) = tcg(k,n) + dw*tnm(k,n)
+          do ib = 1, 2
+            wb(ib,k+1,n) = wb(ib,k,n) + dw*hcgphi(tnm(k,n),ib)
+            plh2ob(ib,k+1,n) = plh2ob(ib,k,n) + dplh2o*hcgpsi(tnm(k,n),ib)
+          end do
+          s2c(k+1,n) = s2c(k,n) + rgsslp*dpnmsq*h2ommr(k,n) * &
+                       fh2oself(tnm(k,n))*h2ommr(k,n)*repsil
+        end do
+      else
+        rtnm = 1.0_rk8/tnm(1,n)
+        s2c(1,n) = plh2o(1,n)*exp(1800.0_rk8*(rtnm-r296)) * &
+                   h2ommr(1,n)*repsil
+        do k = 1, kz
+          dpnm = pnm(k+1,n) - pnm(k,n)
+          dpnmsq = pnm(k+1,n)**2 - pnm(k,n)**2
+          rtnm = 1.0_rk8/tnm(k,n)
+          s2t(k+1,n) = s2t(k,n) + rgsslp*dpnmsq*h2ommr(k,n)*tnm(k,n)
+          wh2op(k+1,n) = wh2op(k,n) + regravgts*h2ommr(k,n)*dpnm
+          s2c(k+1,n) = s2c(k,n) + rgsslp*dpnmsq*h2ommr(k,n) * &
+                       exp(1800.0_rk8*(rtnm-r296))*h2ommr(k,n)*repsil
+        end do
+      end if
     end do
   end subroutine radtpl
   !
@@ -2090,13 +2497,16 @@ module mod_rad_radiation
                     co2pth,tplnka,s2c,s2t,wh2op,h2otr,co2t,plco2,plh2o,  &
                     plol,plos,abplnk1,abplnk2,ucfc11,ucfc12,un2o0,un2o1, &
                     bn2o0,bn2o1,uch4,bch4,uco211,uco212,uco213,uco221,   &
-                    uco222,uco223,uptype,absgasnxt,absgastot)
+                    uco222,uco223,uptype,absgasnxt,absgastot,tcg,plh2ob, &
+                    wb)
     implicit none
     integer(ik4), intent(in) :: n1, n2
     real(rk8), dimension(kzp1,n1:n2), intent(in) :: tint, tlayr
     real(rk8), dimension(kzp1,n1:n2), intent(in) :: pnm, piln
     real(rk8), dimension(kz,n1:n2), intent(in) :: pbr, pmln
     real(rk8), dimension(kzp1,n1:n2), intent(in) :: co2em, co2eml
+    real(rk8), dimension(kzp1,n1:n2), intent(in) :: tcg
+    real(rk8), dimension(2,kzp1,n1:n2), intent(in) :: plh2ob, wb
     real(rk8), dimension(kzp1,n1:n2), intent(in) :: co2pth
     real(rk8), dimension(kzp1,n1:n2), intent(in) :: tplnka
     real(rk8), dimension(kzp1,n1:n2), intent(in) :: s2c, s2t, wh2op
@@ -2265,6 +2675,7 @@ module mod_rad_radiation
     real(rk8) :: trline1, trline2, zinpl, temh2o, tbar, pinpl, uinpl, winpl
     real(rk8) :: dbvtit, dbvtit_hi, dbvtly, pnmsq, pnmsq_hi, tbar1, tbar2
     real(rk8) :: zinpl_scale, zinpl_upper, zinpl_lower
+    real(rk8) :: tpcl, rhpath, qpath, ub1, ub2, pnewb1, pnewb2, uch2o
     !
     ! Initialize
     !
@@ -2292,12 +2703,6 @@ module mod_rad_radiation
       if ( k1 /= k2 ) then
         dbvtit = dbvt(tint(k2,n))
         dtx = tplnka(k2,n) - 250.0_rk8
-        term6 = coeff(1,2) + coeff(2,2)*dtx *    &
-                   (1.0_rk8+c9*dtx*(1.0_rk8+c11*dtx *   &
-                   (1.0_rk8+c13*dtx*(1.0_rk8+c15*dtx))))
-        term9 = coefi(1,2) + coefi(2,2)*dtx *       &
-                    (1.0_rk8+c19*dtx*(1.0_rk8+c21*dtx *    &
-                    (1.0_rk8+c23*dtx*(1.0_rk8+c25*dtx))))
         dplh2o = plh2o(k1,n) - plh2o(k2,n)
         ux = abs(dplh2o)
         sqrtu = sqrt(ux)
@@ -2307,85 +2712,111 @@ module mod_rad_radiation
              (1.0_rk8+2.0_rk8*ds2c)/(1.0_rk8+15.0_rk8*ds2c)
         uc = ds2c + 2.0e-3_rk8*ux
         pnew = ux/dw
-        tpatha = (s2t(k1,n)-s2t(k2,n))/dplh2o
-        dty = tpatha - 250.0_rk8
-        dtyp15 = dty + 15.0_rk8
-        dtyp15sq = dtyp15**2
-        dtz = dtx - 50.0_rk8
-        dtp = dty - 50.0_rk8
-        !
-        ! abso1     0 -  800 cm-1   h2o rotation band
-        !
-        a11 = 0.44_rk8 + 3.380e-4_rk8*dtz - 1.520e-6_rk8*dtz*dtz
-        a31 = 1.05_rk8 - 6.000e-3_rk8*dtp + 3.000e-6_rk8*dtp*dtp
-        a21 = 1.00_rk8 + 1.717e-3_rk8*dtz - 1.133e-5_rk8*dtz*dtz
-        a22 = 1.00_rk8 + 4.443e-3_rk8*dtp + 2.750e-5_rk8*dtp*dtp
-        a23 = 1.00_rk8 + 3.600_rk8*sqrtu
-        corfac = a31*(a11+((2.0_rk8*a21*a22)/a23))
-        term1 = coefe(1,2) + &
-                   coefe(2,2)*dtx*(1.0_rk8+c1(2)*dtx)
-        term2 = coefb(1,2) + &
-                   coefb(2,2)*dtx*(1.0_rk8+c2(2)*dtx * &
-                   (1.0_rk8+c3(2)*dtx))
-        term3 = coefd(1,2) + &
-                   coefd(2,2)*dtx*(1.0_rk8+c4(2)*dtx * &
-                   (1.0_rk8+c5(2)*dtx))
-        term4 = coefa(1,2) + &
-                   coefa(2,2)*dty*(1.0_rk8+c6(2)*dty)
-        term5 = coefc(1,2) + &
-                   coefc(2,2)*dty*(1.0_rk8+c7(2)*dty)
-        t1t4 = term1*term4
-        t2t5 = term2*term5
-        a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
         fwk = fwcoef + fwc1/(1.0_rk8+fwc2*ux)
         fwku = fwk*ux
-        rsum = exp(-a*(sqrtu+fwku))
-        abso1 = (1.0_rk8-rsum)*term3
-        ! trab1(n)  = rsum
-        !
-        ! abso2  1200 - 2200 cm-1   h2o vibration-rotation band
-        !
-        a41 = 1.75_rk8 - 3.960e-3_rk8*dtz
-        a51 = 1.00_rk8 + 1.3_rk8*sqrtu
-        a61 = 1.00_rk8 + 1.250e-3_rk8*dtp + 6.250e-5_rk8*dtp*dtp
-        corfac = 0.29_rk8*(1.0_rk8+a41/a51)*a61
-        term1 = coefe(1,4) + &
-                   coefe(2,4)*dtx*(1.0_rk8+c1(4)*dtx)
-        term2 = coefb(1,4) + &
-                   coefb(2,4)*dtx*(1.0_rk8+c2(4)*dtx * &
-                   (1.0_rk8+c3(4)*dtx))
-        term3 = coefd(1,4) + &
-                   coefd(2,4)*dtx*(1.0_rk8+c4(4)*dtx * &
-                   (1.0_rk8+c5(4)*dtx))
-        term4 = coefa(1,4) + &
-                   coefa(2,4)*dty*(1.0_rk8+c6(4)*dty)
-        term5 = coefc(1,4) + &
-                   coefc(2,4)*dty*(1.0_rk8+c7(4)*dty)
-        t1t4 = term1*term4
-        t2t5 = term2*term5
-        a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
-        rsum = exp(-a*(sqrtu+fwku))
-        abso2 = (1.0_rk8-rsum)*term3
-        ! trab7(n)  = rsum
-        !
-        ! Line transmission in 800-1000 and 1000-1200 cm-1 intervals
-        !
-        phi = exp(a1(1)*dtyp15+a2(1)*dtyp15sq)
-        psi = exp(b1(1)*dtyp15+b2(1)*dtyp15sq)
-        ubar = dw*phi*1.66_rk8*r80257
-        pbar = pnew*(psi/phi)
-        cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
-        g2 = 1.0_rk8 + ubar*4.0_rk8*st(1)*cf812/pbar
-        g4 = realk(1)*pbar*r2st(1)*(sqrt(g2)-1.0_rk8)
-        trline1 = exp(-g4)
-        phi = exp(a1(2)*dtyp15+a2(2)*dtyp15sq)
-        psi = exp(b1(2)*dtyp15+b2(2)*dtyp15sq)
-        ubar = dw*phi*1.66_rk8*r80257
-        pbar = pnew*(psi/phi)
-        cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
-        g2 = 1.0_rk8 + ubar*4.0_rk8*st(2)*cf812/pbar
-        g4 = realk(2)*pbar*r2st(2)*(sqrt(g2)-1.0_rk8)
-        trline2 = exp(-g4)
+        if ( lh2otab ) then
+          !
+          ! CAM water vapour tables (abso1 non window, abso3 window; the
+          ! 500-800 cm-1 overlap, abso4, is in the non window band)
+          !
+          tpatha = abs(tcg(k1,n)-tcg(k2,n))/dw
+          dty = tpatha - 250.0_rk8
+          tpcl = min(max(tpatha,min_tp_h2o),max_tp_h2o)
+          qpath = max(dw*egravgts/abs(pnm(k1,n)-pnm(k2,n)),minqpath)
+          rhpath = h2orh(qpath,tpcl,pnew*stdp)
+          ub1 = abs(plh2ob(1,k1,n)-plh2ob(1,k2,n))/hcgpsi(tpcl,1)
+          ub2 = abs(plh2ob(2,k1,n)-plh2ob(2,k2,n))/hcgpsi(tpcl,2)
+          pnewb1 = ub1/abs(wb(1,k1,n)-wb(1,k2,n))*hcgphi(tpcl,1)
+          pnewb2 = ub2/abs(wb(2,k1,n)-wb(2,k2,n))*hcgphi(tpcl,2)
+          uch2o = (ds2c*ep2)/(qpath*fh2oself(tpcl))
+          call h2otab(.false.,ub1,ub2,pnewb1,pnewb2,uch2o,tpcl, &
+                      tplnka(k2,n),rhpath,abso1,abso3)
+          abso2 = 0.0_rk8
+        else
+          term6 = coeff(1,2) + coeff(2,2)*dtx *    &
+                     (1.0_rk8+c9*dtx*(1.0_rk8+c11*dtx *   &
+                     (1.0_rk8+c13*dtx*(1.0_rk8+c15*dtx))))
+          term9 = coefi(1,2) + coefi(2,2)*dtx *       &
+                      (1.0_rk8+c19*dtx*(1.0_rk8+c21*dtx *    &
+                      (1.0_rk8+c23*dtx*(1.0_rk8+c25*dtx))))
+          tpatha = (s2t(k1,n)-s2t(k2,n))/dplh2o
+          dty = tpatha - 250.0_rk8
+          dtyp15 = dty + 15.0_rk8
+          dtyp15sq = dtyp15**2
+          dtz = dtx - 50.0_rk8
+          dtp = dty - 50.0_rk8
+          !
+          ! abso1     0 -  800 cm-1   h2o rotation band
+          !
+          a11 = 0.44_rk8 + 3.380e-4_rk8*dtz - 1.520e-6_rk8*dtz*dtz
+          a31 = 1.05_rk8 - 6.000e-3_rk8*dtp + 3.000e-6_rk8*dtp*dtp
+          a21 = 1.00_rk8 + 1.717e-3_rk8*dtz - 1.133e-5_rk8*dtz*dtz
+          a22 = 1.00_rk8 + 4.443e-3_rk8*dtp + 2.750e-5_rk8*dtp*dtp
+          a23 = 1.00_rk8 + 3.600_rk8*sqrtu
+          corfac = a31*(a11+((2.0_rk8*a21*a22)/a23))
+          term1 = coefe(1,2) + &
+                     coefe(2,2)*dtx*(1.0_rk8+c1(2)*dtx)
+          term2 = coefb(1,2) + &
+                     coefb(2,2)*dtx*(1.0_rk8+c2(2)*dtx * &
+                     (1.0_rk8+c3(2)*dtx))
+          term3 = coefd(1,2) + &
+                     coefd(2,2)*dtx*(1.0_rk8+c4(2)*dtx * &
+                     (1.0_rk8+c5(2)*dtx))
+          term4 = coefa(1,2) + &
+                     coefa(2,2)*dty*(1.0_rk8+c6(2)*dty)
+          term5 = coefc(1,2) + &
+                     coefc(2,2)*dty*(1.0_rk8+c7(2)*dty)
+          t1t4 = term1*term4
+          t2t5 = term2*term5
+          a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
+          rsum = exp(-a*(sqrtu+fwku))
+          abso1 = (1.0_rk8-rsum)*term3
+          ! trab1(n)  = rsum
+          !
+          ! abso2  1200 - 2200 cm-1   h2o vibration-rotation band
+          !
+          a41 = 1.75_rk8 - 3.960e-3_rk8*dtz
+          a51 = 1.00_rk8 + 1.3_rk8*sqrtu
+          a61 = 1.00_rk8 + 1.250e-3_rk8*dtp + 6.250e-5_rk8*dtp*dtp
+          corfac = 0.29_rk8*(1.0_rk8+a41/a51)*a61
+          term1 = coefe(1,4) + &
+                     coefe(2,4)*dtx*(1.0_rk8+c1(4)*dtx)
+          term2 = coefb(1,4) + &
+                     coefb(2,4)*dtx*(1.0_rk8+c2(4)*dtx * &
+                     (1.0_rk8+c3(4)*dtx))
+          term3 = coefd(1,4) + &
+                     coefd(2,4)*dtx*(1.0_rk8+c4(4)*dtx * &
+                     (1.0_rk8+c5(4)*dtx))
+          term4 = coefa(1,4) + &
+                     coefa(2,4)*dty*(1.0_rk8+c6(4)*dty)
+          term5 = coefc(1,4) + &
+                     coefc(2,4)*dty*(1.0_rk8+c7(4)*dty)
+          t1t4 = term1*term4
+          t2t5 = term2*term5
+          a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
+          rsum = exp(-a*(sqrtu+fwku))
+          abso2 = (1.0_rk8-rsum)*term3
+          ! trab7(n)  = rsum
+          !
+          ! Line transmission in 800-1000 and 1000-1200 cm-1 intervals
+          !
+          phi = exp(a1(1)*dtyp15+a2(1)*dtyp15sq)
+          psi = exp(b1(1)*dtyp15+b2(1)*dtyp15sq)
+          ubar = dw*phi*1.66_rk8*r80257
+          pbar = pnew*(psi/phi)
+          cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
+          g2 = 1.0_rk8 + ubar*4.0_rk8*st(1)*cf812/pbar
+          g4 = realk(1)*pbar*r2st(1)*(sqrt(g2)-1.0_rk8)
+          trline1 = exp(-g4)
+          phi = exp(a1(2)*dtyp15+a2(2)*dtyp15sq)
+          psi = exp(b1(2)*dtyp15+b2(2)*dtyp15sq)
+          ubar = dw*phi*1.66_rk8*r80257
+          pbar = pnew*(psi/phi)
+          cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
+          g2 = 1.0_rk8 + ubar*4.0_rk8*st(2)*cf812/pbar
+          g4 = realk(2)*pbar*r2st(2)*(sqrt(g2)-1.0_rk8)
+          trline2 = exp(-g4)
+        end if
         term7_1 = coefj(1,1)+coefj(2,1)*dty*(1.0_rk8+c16*dty)
         term8_1 = coefk(1,1)+coefk(2,1)*dty*(1.0_rk8+c17*dty)
         term7_2 = coefj(1,2)+coefj(2,2)*dty*(1.0_rk8+c26*dty)
@@ -2404,11 +2835,15 @@ module mod_rad_radiation
         tr10 = tr2*tr6
         th2o = tr10
         trab2 = 0.65_rk8*tr9 + 0.35_rk8*tr10
-        trab4 = exp(-(coefg(1,3)+coefg(2,3)*dtx)*uc)
-        trab6 = exp(-(coefg(1,4)+coefg(2,4)*dtx)*uc)
-        abso3 = term6*(1.0_rk8-trab4*0.5_rk8*trline2- &
-                  trab6*0.5_rk8*trline1)
-        abso4 = term9*0.5_rk8*(tr1-tr9+tr2-tr10)
+        if ( lh2otab ) then
+          abso4 = 0.0_rk8
+        else
+          trab4 = exp(-(coefg(1,3)+coefg(2,3)*dtx)*uc)
+          trab6 = exp(-(coefg(1,4)+coefg(2,4)*dtx)*uc)
+          abso3 = term6*(1.0_rk8-trab4*0.5_rk8*trline2- &
+                    trab6*0.5_rk8*trline1)
+          abso4 = term9*0.5_rk8*(tr1-tr9+tr2-tr10)
+        end if
         if ( k2 < k1 ) then
           to3h2o = h2otr(k1,n)/h2otr(k2,n)
         else
@@ -2602,83 +3037,94 @@ module mod_rad_radiation
       uc = uinpl*ds2c + 2.0e-3_rk8*ux
       dtx = temh2o - 250.0_rk8
       dty = tbar - 250.0_rk8
-      dtyp15 = dty + 15.0_rk8
-      dtyp15sq = dtyp15**2
-      dtz = dtx - 50.0_rk8
-      dtp = dty - 50.0_rk8
-      !
-      ! abso1     0 -  800 cm-1   h2o rotation band
-      !
-      a11 = 0.44_rk8 + 3.380e-4_rk8*dtz - 1.520e-6_rk8*dtz*dtz
-      a31 = 1.05_rk8 - 6.000e-3_rk8*dtp + 3.000e-6_rk8*dtp*dtp
-      a21 = 1.00_rk8 + 1.717e-3_rk8*dtz - 1.133e-5_rk8*dtz*dtz
-      a22 = 1.00_rk8 + 4.443e-3_rk8*dtp + 2.750e-5_rk8*dtp*dtp
-      a23 = 1.00_rk8 + 3.600_rk8*sqrtu
-      corfac = a31*(a11+((2.0_rk8*a21*a22)/a23))
-      term1 = coefe(1,2) + coefe(2,2)*dtx * &
-                     (1.0_rk8+c1(2)*dtx)
-      term2 = coefb(1,2) + coefb(2,2)*dtx * &
-                     (1.0_rk8+c2(2)*dtx              * &
-                     (1.0_rk8+c3(2)*dtx))
-      term3 = coefd(1,2) + coefd(2,2)*dtx * &
-                     (1.0_rk8+c4(2)*dtx              * &
-                     (1.0_rk8+c5(2)*dtx))
-      term4 = coefa(1,2) + coefa(2,2)*dty * &
-                     (1.0_rk8+c6(2)*dty)
-      term5 = coefc(1,2) + coefc(2,2)*dty * &
-                     (1.0_rk8+c7(2)*dty)
-      t1t4 = term1*term4
-      t2t5 = term2*term5
-      a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
       fwk = fwcoef + fwc1/(1.0_rk8+fwc2*ux)
       fwku = fwk*ux
-      rsum = exp(-a*(sqrtu+fwku))
-      abso1 = (1.0_rk8-rsum)*term3
-      ! trab1(n) = rsum
-      !
-      ! abso2  1200 - 2200 cm-1   h2o vibration-rotation band
-      !
-      a41 = 1.75_rk8 - 3.960e-3_rk8*dtz
-      a51 = 1.00_rk8 + 1.3_rk8*sqrtu
-      a61 = 1.00_rk8 + 1.250e-3_rk8*dtp + 6.250e-5_rk8*dtp*dtp
-      corfac = 0.29_rk8*(1.0_rk8+a41/a51)*a61
-      term1 = coefe(1,4) + coefe(2,4)*dtx * &
-                     (1.0_rk8+c1(4)*dtx)
-      term2 = coefb(1,4) + coefb(2,4)*dtx * &
-                     (1.0_rk8+c2(4)*dtx              * &
-                     (1.0_rk8+c3(4)*dtx))
-      term3 = coefd(1,4) + coefd(2,4)*dtx * &
-                     (1.0_rk8+c4(4)*dtx              * &
-                     (1.0_rk8+c5(4)*dtx))
-      term4 = coefa(1,4) + coefa(2,4)*dty * &
-                     (1.0_rk8+c6(4)*dty)
-      term5 = coefc(1,4) + coefc(2,4)*dty * &
-                     (1.0_rk8+c7(4)*dty)
-      t1t4 = term1*term4
-      t2t5 = term2*term5
-      a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
-      rsum = exp(-a*(sqrtu+fwku))
-      abso2 = (1.0_rk8-rsum)*term3
-      ! trab7(n) = rsum
-      !
-      ! Line transmission in 800-1000 and 1000-1200 cm-1 intervals
-      !
-      phi = exp(a1(1)*dtyp15+a2(1)*dtyp15sq)
-      psi = exp(b1(1)*dtyp15+b2(1)*dtyp15sq)
-      ubar = dw*phi*winpl*1.66_rk8*r80257
-      pbar = pnew*(psi/phi)
-      cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
-      g2 = 1.0_rk8 + ubar*4.0_rk8*st(1)*cf812/pbar
-      g4 = realk(1)*pbar*r2st(1)*(sqrt(g2)-1.0_rk8)
-      trline1 = exp(-g4)
-      phi = exp(a1(2)*dtyp15+a2(2)*dtyp15sq)
-      psi = exp(b1(2)*dtyp15+b2(2)*dtyp15sq)
-      ubar = dw*phi*winpl*1.66_rk8*r80257
-      pbar = pnew*(psi/phi)
-      cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
-      g2 = 1.0_rk8 + ubar*4.0_rk8*st(2)*cf812/pbar
-      g4 = realk(2)*pbar*r2st(2)*(sqrt(g2)-1.0_rk8)
-      trline2 = exp(-g4)
+      if ( lh2otab ) then
+        !
+        ! CAM water vapour tables, no Hulst-Curtis-Godson scaling
+        !
+        tpcl = min(max(tbar,min_tp_h2o),max_tp_h2o)
+        qpath = max(dw*egravgts/abs(dpnm),minqpath)
+        rhpath = h2orh(qpath,tpcl,pnew*stdp)
+        call h2otabnxt(ux,pnew,tpcl,temh2o,rhpath,abso1,abso3)
+        abso2 = 0.0_rk8
+      else
+        dtyp15 = dty + 15.0_rk8
+        dtyp15sq = dtyp15**2
+        dtz = dtx - 50.0_rk8
+        dtp = dty - 50.0_rk8
+        !
+        ! abso1     0 -  800 cm-1   h2o rotation band
+        !
+        a11 = 0.44_rk8 + 3.380e-4_rk8*dtz - 1.520e-6_rk8*dtz*dtz
+        a31 = 1.05_rk8 - 6.000e-3_rk8*dtp + 3.000e-6_rk8*dtp*dtp
+        a21 = 1.00_rk8 + 1.717e-3_rk8*dtz - 1.133e-5_rk8*dtz*dtz
+        a22 = 1.00_rk8 + 4.443e-3_rk8*dtp + 2.750e-5_rk8*dtp*dtp
+        a23 = 1.00_rk8 + 3.600_rk8*sqrtu
+        corfac = a31*(a11+((2.0_rk8*a21*a22)/a23))
+        term1 = coefe(1,2) + coefe(2,2)*dtx * &
+                       (1.0_rk8+c1(2)*dtx)
+        term2 = coefb(1,2) + coefb(2,2)*dtx * &
+                       (1.0_rk8+c2(2)*dtx              * &
+                       (1.0_rk8+c3(2)*dtx))
+        term3 = coefd(1,2) + coefd(2,2)*dtx * &
+                       (1.0_rk8+c4(2)*dtx              * &
+                       (1.0_rk8+c5(2)*dtx))
+        term4 = coefa(1,2) + coefa(2,2)*dty * &
+                       (1.0_rk8+c6(2)*dty)
+        term5 = coefc(1,2) + coefc(2,2)*dty * &
+                       (1.0_rk8+c7(2)*dty)
+        t1t4 = term1*term4
+        t2t5 = term2*term5
+        a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
+        rsum = exp(-a*(sqrtu+fwku))
+        abso1 = (1.0_rk8-rsum)*term3
+        ! trab1(n) = rsum
+        !
+        ! abso2  1200 - 2200 cm-1   h2o vibration-rotation band
+        !
+        a41 = 1.75_rk8 - 3.960e-3_rk8*dtz
+        a51 = 1.00_rk8 + 1.3_rk8*sqrtu
+        a61 = 1.00_rk8 + 1.250e-3_rk8*dtp + 6.250e-5_rk8*dtp*dtp
+        corfac = 0.29_rk8*(1.0_rk8+a41/a51)*a61
+        term1 = coefe(1,4) + coefe(2,4)*dtx * &
+                       (1.0_rk8+c1(4)*dtx)
+        term2 = coefb(1,4) + coefb(2,4)*dtx * &
+                       (1.0_rk8+c2(4)*dtx              * &
+                       (1.0_rk8+c3(4)*dtx))
+        term3 = coefd(1,4) + coefd(2,4)*dtx * &
+                       (1.0_rk8+c4(4)*dtx              * &
+                       (1.0_rk8+c5(4)*dtx))
+        term4 = coefa(1,4) + coefa(2,4)*dty * &
+                       (1.0_rk8+c6(4)*dty)
+        term5 = coefc(1,4) + coefc(2,4)*dty * &
+                       (1.0_rk8+c7(4)*dty)
+        t1t4 = term1*term4
+        t2t5 = term2*term5
+        a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrtu*corfac)
+        rsum = exp(-a*(sqrtu+fwku))
+        abso2 = (1.0_rk8-rsum)*term3
+        ! trab7(n) = rsum
+        !
+        ! Line transmission in 800-1000 and 1000-1200 cm-1 intervals
+        !
+        phi = exp(a1(1)*dtyp15+a2(1)*dtyp15sq)
+        psi = exp(b1(1)*dtyp15+b2(1)*dtyp15sq)
+        ubar = dw*phi*winpl*1.66_rk8*r80257
+        pbar = pnew*(psi/phi)
+        cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
+        g2 = 1.0_rk8 + ubar*4.0_rk8*st(1)*cf812/pbar
+        g4 = realk(1)*pbar*r2st(1)*(sqrt(g2)-1.0_rk8)
+        trline1 = exp(-g4)
+        phi = exp(a1(2)*dtyp15+a2(2)*dtyp15sq)
+        psi = exp(b1(2)*dtyp15+b2(2)*dtyp15sq)
+        ubar = dw*phi*winpl*1.66_rk8*r80257
+        pbar = pnew*(psi/phi)
+        cf812 = cfa1 + (1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8)
+        g2 = 1.0_rk8 + ubar*4.0_rk8*st(2)*cf812/pbar
+        g4 = realk(2)*pbar*r2st(2)*(sqrt(g2)-1.0_rk8)
+        trline2 = exp(-g4)
+      end if
       term7_1 = coefj(1,1)+coefj(2,1)*dty*(1.0_rk8+c16*dty)
       term8_1 = coefk(1,1)+coefk(2,1)*dty*(1.0_rk8+c17*dty)
       term7_2 = coefj(1,2)+coefj(2,2)*dty*(1.0_rk8+c26*dty)
@@ -2692,9 +3138,6 @@ module mod_rad_radiation
       k21 = term7_1 + term8_1/denom
       denom = 1.0_rk8 + (c28+c29*dtym10)*sqrtu
       k22 = term7_2 + term8_2/denom
-      term9 = coefi(1,2) + coefi(2,2)*dtx *     &
-                 (1.0_rk8+c19*dtx*(1.0_rk8+c21*dtx *   &
-                 (1.0_rk8+c23*dtx*(1.0_rk8+c25*dtx))))
       tr1 = exp(-(k21*(sqrtu+fc1*fwku)))
       tr2 = exp(-(k22*(sqrtu+fc1*fwku)))
       tr5 = exp(-((coefh(1,3)+coefh(2,3)*dtx)*uc1))
@@ -2703,14 +3146,21 @@ module mod_rad_radiation
       tr10 = tr2*tr6
       trab2 = 0.65_rk8*tr9 + 0.35_rk8*tr10
       th2o = tr10
-      trab4 = exp(-(coefg(1,3)+coefg(2,3)*dtx)*uc)
-      trab6 = exp(-(coefg(1,4)+coefg(2,4)*dtx)*uc)
-      term6 = coeff(1,2) + coeff(2,2)*dtx *  &
-                   (1.0_rk8+c9*dtx*(1.0_rk8+c11*dtx * &
-                   (1.0_rk8+c13*dtx*(1.0_rk8+c15*dtx))))
-      abso3 = term6*(1.0_rk8-trab4*0.5_rk8*trline2 - &
-                                trab6*0.5_rk8*trline1)
-      abso4 = term9*0.5_rk8*(tr1-tr9+tr2-tr10)
+      if ( lh2otab ) then
+        abso4 = 0.0_rk8
+      else
+        term9 = coefi(1,2) + coefi(2,2)*dtx *     &
+                   (1.0_rk8+c19*dtx*(1.0_rk8+c21*dtx *   &
+                   (1.0_rk8+c23*dtx*(1.0_rk8+c25*dtx))))
+        trab4 = exp(-(coefg(1,3)+coefg(2,3)*dtx)*uc)
+        trab6 = exp(-(coefg(1,4)+coefg(2,4)*dtx)*uc)
+        term6 = coeff(1,2) + coeff(2,2)*dtx *  &
+                     (1.0_rk8+c9*dtx*(1.0_rk8+c11*dtx * &
+                     (1.0_rk8+c13*dtx*(1.0_rk8+c15*dtx))))
+        abso3 = term6*(1.0_rk8-trab4*0.5_rk8*trline2 - &
+                                  trab6*0.5_rk8*trline1)
+        abso4 = term9*0.5_rk8*(tr1-tr9+tr2-tr10)
+      end if
       !
       ! abso5  o3  9.6 micrometer (nu3 and nu1 bands)
       !
@@ -2883,7 +3333,7 @@ module mod_rad_radiation
                     plol,plh2o,plco2,ucfc11,ucfc12,un2o0,un2o1,bn2o0,bn2o1,&
                     uch4,bch4,uco211,uco212,uco213,uco221,uco222,uco223,   &
                     uptype,wh2op,s2c,s2t,emplnk,co2t,co2em,co2eml,h2otr,   &
-                    emsgastot)
+                    emsgastot,tcg,plh2ob,wb)
     implicit none
     integer(ik4), intent(in) :: n1, n2
     real(rk8), dimension(kzp1,n1:n2), intent(in) :: pnm
@@ -2906,6 +3356,8 @@ module mod_rad_radiation
     real(rk8), dimension(kzp1,n1:n2), intent(out) :: co2t, co2em, co2eml
     real(rk8), dimension(kzp1,n1:n2), intent(out) :: h2otr
     real(rk8), dimension(kzp1,n1:n2), intent(out) :: emsgastot
+    real(rk8), dimension(kzp1,n1:n2), intent(in) :: tcg
+    real(rk8), dimension(2,kzp1,n1:n2), intent(in) :: plh2ob, wb
     !
     ! iband   - H2o band index
     !
@@ -3043,6 +3495,8 @@ module mod_rad_radiation
                  dtp, dtz, pnew, rsum, uc, uc1, ux, troco2,     &
                  tco2, to3, th2o, emstrc, h2oems, co2ems, o3ems, &
                  xsum, dtx, dty, co2plk
+    real(rk8) :: tpcl, rhpath, qpath, ub1, ub2, pnewb1, pnewb2, uch2o
+    real(rk8) :: emnw, emw
     real(rk8), dimension(4) :: term1, term2, term3, term4, term5
     real(rk8), dimension(4) :: emis
     real(rk8) :: term6, term9
@@ -3093,92 +3547,116 @@ module mod_rad_radiation
         !
         uc1 = (s2c(k,n)+1.7e-3_rk8*plh2o(k,n)) * &
               (1.0_rk8+2.0_rk8*s2c(k,n))/(1.0_rk8+15.0_rk8*s2c(k,n))
-        tpathe = s2t(k,n)/plh2o(k,n)
-        dtx = tplnke(n) - 250.0_rk8
-        dty = tpathe - 250.0_rk8
-        dtz = dtx - 50.0_rk8
-        dtp = dty - 50.0_rk8
-        !
-        ! emis(1)     0 -  800 cm-1   rotation band
-        !
-        do iband = 1, 3, 2
-          term1(iband) = coefe(1,iband) + coefe(2,iband)*dtx *   &
-                         (1.0_rk8+c1(iband)*dtx)
-          term2(iband) = coefb(1,iband) + coefb(2,iband)*dtx *   &
-                         (1.0_rk8+c2(iband)*dtx*(1.0_rk8+c3(iband)*dtx))
-          term3(iband) = coefd(1,iband) + coefd(2,iband)*dtx *   &
-                         (1.0_rk8+c4(iband)*dtx*(1.0_rk8+c5(iband)*dtx))
-          term4(iband) = coefa(1,iband) + coefa(2,iband)*dty *   &
-                         (1.0_rk8+c6(iband)*dty)
-          term5(iband) = coefc(1,iband) + coefc(2,iband)*dty *   &
-                         (1.0_rk8+c7(iband)*dty)
-        end do
-        a11 = 0.37_rk8 - 3.33e-5_rk8*dtz + 3.33e-6_rk8*dtz*dtz
-        a31 = 1.07_rk8 - 1.00e-3_rk8*dtp + 1.475e-5_rk8*dtp*dtp
-        a21 = 1.3870_rk8 + 3.80e-3_rk8*dtz - 7.8e-6_rk8*dtz*dtz
-        a22 = 1.0_rk8 - 1.21e-3_rk8*dtp - 5.33e-6_rk8*dtp*dtp
-        a23 = 0.9_rk8 + 2.62_rk8*sqrt(ux)
-        corfac = a31*(a11+((a21*a22)/a23))
-        t1t4 = term1(1)*term4(1)
-        t2t5 = term2(1)*term5(1)
-        a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrt(ux)*corfac)
-        fwk = fwcoef + fwc1/(1.0_rk8+fwc2*ux)
-        rsum = exp(-a*(sqrt(ux)+fwk*ux))
-        emis(1) = (1.0_rk8-rsum)*term3(1)
-        ! trem1  = rsum
-        !
-        ! emis(2)  1200 - 2200 cm-1   vibration-rotation band
-        !
-        a41 = 1.75_rk8 - 3.96e-3_rk8*dtz
-        a51 = 1.00_rk8 + 1.3_rk8*sqrt(ux)
-        a61 = 1.00_rk8 + 1.25e-3_rk8*dtp + 6.25e-5_rk8*dtp*dtp
-        corfac = 0.3_rk8*(1.0_rk8+(a41)/(a51))*a61
-        t1t4 = term1(3)*term4(3)
-        t2t5 = term2(3)*term5(3)
-        a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrt(ux)*corfac)
-        fwk = fwcoef + fwc1/(1.0_rk8+fwc2*ux)
-        rsum = exp(-a*(sqrt(ux)+fwk*ux))
-        emis(2) = (1.0_rk8-rsum)*term3(3)
-        ! trem7 = rsum
-        !
-        ! Line transmission in 800-1000 and 1000-1200 cm-1 intervals
-        !
-        ! emis(3)   800 - 1200 cm-1   window
-        !
-        do l = 1, 2
-          phi = a1(l)*(dty+15.0_rk8)+a2(l)*(dty+15.0_rk8)**2
-          psi = b1(l)*(dty+15.0_rk8)+b2(l)*(dty+15.0_rk8)**2
-          phi = exp(phi)
-          psi = exp(psi)
-          ubar = wh2op(k,n)*phi
-          ubar = (ubar*1.66_rk8)*r80257
-          pbar = pnew*(psi/phi)
-          cf812 = cfa1 + ((1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8))
-          g1 = (realk(l)*pbar)/(2.0_rk8*st(l))
-          g2 = 1.0_rk8 + (ubar*4.0_rk8*st(l)*cf812)/pbar
-          g3 = sqrt(g2) - 1.0_rk8
-          g4 = g1*g3
-          trline(l) = exp(-g4)
-        end do
-        term6 = coeff(1,1) + coeff(2,1)*dtx *     &
-                (1.0_rk8+c8*dtx*(1.0_rk8+c10*dtx *    &
-                (1.0_rk8+c12*dtx*(1.0_rk8+c14*dtx))))
-        term7(1) = coefj(1,1)+coefj(2,1)*dty*(1.0_rk8+c16*dty)
-        term8(1) = coefk(1,1)+coefk(2,1)*dty*(1.0_rk8+c17*dty)
-        term7(2) = coefj(1,2)+coefj(2,2)*dty*(1.0_rk8+c26*dty)
-        term8(2) = coefk(1,2)+coefk(2,2)*dty*(1.0_rk8+c27*dty)
-        trem4 = exp(-(coefg(1,1)+coefg(2,1)*dtx)*uc)*trline(2)
-        trem6 = exp(-(coefg(1,2)+coefg(2,2)*dtx)*uc)*trline(1)
-        emis(3) = term6*(1.0_rk8-trem4*0.5_rk8-trem6*0.5_rk8)
-        !
-        ! emis(4)   500 -  800 cm-1   rotation band overlap with co2
-        !
+        if ( lh2otab ) then
+          !
+          ! CAM water vapour tables (non window and window bands; the
+          ! 500-800 cm-1 overlap is in the non window band)
+          !
+          tpathe = tcg(k,n)/wh2op(k,n)
+          dtx = tplnke(n) - 250.0_rk8
+          dty = tpathe - 250.0_rk8
+          tpcl = min(max(tpathe,min_tp_h2o),max_tp_h2o)
+          qpath = max(wh2op(k,n)*egravgts/pnm(k,n),minqpath)
+          rhpath = h2orh(qpath,tpcl,pnew*stdp)
+          ub1 = plh2ob(1,k,n)/hcgpsi(tpcl,1)
+          ub2 = plh2ob(2,k,n)/hcgpsi(tpcl,2)
+          pnewb1 = ub1/wb(1,k,n)*hcgphi(tpcl,1)
+          pnewb2 = ub2/wb(2,k,n)*hcgphi(tpcl,2)
+          uch2o = (s2c(k,n)*ep2)/(qpath*fh2oself(tpcl))
+          call h2otab(.true.,ub1,ub2,pnewb1,pnewb2,uch2o,tpcl, &
+                      tplnke(n),rhpath,emnw,emw)
+          term7(1) = coefj(1,1)+coefj(2,1)*dty*(1.0_rk8+c16*dty)
+          term8(1) = coefk(1,1)+coefk(2,1)*dty*(1.0_rk8+c17*dty)
+          term7(2) = coefj(1,2)+coefj(2,2)*dty*(1.0_rk8+c26*dty)
+          term8(2) = coefk(1,2)+coefk(2,2)*dty*(1.0_rk8+c27*dty)
+        else
+          tpathe = s2t(k,n)/plh2o(k,n)
+          dtx = tplnke(n) - 250.0_rk8
+          dty = tpathe - 250.0_rk8
+          dtz = dtx - 50.0_rk8
+          dtp = dty - 50.0_rk8
+          !
+          ! emis(1)     0 -  800 cm-1   rotation band
+          !
+          do iband = 1, 3, 2
+            term1(iband) = coefe(1,iband) + coefe(2,iband)*dtx *   &
+                           (1.0_rk8+c1(iband)*dtx)
+            term2(iband) = coefb(1,iband) + coefb(2,iband)*dtx *   &
+                           (1.0_rk8+c2(iband)*dtx*(1.0_rk8+c3(iband)*dtx))
+            term3(iband) = coefd(1,iband) + coefd(2,iband)*dtx *   &
+                           (1.0_rk8+c4(iband)*dtx*(1.0_rk8+c5(iband)*dtx))
+            term4(iband) = coefa(1,iband) + coefa(2,iband)*dty *   &
+                           (1.0_rk8+c6(iband)*dty)
+            term5(iband) = coefc(1,iband) + coefc(2,iband)*dty *   &
+                           (1.0_rk8+c7(iband)*dty)
+          end do
+          a11 = 0.37_rk8 - 3.33e-5_rk8*dtz + 3.33e-6_rk8*dtz*dtz
+          a31 = 1.07_rk8 - 1.00e-3_rk8*dtp + 1.475e-5_rk8*dtp*dtp
+          a21 = 1.3870_rk8 + 3.80e-3_rk8*dtz - 7.8e-6_rk8*dtz*dtz
+          a22 = 1.0_rk8 - 1.21e-3_rk8*dtp - 5.33e-6_rk8*dtp*dtp
+          a23 = 0.9_rk8 + 2.62_rk8*sqrt(ux)
+          corfac = a31*(a11+((a21*a22)/a23))
+          t1t4 = term1(1)*term4(1)
+          t2t5 = term2(1)*term5(1)
+          a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrt(ux)*corfac)
+          fwk = fwcoef + fwc1/(1.0_rk8+fwc2*ux)
+          rsum = exp(-a*(sqrt(ux)+fwk*ux))
+          emis(1) = (1.0_rk8-rsum)*term3(1)
+          ! trem1  = rsum
+          !
+          ! emis(2)  1200 - 2200 cm-1   vibration-rotation band
+          !
+          a41 = 1.75_rk8 - 3.96e-3_rk8*dtz
+          a51 = 1.00_rk8 + 1.3_rk8*sqrt(ux)
+          a61 = 1.00_rk8 + 1.25e-3_rk8*dtp + 6.25e-5_rk8*dtp*dtp
+          corfac = 0.3_rk8*(1.0_rk8+(a41)/(a51))*a61
+          t1t4 = term1(3)*term4(3)
+          t2t5 = term2(3)*term5(3)
+          a = t1t4 + t2t5/(1.0_rk8+t2t5*sqrt(ux)*corfac)
+          fwk = fwcoef + fwc1/(1.0_rk8+fwc2*ux)
+          rsum = exp(-a*(sqrt(ux)+fwk*ux))
+          emis(2) = (1.0_rk8-rsum)*term3(3)
+          ! trem7 = rsum
+          !
+          ! Line transmission in 800-1000 and 1000-1200 cm-1 intervals
+          !
+          ! emis(3)   800 - 1200 cm-1   window
+          !
+          do l = 1, 2
+            phi = a1(l)*(dty+15.0_rk8)+a2(l)*(dty+15.0_rk8)**2
+            psi = b1(l)*(dty+15.0_rk8)+b2(l)*(dty+15.0_rk8)**2
+            phi = exp(phi)
+            psi = exp(psi)
+            ubar = wh2op(k,n)*phi
+            ubar = (ubar*1.66_rk8)*r80257
+            pbar = pnew*(psi/phi)
+            cf812 = cfa1 + ((1.0_rk8-cfa1)/(1.0_rk8+ubar*pbar*10.0_rk8))
+            g1 = (realk(l)*pbar)/(2.0_rk8*st(l))
+            g2 = 1.0_rk8 + (ubar*4.0_rk8*st(l)*cf812)/pbar
+            g3 = sqrt(g2) - 1.0_rk8
+            g4 = g1*g3
+            trline(l) = exp(-g4)
+          end do
+          term6 = coeff(1,1) + coeff(2,1)*dtx *     &
+                  (1.0_rk8+c8*dtx*(1.0_rk8+c10*dtx *    &
+                  (1.0_rk8+c12*dtx*(1.0_rk8+c14*dtx))))
+          term7(1) = coefj(1,1)+coefj(2,1)*dty*(1.0_rk8+c16*dty)
+          term8(1) = coefk(1,1)+coefk(2,1)*dty*(1.0_rk8+c17*dty)
+          term7(2) = coefj(1,2)+coefj(2,2)*dty*(1.0_rk8+c26*dty)
+          term8(2) = coefk(1,2)+coefk(2,2)*dty*(1.0_rk8+c27*dty)
+          trem4 = exp(-(coefg(1,1)+coefg(2,1)*dtx)*uc)*trline(2)
+          trem6 = exp(-(coefg(1,2)+coefg(2,2)*dtx)*uc)*trline(1)
+          emis(3) = term6*(1.0_rk8-trem4*0.5_rk8-trem6*0.5_rk8)
+          !
+          ! emis(4)   500 -  800 cm-1   rotation band overlap with co2
+          !
+          term9 = coefi(1,1) + coefi(2,1)*dtx *  &
+                  (1.0_rk8+c18*dtx*(1.0_rk8+c20*dtx * &
+                  (1.0_rk8+c22*dtx*(1.0_rk8+c24*dtx))))
+        end if
         k21 = term7(1) + term8(1)/(1.0_rk8+(c30+c31*(dty-10.0_rk8) * &
                  (dty-10.0_rk8))*sqrt(ux))
         k22 = term7(2) + term8(2)/(1.0_rk8+(c28+c29*(dty-10.0_rk8))*sqrt(ux))
-        term9 = coefi(1,1) + coefi(2,1)*dtx *  &
-                (1.0_rk8+c18*dtx*(1.0_rk8+c20*dtx * &
-                (1.0_rk8+c22*dtx*(1.0_rk8+c24*dtx))))
         fwk = fwcoef + fwc1/(1.0_rk8+fwc2*ux)
         tr1 = exp(-(k21*(sqrt(ux)+fc1*fwk*ux)))
         tr2 = exp(-(k22*(sqrt(ux)+fc1*fwk*ux)))
@@ -3186,10 +3664,14 @@ module mod_rad_radiation
         tr4 = exp(-((coefh(1,2)+coefh(2,2)*dtx)*uc1))
         tr7 = tr1*tr3
         tr8 = tr2*tr4
-        emis(4) = term9*0.5_rk8*(tr1-tr7+tr2-tr8)
-        h2oems = emis(1) + emis(2) + emis(3) + emis(4)
         troco2 = 0.65_rk8*tr7 + 0.35_rk8*tr8
         th2o = tr8
+        if ( lh2otab ) then
+          h2oems = emnw + emw
+        else
+          emis(4) = term9*0.5_rk8*(tr1-tr7+tr2-tr8)
+          h2oems = emis(1) + emis(2) + emis(3) + emis(4)
+        end if
         ! trem2(n) = troco2
         !
         ! CO2 emissivity for 15 micron band system
@@ -4349,7 +4831,8 @@ module mod_rad_radiation
     real(rk8), dimension(kzp1,n1:n2) :: uco211, uco212, uco213
     real(rk8), dimension(kzp1,n1:n2) :: uco221, uco222, uco223
     real(rk8), dimension(kzp1,n1:n2) :: uptype, plol, plos
-    real(rk8), dimension(kzp1,n1:n2) :: tplnka, s2c, s2t, wh2op
+    real(rk8), dimension(kzp1,n1:n2) :: tplnka, s2c, s2t, wh2op, tcg
+    real(rk8), dimension(2,kzp1,n1:n2) :: plh2ob, wb
     real(rk8), dimension(kzp1,n1:n2) :: tint, tint4, tlayr, tlayr4
     real(rk8), dimension(n1:n2) :: tplnke
     real(rk8), dimension(nlwspi,kzp1,n1:n2) :: abplnk1, abplnk2
@@ -4357,7 +4840,8 @@ module mod_rad_radiation
     ! Temperatures and h2o path lengths
     !
     call radtpl(n1,n2,ts,tnm,pnm,h2ommr,pmln,piln,plh2o, &
-                tint,tint4,tlayr,tlayr4,tplnka,s2t,s2c,wh2op,tplnke)
+                tint,tint4,tlayr,tlayr4,tplnka,s2t,s2c,wh2op,tplnke, &
+                tcg,plh2ob,wb)
     !
     ! Compute ozone path lengths at frequency of a/e calculation.
     !
@@ -4380,7 +4864,7 @@ module mod_rad_radiation
                 plol,plh2o,plco2,ucfc11,ucfc12,un2o0,un2o1,bn2o0,    &
                 bn2o1,uch4,bch4,uco211,uco212,uco213,uco221,uco222,  &
                 uco223,uptype,wh2op,s2c,s2t,emplnk,co2t,co2em,co2eml,&
-                h2otr,emsgastot)
+                h2otr,emsgastot,tcg,plh2ob,wb)
     !
     ! Compute total absorptivity:
     !
@@ -4388,7 +4872,7 @@ module mod_rad_radiation
                 co2pth,tplnka,s2c,s2t,wh2op,h2otr,co2t,plco2,plh2o,  &
                 plol,plos,abplnk1,abplnk2,ucfc11,ucfc12,un2o0,un2o1, &
                 bn2o0,bn2o1,uch4,bch4,uco211,uco212,uco213,uco221,   &
-                uco222,uco223,uptype,absgasnxt,absgastot)
+                uco222,uco223,uptype,absgasnxt,absgastot,tcg,plh2ob,wb)
   end subroutine radabsems
 
   subroutine radclw(n1,n2,labsem,ts,emiss,tnm,h2ommr,co2,  &
@@ -4434,7 +4918,8 @@ module mod_rad_radiation
     real(rk8), dimension(kzp1,n1:n2) :: wh2op
     ! s2c     - H2o cont amount
     ! s2t     - H2o cont temperature
-    real(rk8), dimension(kzp1,n1:n2) :: s2c, s2t
+    real(rk8), dimension(kzp1,n1:n2) :: s2c, s2t, tcg
+    real(rk8), dimension(2,kzp1,n1:n2) :: plh2ob, wb
     ! ful     - Total upwards longwave flux
     ! fsul    - Clear sky upwards longwave flux
     ! fdl     - Total downwards longwave flux
@@ -4503,7 +4988,8 @@ module mod_rad_radiation
     ! emissivity, as well as some h2o path lengths
     !
     call radtpl(n1,n2,ts,tnm,pnm,h2ommr,pmln,piln,plh2o, &
-                tint,tint4,tlayr,tlayr4,tplnka,s2t,s2c,wh2op,tplnke)
+                tint,tint4,tlayr,tlayr4,tplnka,s2t,s2c,wh2op,tplnke, &
+                tcg,plh2ob,wb)
     !
     ! do emissivity and absorptivity calculations
     ! only if abs/ems computation

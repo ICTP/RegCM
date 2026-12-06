@@ -468,6 +468,8 @@ module mod_runparams
   ! Cloud control parameters
 
   logical, public :: lsrfhack    ! Surface radiation hack
+  ! CCM water vapour long wave from the CAM tables
+  logical, public :: ccm_h2otab
   logical, public :: larcticcorr ! Vavrus and Valiser Arctic correction
   real(rkx), public :: rhmin     ! Minimum value for relative humidity
   real(rkx), public :: rhmax     ! Maximum value for relative humidity

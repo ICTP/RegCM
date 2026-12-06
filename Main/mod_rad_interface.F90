@@ -16,8 +16,8 @@
 module mod_rad_interface
 
   use mod_intkinds, only : ik4
-  use mod_dynparam, only : ici1, ici2, idynamic, jci1, jci2, kz, kzp1, &
-    mo_lcap, mo_ztop, myid, nspi, ptop
+  use mod_dynparam, only : ici1, ici2, idynamic, inpglob, jci1, jci2, kz, &
+    kzp1, mo_lcap, mo_ztop, myid, nspi, pthsep, ptop
   use mod_constants, only : d_10, d_r1000
   use mod_stdio, only : stdout
   use mod_mppparam, only : italk
@@ -25,8 +25,8 @@ module mod_rad_interface
     operator(-), operator(/=), operator(<), operator(<=), operator(==), &
     operator(>), operator(>=)
   use mod_memutil, only : assignpnt, getmem
-  use mod_runparams, only : ichem, iclimaaer, icosp, irrtm, rrtm_extend, &
-    scenario
+  use mod_runparams, only : ccm_h2otab, ichem, iclimaaer, icosp, irrtm, &
+    rrtm_extend, scenario
   use mod_regcm_types, only : exp_data3d, mod_2_rad, rad_2_mod
   use mod_ipcc_scenario, only : set_scenario
   use mod_stdatm, only : n_hreflev, n_hrehlev, n_prehlev, stdhlevf, stdhlevh, &
@@ -35,6 +35,7 @@ module mod_rad_interface
     kclimf, kclimh, ktf, kth, o3prof, taucldsp
   use mod_rad_colmod3, only : allocate_mod_rad_colmod3, colmod3
   use mod_rad_colmod3, only : colmod3_tables
+  use mod_rad_radiation, only : radae_init
   use mod_rrtmg_driver, only : allocate_mod_rad_rrtmg, rrtmg_driver
   use mod_rad_o3blk, only : allocate_mod_rad_o3blk, o3data
   use mod_rad_o3blk, only : read_o3data, close_o3data
@@ -208,6 +209,14 @@ module mod_rad_interface
     call assignpnt(flwd,r2m%flwd)
     call assignpnt(totcf,r2m%totcf)
     call assignpnt(heatrt,r2m%heatrt)
+    !
+    ! CCM water vapour long wave from the CAM tables (before the
+    ! absorptivity/emissivity tables are rebuilt on restart)
+    !
+    if ( irrtm == 0 .and. ccm_h2otab ) then
+      call radae_init(trim(inpglob)//pthsep//'CCM'//pthsep// &
+                      'abs_ems_factors_fastvx.c030508.nc')
+    end if
   end subroutine init_radiation
   !
   ! On restart, rebuild the absorptivity/emissivity tables of the CCM

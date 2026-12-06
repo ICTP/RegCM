@@ -123,6 +123,21 @@ directory downloaded above.  Runs driven by reanalysis for the period
 from Fabien Solmon, who has promised to extend the coverage from 2020
 onward.
 
+\section{CCM Radiation Water Vapour Tables}
+\label{ccmh2odata}
+
+The CCM radiation scheme with \verb=ccm_h2otab= enabled reads the CAM
+water vapour longwave absorptivity and emissivity tables:
+
+\begin{Verbatim}
+$> cd $REGCM_GLOBEDAT
+$> mkdir CCM
+$> cd CCM
+$> curl -o abs_ems_factors_fastvx.c030508.nc \
+    ${ICTP_DATASITE}/CCM/abs_ems_factors_fastvx.c030508.nc
+$> cd $REGCM_GLOBEDAT
+\end{Verbatim}
+
 \section{CLM 4.5 Dataset}
 \label{clm45data}
 
