@@ -1134,11 +1134,10 @@ The thermal infrared component uses the broadband absorptivity and
 emissivity formulation of \cite{Kiehl_96} for \ce{H_2O}, \ce{CO_2},
 \ce{O_3}, \ce{CH_4}, \ce{N_2O} and the CFCs.  The absorptivities and
 emissivities are evaluated at the interval \texttt{dtabem} and stored
-between evaluations.  By default the water vapour bands use the CCM3
-polynomial fits.  With \texttt{ccm\_h2otab} the water vapour
-absorptivity and emissivity come instead from the look-up tables of CAM
-\citep{Collins_02,Collins_04}, refitted to HITRAN 2000 and the CKD 2.4
-continuum.  The tables have two bands, 0--800 plus 1200--2200~cm$^{-1}$
+between evaluations.  The water vapour absorptivity and emissivity come
+from the look-up tables of CAM \citep{Collins_02,Collins_04}, refitted
+to HITRAN 2000 and the CKD 2.4 continuum (\texttt{ccm\_h2otab}, the
+default; when false the original CCM3 polynomial fits are used).  The tables have two bands, 0--800 plus 1200--2200~cm$^{-1}$
 and the 800--1200~cm$^{-1}$ window.  They are functions of the pressure
 and the path temperature (Hulst--Curtis--Godson scaled), the water vapour
 path, the emission temperature and the path relative humidity.  In

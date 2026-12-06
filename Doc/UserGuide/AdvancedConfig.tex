@@ -784,11 +784,11 @@ cumulus schemes and the SUBEX microphysics are no longer available.
  radiation_scheme = 'ccm', ! Radiation scheme
                         !   'ccm'   => CCM3 radiation (NCAR CCSM)
                         !   'rrtmg' => RRTMG
- ccm_h2otab = .false.,  ! CCM radiation only: water vapour long wave
+ ccm_h2otab = .true.,   ! CCM radiation only: water vapour long wave
                         ! absorptivity and emissivity from the CAM look-up
-                        ! tables (Collins et al. 2002) instead of the CCM3
-                        ! fits. Reads CCM/abs_ems_factors_fastvx.c030508.nc
-                        ! in inpglob
+                        ! tables (Collins et al. 2002), read from
+                        ! CCM/abs_ems_factors_fastvx.c030508.nc in inpglob.
+                        ! .false. uses the original CCM3 fits (no file)
  iclimao3 =          0, ! Use O3 climatic dataset from SPARC CMIP5
  iclimaaer =         0, ! Prescribed (non interactive) aerosol affecting the
                         ! radiation schemes when ichem = 0. The model must

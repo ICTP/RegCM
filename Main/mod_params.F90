@@ -402,7 +402,7 @@ module mod_params
 #endif
     icldmstrat = 0
     radiation_scheme = 'ccm'
-    ccm_h2otab = .false.
+    ccm_h2otab = .true.
     islab_ocean = 0
     iclimao3 = 0
     iclimaaer = 0
