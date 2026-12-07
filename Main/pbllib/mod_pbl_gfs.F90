@@ -546,7 +546,7 @@ module mod_pbl_gfs
           end if
           hpbl(i) = zl(i,k-1) + rbint*(zl(i,k)-zl(i,k-1))
           if ( hpbl(i) < zi(i,kpbl(i)) ) kpbl(i) = kpbl(i) - 1
-          if ( kpbl(i) >= 1 ) pblflg(i) = .false.
+          if ( kpbl(i) <= 1 ) pblflg(i) = .false.
         end if
       end do
       ! Look for stratocumulus
