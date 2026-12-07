@@ -2577,9 +2577,13 @@ for each species $x$ is:
 
 where $S_x$ collects all microphysical source and sink terms and the second
 term is sedimentation at the species-dependent terminal fall speed $V_x$.
-Cloud liquid does not sediment and snow falls at the fixed
-$V_{q_s} = 1.0$~m~s$^{-1}$. The ice fall speed is a function of the particle
-size, which is diagnosed from temperature and latitude. The rain fall speed
+Cloud liquid does not sediment. Snow falls at $V_{q_s} = 1.0$~m~s$^{-1}$
+at the surface air density, a value close to the observed speed of unrimed
+aggregates, which depends only weakly on their size
+\citep{Locatelli_74,Zawadzki_10}. The ice fall speed is a function of the
+particle size, which is diagnosed from temperature and latitude. Both are
+multiplied by the density correction $(\rho_0/\rho)^{0.4}$ of the rain
+below, as the drag is lower in thinner air. The rain fall speed
 is the mass weighted mean of the terminal velocity
 $v(D) = 9.65 - 10.3\,e^{-0.6D}$~m~s$^{-1}$ ($D$ in mm) of
 \citet{Atlas_73} over the exponential drop size distribution of

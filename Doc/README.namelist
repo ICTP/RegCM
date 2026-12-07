@@ -616,7 +616,8 @@
                             ! => 2 Khairoutdinov and Kogan (2000)
                             ! => 3 Kessler (1969)
                             ! => 4 Sundqvist
- vfqs = 1.0,                ! Snow fall speed (default is 1 m/s)
+ vfqs = 1.0,                ! Snow fall speed at the surface air density
+                            ! (default is 1 m/s, NoTo)
  vfqi = 1.0,                ! Factor on the ice fall speed (temperature
                             ! and latitude dependent, NoTo)
  auto_rate_khair = 0.355,   ! Autoconversion coefficient for kautoconv=2

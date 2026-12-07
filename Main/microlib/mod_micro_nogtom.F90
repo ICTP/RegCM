@@ -332,10 +332,11 @@ module mod_micro_nogtom
     ! Set the fall velocities
     vqx(iqqv) = d_zero ! * sqrt(QX(JL,JK,IQV))
     vqx(iqql) = d_zero ! * sqrt(QX(JL,JK,IQL))
-    ! ice and rain: computed at every level (ice_fallspeed, rain_fallspeed)
+    ! ice, rain and snow: computed at every level (ice_fallspeed,
+    ! rain_fallspeed, vfqs with the air density correction)
     vqx(iqqi) = d_zero
     vqx(iqqr) = d_zero
-    vqx(iqqs) = vfqs
+    vqx(iqqs) = d_zero
 
     ! Set lfall: ice, rain and snow fall
     lfall(:) = .false.
@@ -413,7 +414,7 @@ module mod_micro_nogtom
     real(rkx) :: dpmxdt, wtot, dtdiab, dtforc, &
                  qp, qsat, cond1, levap, leros
     real(rkx) :: qsmixv, ccover, lccover, rain, rainh
-    real(rkx) :: precip, cfpr, acrit
+    real(rkx) :: precip, cfpr, acrit, dfac
     logical :: lccn, lerror, ldetr, lconden, lactiv, locast
     logical :: ltkgt0, ltklt0, ltkgthomo, lcloud
 
@@ -667,7 +668,7 @@ module mod_micro_nogtom
       vqx(iqql) = d_zero
       vqx(iqqi) = d_zero
       vqx(iqqr) = d_zero
-      vqx(iqqs) = vfqs
+      vqx(iqqs) = d_zero
       pbot = pf(kzp1,j,i)
       covptot = d_zero
       covpclr = d_zero
@@ -919,7 +920,11 @@ module mod_micro_nogtom
           !
           !------------------------------------------------------------------
           lat = column_latitude(j,i)
-          vqx(iqqi) = vfqi*ice_fallspeed(tk,lat)
+          ! Ice and snow speeds hold for air at the surface: the drag is
+          ! lower in thinner air, (dens0/dens)**0.4 as for rain
+          dfac = (dens0/dens)**0.4_rkx
+          vqx(iqqi) = vfqi*ice_fallspeed(tk,lat)*dfac
+          vqx(iqqs) = vfqs*dfac
           ! Rain rate (mm/h) inside the precipitation cover of the
           ! level above, where the rain comes from
           precip = max(rainp,d_zero)*3600.0_rkx/max(covptot,rcovpmin)
