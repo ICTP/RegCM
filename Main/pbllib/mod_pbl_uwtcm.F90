@@ -1222,8 +1222,10 @@ module mod_pbl_uwtcm
       end do setbbls
     end if
     ! we should now have tops and bottoms for kpbconv layers
+    ! A surface based mixed layer reaches kz, the lowest turbulent
+    ! interface (the search down stops there).
     if ( kpbconv > 0 ) then
-      if ( kbot(kpbconv) == kz+1 ) then
+      if ( kbot(kpbconv) == kz ) then
         kmix2dx = ktop(kpbconv)
         pblx = zqx(kmix2dx)
       else

@@ -485,7 +485,7 @@ module mod_pbl_gfs
       end do
       ! Compute similarity parameters
       do i = 1, im
-        sflux = heat(i) + evap(i)*ep1*theta(i,1)*rrho(i)
+        sflux = heat(i) + evap(i)*ep1*theta(i,1)
         if ( sfcflg(i) .and. sflux > d_zero ) then
           hol = max(rbsoil(i)*fm(i)*fm(i)/fh(i),rimin)
           hol = min(hol,-zfmin)
