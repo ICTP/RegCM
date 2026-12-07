@@ -3040,6 +3040,8 @@ module mod_clm_urban
     real(rk8) :: dth(lbl:ubl)
     ! diff of humidity between ref. height and surface
     real(rk8) :: dqh(lbl:ubl)
+    ! Temperature and humidity differences for one canyon surface.
+    real(rk8) :: dth_surface, dqh_surface
     ! reference height "minus" zero displacement height (m)
     real(rk8) :: zldis(lbl:ubl)
     ! wind speed including the stablity effect (m/s)
@@ -3737,7 +3739,11 @@ module mod_clm_urban
 
     ! Determine fluxes from canyon surfaces
 
+#ifdef STDPAR
+    do concurrent ( f = 1:num_urbanp ) local(p,c,g,l,dth_surface,dqh_surface)
+#else
     do concurrent ( f = 1:num_urbanp )
+#endif
       p = filter_urbanp(f)
       c = pcolumn(p)
       g = pgridcell(p)
@@ -3796,30 +3802,30 @@ module mod_clm_urban
       tauy(p) = -forc_rho(g)*forc_v(g)/ramu(l)
 
       ! Use new canopy air temperature
-      dth(l) = taf(l) - t_grnd(c)
+      dth_surface = taf(l) - t_grnd(c)
 
       if (ctype(c) == icol_roof) then
-        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_roof(l)*dth(l)
+        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_roof(l)*dth_surface
         eflx_sh_snow(p)  = 0._rk8
         eflx_sh_soil(p)  = 0._rk8
         eflx_sh_h2osfc(p)= 0._rk8
       else if (ctype(c) == icol_road_perv) then
-        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_road_perv(l)*dth(l)
+        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_road_perv(l)*dth_surface
         eflx_sh_snow(p)  = 0._rk8
         eflx_sh_soil(p)  = 0._rk8
         eflx_sh_h2osfc(p)= 0._rk8
       else if (ctype(c) == icol_road_imperv) then
-        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_road_imperv(l)*dth(l)
+        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_road_imperv(l)*dth_surface
         eflx_sh_snow(p)  = 0._rk8
         eflx_sh_soil(p)  = 0._rk8
         eflx_sh_h2osfc(p)= 0._rk8
       else if (ctype(c) == icol_sunwall) then
-        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_sunwall(l)*dth(l)
+        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_sunwall(l)*dth_surface
         eflx_sh_snow(p)  = 0._rk8
         eflx_sh_soil(p)  = 0._rk8
         eflx_sh_h2osfc(p)= 0._rk8
       else if (ctype(c) == icol_shadewall) then
-        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_shadewall(l)*dth(l)
+        eflx_sh_grnd(p)  = -forc_rho(g)*cpair*wtus_shadewall(l)*dth_surface
         eflx_sh_snow(p)  = 0._rk8
         eflx_sh_soil(p)  = 0._rk8
         eflx_sh_h2osfc(p)= 0._rk8
@@ -3828,25 +3834,25 @@ module mod_clm_urban
       eflx_sh_tot(p)   = eflx_sh_grnd(p)
       eflx_sh_tot_u(p) = eflx_sh_tot(p)
 
-      dqh(l) = qaf(l) - qg(c)
+      dqh_surface = qaf(l) - qg(c)
 
       if (ctype(c) == icol_roof) then
-        qflx_evap_soi(p) = -forc_rho(g)*wtuq_roof(l)*dqh(l)
+        qflx_evap_soi(p) = -forc_rho(g)*wtuq_roof(l)*dqh_surface
       else if (ctype(c) == icol_road_perv) then
         ! Evaporation assigned to soil term if dew or snow
         ! or if no liquid water available in soil column
-        if (dqh(l) > 0._rk8 .or. frac_sno(c) > 0._rk8 .or. &
+        if (dqh_surface > 0._rk8 .or. frac_sno(c) > 0._rk8 .or. &
             soilalpha_u(c) <= 0._rk8) then
-          qflx_evap_soi(p) = -forc_rho(g)*wtuq_road_perv(l)*dqh(l)
+          qflx_evap_soi(p) = -forc_rho(g)*wtuq_road_perv(l)*dqh_surface
           qflx_tran_veg(p) = 0._rk8
           ! Otherwise, evaporation assigned to transpiration term
         else
           qflx_evap_soi(p) = 0._rk8
-          qflx_tran_veg(p) = -forc_rho(g)*wtuq_road_perv(l)*dqh(l)
+          qflx_tran_veg(p) = -forc_rho(g)*wtuq_road_perv(l)*dqh_surface
         end if
         qflx_evap_veg(p) = qflx_tran_veg(p)
       else if (ctype(c) == icol_road_imperv) then
-        qflx_evap_soi(p) = -forc_rho(g)*wtuq_road_imperv(l)*dqh(l)
+        qflx_evap_soi(p) = -forc_rho(g)*wtuq_road_imperv(l)*dqh_surface
       else if (ctype(c) == icol_sunwall) then
         qflx_evap_soi(p) = 0._rk8
       else if (ctype(c) == icol_shadewall) then
@@ -3854,8 +3860,8 @@ module mod_clm_urban
       end if
 
       ! SCALED sensible and latent heat flux for error check
-      eflx_sh_grnd_scale(p)  = -forc_rho(g)*cpair*wtus(c)*dth(l)
-      qflx_evap_soi_scale(p) = -forc_rho(g)*wtuq(c)*dqh(l)
+      eflx_sh_grnd_scale(p)  = -forc_rho(g)*cpair*wtus(c)*dth_surface
+      qflx_evap_soi_scale(p) = -forc_rho(g)*wtuq(c)*dqh_surface
 
     end do
 

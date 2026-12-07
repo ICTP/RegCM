@@ -18,7 +18,15 @@ module mod_clm_canopyfluxes
                     isecspday, degpsec, tfrz, c14ratio
   use mod_clm_qsat, only : QSat
   use mod_clm_initimeconst, only : daylength
-  use mod_clm_frictionvelocity, only : FrictionVelocity_async, MoninObukIni
+  use mod_clm_frictionvelocity, only : MoninObukIni
+#ifdef STDPAR
+  ! The caller waits immediately, so use the synchronous Stdpar kernel.
+  use mod_clm_frictionvelocity, only : &
+    CanopyFrictionVelocity => FrictionVelocity
+#else
+  use mod_clm_frictionvelocity, only : &
+    CanopyFrictionVelocity => FrictionVelocity_async
+#endif
   use mod_clm_pftvarcon, only : nbrdlf_dcd_tmp_shrub, irrigated
   use mod_clm_pftvarcon, only : nsoybean, nsoybeanirrig, npcropmin, &
     nbrdlf_evr_trp_tree, nbrdlf_dcd_trp_tree
@@ -1093,7 +1101,7 @@ module mod_clm_canopyfluxes
      ! Determine friction velocity, and potential temperature and humidity
      ! profiles of the surface boundary layer
 
-     call FrictionVelocity_async (lbp, ubp, fn, filterp, &
+     call CanopyFrictionVelocity (lbp, ubp, fn, filterp, &
                             displa_loc, z0mv_loc, z0hv_loc, z0qv_loc, &
                             obu, itlef+1, ur, um, ustar, &
                             temp1, temp2, temp12m, temp22m, fm)
