@@ -616,10 +616,6 @@
                             ! => 2 Khairoutdinov and Kogan (2000)
                             ! => 3 Kessler (1969)
                             ! => 4 Sundqvist
- vfqs = 1.0,                ! Snow fall speed at the surface air density
-                            ! (default is 1 m/s, NoTo)
- vfqi = 1.0,                ! Factor on the ice fall speed (temperature
-                            ! and latitude dependent, NoTo)
  auto_rate_khair = 0.355,   ! Autoconversion coefficient for kautoconv=2
  auto_rate_kessl = 1.e-3,   ! Autoconversion coefficient for kautoconv=3
  auto_rate_klepi = 0.5e-3,  ! Autoconversion coefficient for kautoconv=1
@@ -667,8 +663,6 @@
  entp = 1.50,         ! Coefficient of mixing in the entrainment formulation
  sigd = 0.05,         ! Fractional area covered by unsaturated dndraft
  sigs = 0.12,         ! Fraction of precipitation falling outside of cloud
- omtrain = 50.0,      ! Fall speed of rain (Pa/s)
- omtsnow = 5.5,       ! Fall speed of snow (Pa/s)
  coeffr = 1.0,        ! Coefficient governing the rate of rain evaporation
  coeffs = 0.8,        ! Coefficient governing the rate of snow evaporation
  cu = 0.7,            ! Coefficient governing convective momentum transport

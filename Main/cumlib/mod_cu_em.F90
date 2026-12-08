@@ -27,7 +27,7 @@ module mod_cu_em
   use mod_memutil, only : getmem
   use mod_mppparam, only : bcast
   use mod_runparams, only : alphae, betae, coeffr, coeffs, cu,   &
-    damp, dtmax, entp, minorig, omtrain, omtsnow, tlcrit, iqc, iqi, iqv, &
+    damp, dtmax, entp, minorig, tlcrit, iqc, iqi, iqv, &
     ipptls, &
     ichem, ichcumtra, icup, dt
   use mod_runparams, only : elcrit_ocn, elcrit_lnd, epmax_ocn, epmax_lnd
@@ -56,6 +56,9 @@ module mod_cu_em
 
   real(rkx), parameter :: mincbmf = 1.0e-30_rkx
   real(rkx), parameter :: delt0 = 300.0_rkx
+  ! Fall speeds (Pa/s) of rain and snow
+  real(rkx), parameter :: omtrain = 50.0_rkx
+  real(rkx), parameter :: omtsnow = 5.5_rkx
 
   ! Latent heats
   real(rkx), parameter :: clq = 2500.0_rkx

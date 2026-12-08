@@ -53,8 +53,8 @@ module mod_params
     lmfcapebl, lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, lstand, lsync, minorig, &
     mixed_layer_depth, mo_dzita, moloch_do_test_1, moloch_do_test_2, &
-    namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, omtrain, &
-    omtsnow, q_rel_extrema, qcon, rad_sigma, radclimpath, &
+    namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, &
+    q_rel_extrema, qcon, rad_sigma, radclimpath, &
     rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, &
     rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, &
     rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
@@ -64,7 +64,7 @@ module mod_params
     sst_tweak, stability_enhance, stats, syncro_che, syncro_cpl, syncro_cum, &
     syncro_dbg, syncro_emi, syncro_rad, syncro_radfor, syncro_rep, &
     syncro_srf, t_extrema, temp_tend_maxval, temperature_tweak, tlcrit, twt, &
-    uoffc, upstream_mode, ustarmax, uvrotate, vfqi, vfqs, wind_tend_maxval, &
+    uoffc, upstream_mode, ustarmax, uvrotate, wind_tend_maxval, &
     year_offset, zhnew_fac, zita, zitah, zomax
 #if defined(CLM45) || defined(ECLM)
   use mod_runparams, only : rcm_megan_enabled
@@ -217,7 +217,7 @@ module mod_params
       iconvcf, lsrfhack, larcticcorr, cldinhom, rcrit, coef_ccn, abulk
 
     namelist /microparam/ stats, budget_compute, &
-      iautoconv, vfqs, vfqi, auto_rate_khair,            &
+      iautoconv, auto_rate_khair,                        &
       auto_rate_kessl, auto_rate_klepi, rkconv, skconv,  &
       rcovpmin, rpecons, rcldiff, rcldiffp
 
@@ -227,7 +227,7 @@ module mod_params
       grell_clwdet_shal, grell_entr_shal
 
     namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
-      entp, sigd, sigs, omtrain, omtsnow, coeffr, coeffs, cu,     &
+      entp, sigd, sigs, coeffr, coeffs, cu,                       &
       betae, dtmax, alphae, damp, epmax_ocn, epmax_lnd,           &
       istochastic
 
@@ -479,8 +479,6 @@ module mod_params
                   ! => 2 Khairoutdinov and Kogan (2000)
                   ! => 3 Kessler (1969)
                   ! => 4 Sundqvist
-    vfqs = 1.0_rkx
-    vfqi = 1.0_rkx
     auto_rate_khair = 0.355_rkx
     auto_rate_kessl = 1.e-3_rkx
     auto_rate_klepi = 0.5e-3_rkx
@@ -519,8 +517,6 @@ module mod_params
     entp = 0.50_rkx       ! Coefficient of mixing in the entrainment formulation
     sigd = 0.05_rkx       ! Fractional area covered by unsaturated dndraft
     sigs = 0.12_rkx       ! Fraction of precipitation falling outside of cloud
-    omtrain = 50.0_rkx    ! Fall speed of rain (P/s)
-    omtsnow = 5.5_rkx     ! Fall speed of snow (P/s)
     coeffr = 1.0_rkx      ! Coefficient governing the rate of rain evaporation
     coeffs = 0.8_rkx      ! Coefficient governing the rate of snow evaporation
     cu = 0.7_rkx          ! Coefficient governing convective momentum transport
@@ -1767,8 +1763,6 @@ module mod_params
       call bcast(stats)
       call bcast(budget_compute)
       call bcast(iautoconv)
-      call bcast(vfqs)
-      call bcast(vfqi)
       call bcast(auto_rate_khair)
       call bcast(auto_rate_kessl)
       call bcast(auto_rate_klepi)
@@ -1843,8 +1837,6 @@ module mod_params
       call bcast(entp)
       call bcast(sigd)
       call bcast(sigs)
-      call bcast(omtrain)
-      call bcast(omtsnow)
       call bcast(coeffr)
       call bcast(coeffs)
       call bcast(cu)
@@ -2867,8 +2859,6 @@ module mod_params
           '  Budget check                      : ', budget_compute
         write(stdout,'(a,i11)') &
           '  Autoconversion scheme             : ', iautoconv
-        write(stdout,'(a,f11.6)') '  Snow fall speed                   : ', vfqs
-        write(stdout,'(a,f11.6)') '  Ice fall speed factor             : ', vfqi
         write(stdout,'(a,f11.6)') &
           '  Autoconversion rate Khairoutdinov : ', auto_rate_khair
         write(stdout,'(a,es11.4)') &
@@ -2967,10 +2957,6 @@ module mod_params
         write(stdout,'(a,f11.6)') '  Entrainment Coefficient           : ',entp
         write(stdout,'(a,f11.6)') '  Fractional area of uns. downdraft : ',sigd
         write(stdout,'(a,f11.6)') '  Fraction of precip. outside cloud : ',sigs
-        write(stdout,'(a,f11.6)') &
-          '  Fall speed of rain                : ',omtrain
-        write(stdout,'(a,f11.6)') &
-          '  Fall speed of snow                : ',omtsnow
         write(stdout,'(a,f11.6)') &
           '  Rain evaporation coefficient      : ',coeffr
         write(stdout,'(a,f11.6)') &

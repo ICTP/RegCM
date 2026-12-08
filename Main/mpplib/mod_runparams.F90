@@ -309,8 +309,6 @@ module mod_runparams
   real(rkx), public :: elcrit_ocn
   real(rkx), public :: elcrit_lnd
   real(rkx), public :: entp
-  real(rkx), public :: omtrain
-  real(rkx), public :: omtsnow
   real(rkx), public :: sigd
   real(rkx), public :: sigs
   real(rkx), public :: tlcrit
@@ -510,9 +508,6 @@ module mod_runparams
   ! Super saturation option
   ! Choose the autoconversion paramaterization
   integer(ik4), public :: iautoconv
-  ! Fall speed values
-  real(rkx), public :: vfqs
-  real(rkx), public :: vfqi
   ! autoconversion values
   real(rkx), public :: auto_rate_khair
   real(rkx), public :: auto_rate_kessl

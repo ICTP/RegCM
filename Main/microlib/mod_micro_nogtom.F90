@@ -78,7 +78,6 @@ module mod_micro_nogtom
   use mod_runparams, only : auto_rate_khair, auto_rate_kessl, &
                              auto_rate_klepi, rcldiff, rcldiffp
   use mod_runparams, only : rkconv, skconv, rcovpmin, rpecons
-  use mod_runparams, only : vfqs, vfqi
   use mod_runparams, only : icldfrac
 
 #ifdef DEBUG
@@ -247,6 +246,15 @@ module mod_micro_nogtom
   ! (IFS RCLDIFF); the ice cloud uses the namelist rcldiffp
   real(rkx), parameter :: rcldiffl = 6.0e-6_rkx
   real(rkx), parameter :: maxsat  = 0.5_rkx
+  ! Detrained ice cloud spreads in anvils over a larger area than the
+  ! updraft condensate ratio gives (cover over in-cloud ice, tuned to
+  ! MODIS ice cloud fraction and ice water path): factor on the
+  ! detrained cover of the ice part of the detrained condensate
+  real(rkx), parameter :: rdetrice = 2.0_rkx
+  ! Snow fall speed (m/s) and factor on the ice fall speed, both for the
+  ! air density at the surface
+  real(rkx), parameter :: vfqs = 1.0_rkx
+  real(rkx), parameter :: vfqi = 1.0_rkx
 
   real(rkx), parameter :: dens0 = 1.225_rkx ! kg m-3
 
@@ -1079,12 +1087,14 @@ module mod_micro_nogtom
           ! Prognostic cloud fraction: convective sources and sinks
           !------------------------------------------------------------------
           ! Detrained cover (detrained condensate over the updraft
-          ! condensate, IFS cloudsc 3.2). The subsidence compensating the
-          ! convective mass flux moves the cover and the cloud liquid
-          ! (not the falling species) together: source from the layer
-          ! above, implicit sink to the layer below (IFS cloudsc 3.3).
+          ! condensate, IFS cloudsc 3.2, times rdetrice for the ice part).
+          ! The subsidence compensating the convective mass flux moves the
+          ! cover and the cloud liquid (not the falling species) together:
+          ! source from the layer above, implicit sink to the layer below
+          ! (IFS cloudsc 3.3).
           if ( lprogcf ) then
-            cfsola = cfsola + cfdetr(k,j,i)
+            cfsola = cfsola + cfdetr(k,j,i) * &
+                     (d_one + (rdetrice-d_one)*(d_one-qliq(k,j,i)))
             if ( k > 1 ) then
               smfa = max(cfmfc(k,j,i),d_zero)*dtgdp
               convsrce(iqql) = convsrce(iqql) + smfa*qlm1

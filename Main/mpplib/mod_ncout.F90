@@ -63,8 +63,8 @@ module mod_ncout
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, lmoistn2, &
     lsctop, lsrfhack, lstand, lsync, minorig, &
-    mixed_layer_depth, nhbet, nhxkd, nradfo, nsplit, nuk, omtrain, &
-    omtsnow, q_rel_extrema, &
+    mixed_layer_depth, nhbet, nhxkd, nradfo, nsplit, nuk, &
+    q_rel_extrema, &
     rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, &
     rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
@@ -74,7 +74,7 @@ module mod_ncout
     sigd_min, sigs, sigs_max, sigs_min, skconv, solar_tweak, &
     sst_restore_timescale, sst_tweak, stability_enhance, stats, t_extrema, &
     temp_tend_maxval, temperature_tweak, tlcrit, uoffc, upstream_mode, &
-    ustarmax, uvrotate, vfqi, vfqs, wind_tend_maxval, year_offset, &
+    ustarmax, uvrotate, wind_tend_maxval, year_offset, &
     zhnew_fac, zomax
   use mod_mppparam, only : grid_collect, iocpu, italk, ma, ncout_mpi_info
   use mod_ncstream_types, only : d_zero, dmissval, nc_output_stream, &
@@ -3883,10 +3883,6 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_integer('micro_autoconversion_option',iautoconv))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('micro_fall_speed_snow',vfqs))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('micro_fall_speed_ice_factor',vfqi))
-          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_autoconv_khair',auto_rate_khair))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_autoconv_kessl',auto_rate_kessl))
@@ -3954,10 +3950,6 @@ module mod_ncout
             ncattribute_real8('mit_fractional_area_unsaturated_downdraft',sigd))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('mit_fractional_precip_outside_cloud',sigs))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('mit_pressure_velocity_of_rain',omtrain))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('mit_pressure_velocity_of_snow',omtsnow))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('mit_rain_evaporation_coefficient',coeffr))
           call outstream_addatt(outstream(i)%ncout(j), &
