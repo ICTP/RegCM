@@ -110,7 +110,8 @@
 ! of the year of the case; GHG of the built in table of scenario
 ! (RCP4.5); built in ozone profile; no aerosol; clouds as cucloud and
 ! cldfrac of the model (convective cloud at most cu_cfmax(dxkm) overlapped
-! with the NoTo cloud, in cloud water times cldinhom, default 0.4);
+! with the NoTo cloud, in cloud water times cldinhom, default 0.4, the
+! ice part times cldinhom_ice, default cldinhom);
 ! surface albedo of the model ocean (iwhitecap =
 ! 0) or albland on land, emissivity 0.98 (ocean) or 0.96 (land), ground
 ! temperature the SST or the one of the boundary layer input. Its net
@@ -158,7 +159,8 @@ program scm_coupled
     jci2, jci2ga, jdi1, jdi2, kz, kzm1, kzm2, kzp1, kzp2, kzp3, kzp4, ntr, &
     sixteenth_dayspy, vernal_equinox
   use mod_runparams, only : auto_rate_kessl, auto_rate_khair, &
-    auto_rate_klepi, budget_compute, cldinhom, clfrcv, cu_cfmax, declin, &
+    auto_rate_klepi, budget_compute, cldinhom, cldinhom_ice, clfrcv, &
+    cu_cfmax, declin, &
     detrpen_lnd, &
     detrpen_ocn, dt, dtabem, dtcum, dtrad, dtsec, dx, dxsq, eccen, eccf, &
     entrdd, entrpen_lnd, entrpen_ocn, entshalp, iaerosol, &
@@ -302,7 +304,7 @@ program scm_coupled
     omfac, lgeos, ustarfix, ladvt, lcuforc, isplit, csplit, &
     iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
-    radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom
+    radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice
   namelist /rrtmparam/ inflgsw, iceflgsw, liqflgsw, inflglw, iceflglw, &
     liqflglw, icld, irng, imcica
   namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
@@ -400,6 +402,7 @@ program scm_coupled
   irng = 0
   irad = 1
   cldinhom = 0.4_rkx
+  cldinhom_ice = -1.0_rkx
   lradcmp = .false.
   radcmpfile = 'scm_radcmp.txt'
   dtrad = 1800.0_rkx
@@ -513,6 +516,7 @@ program scm_coupled
   else if ( command_argument_count( ) > 0 ) then
     call scm_error('cannot open '//trim(nmlfile))
   end if
+  if ( cldinhom_ice < d_zero ) cldinhom_ice = cldinhom
   nout = max(nout,1)
   icumulus = scheme_code('cumulus',cumulus,msg)
   if ( icumulus == unknown_scheme ) call scm_error(trim(msg))

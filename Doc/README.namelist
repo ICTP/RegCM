@@ -594,6 +594,8 @@
  cldinhom  = 0.4,     ! Factor on the in-cloud water seen by the radiation
                       ! (cloud inhomogeneity, Cahalan et al. 1994, plus
                       ! tuning to CERES/MODIS); 1.0 for homogeneous clouds
+ cldinhom_ice = -1.0, ! Same factor for the ice part of the cloud water;
+                      ! a negative value uses cldinhom
                       !--------------------- CCN PARAMETERS-------------------
  rcrit     = 13.5,    ! Mean critical radius ! 
  coef_ccn  = 2.5e+20, ! Coefficient determined by assuming a lognormal PMD

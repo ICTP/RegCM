@@ -22,8 +22,8 @@ module mod_params
     alphae, atwo, auto_rate_kessl, auto_rate_khair, auto_rate_klepi, &
     base_state_ts0, bdydate1, betae, bk, budget_compute, carb_aging_control, &
     ccm_h2otab, &
-    chechgact, chemsimtype, chtrname, ckh, cldinhom, clfrcv, coef_ccn, &
-    coeffr, coeffs, cpldt, cu, cu_cfmax, czero, damp, detrpen_lnd, &
+    chechgact, chemsimtype, chtrname, ckh, cldinhom, cldinhom_ice, clfrcv, &
+    coef_ccn, coeffr, coeffs, cpldt, cu, cu_cfmax, czero, damp, detrpen_lnd, &
     detrpen_ocn, diaghf, diaghfs, diffu_hgtf, do_parallel_netcdf_in, &
     do_parallel_netcdf_out, do_parallel_save, do_qflux_adj, do_restore_sst, &
     doing_restart, dsigma, dt, dt2, dtabem, dtau, dtbdys, dtcb, dtche, dtcum, &
@@ -214,7 +214,8 @@ module mod_params
 
     namelist /cldparam/ rhmax, rhmin, rh0oce, rh0land,  &
       kfac_shal, kfac_deep, k2_const, &
-      iconvcf, lsrfhack, larcticcorr, cldinhom, rcrit, coef_ccn, abulk
+      iconvcf, lsrfhack, larcticcorr, cldinhom, cldinhom_ice, rcrit, &
+      coef_ccn, abulk
 
     namelist /microparam/ stats, budget_compute, &
       iautoconv, auto_rate_khair,                        &
@@ -461,6 +462,7 @@ module mod_params
     lsrfhack  = .false.    ! Surface radiation hack
     larcticcorr = .true.   ! Vavrus and Waliser Arctic cloud correction
     cldinhom  = 0.4_rkx    ! Factor on the in-cloud water seen by radiation
+    cldinhom_ice = -1.0_rkx ! Same for the ice part, < 0 : as cldinhom
     rcrit     = 13.5_rkx   ! Mean critical radius
     coef_ccn  = 2.5e+20_rkx ! Coefficient determined by assuming a lognormal PMD
     abulk     = 0.9_rkx    ! Bulk activation ratio
@@ -935,6 +937,7 @@ module mod_params
         write(stdout,*) 'Read cldparam OK'
 #endif
       end if
+      if ( cldinhom_ice < d_zero ) cldinhom_ice = cldinhom
       if ( ipptls == 2 ) then
         rewind(ipunit)
         read (ipunit, nml=microparam, iostat=iretval, err=109)
@@ -1749,6 +1752,7 @@ module mod_params
     call bcast(rh0oce)
     call bcast(rh0land)
     call bcast(cldinhom)
+    call bcast(cldinhom_ice)
     call bcast(rcrit)
     call bcast(coef_ccn)
     call bcast(abulk)

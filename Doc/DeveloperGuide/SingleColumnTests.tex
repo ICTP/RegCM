@@ -350,7 +350,8 @@ RCP4.5, no data file), the ozone the built in profile of \code{o3data}
 \code{cucloud} and \code{cldfrac} of the model with a cumulus scheme:
 the convective cloud of Tiedtke, at most the
 grid spacing dependent maximum of the model (\code{cu\_cfmax}), overlapped with the NoTo cloud, with the in cloud water
-of both times \code{cldinhom} (0.4, namelist of the program). The surface albedo over the
+of both times \code{cldinhom} (0.4, namelist of the program), its ice part times
+\code{cldinhom\_ice} (default the same as \code{cldinhom}). The surface albedo over the
 ocean is the one of the model with \code{iwhitecap} = 0,
 $0.05/(\cos\zeta+0.15)$ for the direct and 0.08 for the diffuse
 radiation, over land \code{albland} (0.13); the emissivity is 0.98 over
@@ -370,7 +371,7 @@ The namelist has a \code{scmparam} group (\code{infile},
 \code{csplit}, \code{omfac},
 \code{iocnflux}, \code{izengrough}, \code{ocnsw}, \code{ocnlw},
 \code{lnoto}, \code{irad}, \code{dtrad}, \code{dtabem},
-\code{albland}, \code{cldinhom}, \code{scenario}, \code{rrtmdir} and
+\code{albland}, \code{cldinhom}, \code{cldinhom\_ice}, \code{scenario}, \code{rrtmdir} and
 the scheme names
 \code{pbl\_scheme}, \code{cumulus}, \code{microphysics},
 \code{cloud\_fraction}, \code{radiation\_scheme}) and the model groups

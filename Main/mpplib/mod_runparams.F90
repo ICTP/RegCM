@@ -165,6 +165,8 @@ module mod_runparams
   integer(ik4), public :: icldmstrat
   ! Factor on the in-cloud water seen by the radiation (inhomogeneity)
   real(rkx), public :: cldinhom
+  ! Factor on the in-cloud ice seen by the radiation (inhomogeneity)
+  real(rkx), public :: cldinhom_ice
   ! Aerosol effects
   real(rkx), public :: rcrit
   real(rkx), public :: coef_ccn

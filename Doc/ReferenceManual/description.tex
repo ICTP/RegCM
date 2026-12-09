@@ -2393,7 +2393,11 @@ both the shortwave and the longwave transfer
 \citep{Roeckner_03,Baeuml_02}. The default 0.4 is the factor of the
 thick convective clouds, which dominate the cloud radiative effects,
 and brings them close to CERES and the cloud optical depth and water
-paths close to MODIS.
+paths close to MODIS. The ice part of the in-cloud water can be given its
+own factor, \texttt{cldinhom\_ice} (by default the same as
+\texttt{cldinhom}): the radiation and the COSP simulators then see the
+liquid times \texttt{cldinhom} and the ice times \texttt{cldinhom\_ice},
+with the ice fraction of the layer recomputed from the two.
 The eight large-scale schemes, selected by the name given in brackets
 (internally the integer \texttt{icldfrac} from 0 to 7), are described
 below.\\
@@ -2574,7 +2578,8 @@ supplied to radiation is computed as a weighted combination of the
 grid-mean condensate $q_c$ (normalized by the large-scale cloud fraction)
 and a temperature-dependent parameterization for the convective part. The
 merged LWC is multiplied by \texttt{cldinhom} for the subgrid inhomogeneity
-of the cloud \citep{Cahalan_94,Baeuml_02}.
+of the cloud \citep{Cahalan_94,Baeuml_02}, its ice part by
+\texttt{cldinhom\_ice}.
 
 \subsection{Microphysics Schemes}
 

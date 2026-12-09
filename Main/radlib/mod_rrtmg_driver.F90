@@ -27,7 +27,7 @@ module mod_rrtmg_driver
     igh_co2, igh_n2o
   use mod_memutil, only : getmem
   use mod_rad_common, only : cloud_cdnc_so4, cloud_fice, cloud_layer, &
-    dge2rei, kclimf, kclimh, ktf, kth, o3prof
+    dge2rei, ice_inhom_ratio, kclimf, kclimh, ktf, kth, o3prof
   use mod_rad_tracer, only : trcmix
   use mod_rad_aerosol, only : aermmr, aeroppt, gtota3d, tauasc3d, tauxar3d, &
     tauxar3d_lw
@@ -616,7 +616,7 @@ module mod_rrtmg_driver
     integer(ik4), intent(in) :: iyear, imonth
     integer(ik4) :: i, j, k, kj, ns, n, itr, iso4
     real(rk8), parameter :: verynearone = 0.999999_rk8
-    real(rk8) :: cdnc, cwp, rho
+    real(rk8) :: cdnc, cwp, rho, rice
     real(rk8) :: tmp1l, tmp2l, tmp3l, tmp1i, tmp2i, tmp3i
     real(rk8) :: w1, w2, p1, p2
 !
@@ -1027,6 +1027,7 @@ module mod_rrtmg_driver
         if ( chtrname(itr) == 'SO4' ) iso4 = itr
       end do
     end if
+    rice = ice_inhom_ratio( )
     !
     ! The cloud seen by the radiation (cloud_layer, as the CCM scheme):
     ! cloud fraction, in cloud liquid and ice water paths (g/m2), ice
@@ -1044,7 +1045,7 @@ module mod_rrtmg_driver
           end if
           call cloud_layer(m2r%cldfrc(j,i,kj),m2r%cldlwc(j,i,kj), &
                            deltaz(n,k),tlay(n,k),ql1(n,k),qi1(n,k),   &
-                           ioro(n) == 1,dlat(n),cdnc,cldf(n,k),cwp,  &
+                           ioro(n) == 1,dlat(n),cdnc,rice,cldf(n,k),cwp, &
                            fice(n,k),rel(n,k),rei(n,k))
           ciwp(n,k) = cwp * fice(n,k)
           clwp(n,k) = cwp * (1.0_rk8 - fice(n,k))

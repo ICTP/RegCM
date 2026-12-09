@@ -18,6 +18,7 @@ module mod_rad_common
   use mod_intkinds, only : ik4
   use mod_realkinds, only : is_nan, rk4, rk8, rkx
   use mod_dynparam, only : nspi
+  use mod_runparams, only : cldinhom, cldinhom_ice
 
   implicit none
 
@@ -77,6 +78,19 @@ module mod_rad_common
   real(rk8), parameter :: dge2rei = 0.64952_rk8
 
   contains
+
+  !
+  ! Ratio of the inhomogeneity factors of ice and liquid: the in-cloud
+  ! water of the radiation (cldlwc) carries cldinhom, its ice part is
+  ! rescaled by this ratio in cloud_layer.
+  !
+  real(rk8) function ice_inhom_ratio( ) result(rice)
+    implicit none
+    rice = 1.0_rk8
+    if ( cldinhom > 0.0_rkx ) then
+      rice = real(cldinhom_ice/cldinhom,rk8)
+    end if
+  end function ice_inhom_ratio
 
   !
   ! Cloud optical properties shared by the radiation schemes (CCM and
@@ -183,17 +197,24 @@ module mod_rad_common
   ! The radii have filler values where the cloud fraction is at most
   ! lowcld.
   !
-  pure subroutine cloud_layer(cfr,cwc,dz,t,ql,qi,island,lat,cdnc, &
+  ! The in-cloud water cwc carries the inhomogeneity factor of the liquid
+  ! (cldinhom); rice = cldinhom_ice/cldinhom rescales its ice part.
+  pure subroutine cloud_layer(cfr,cwc,dz,t,ql,qi,island,lat,cdnc,rice, &
                               cf,cwp,fice,rel,rei)
 !$acc routine seq
     use mod_constants, only : lowcld
     implicit none
-    real(rk8), intent(in) :: cfr, cwc, dz, t, ql, qi, lat, cdnc
+    real(rk8), intent(in) :: cfr, cwc, dz, t, ql, qi, lat, cdnc, rice
     logical, intent(in) :: island
     real(rk8), intent(out) :: cf, cwp, fice, rel, rei
-    real(rk8) :: lwc
+    real(rk8) :: lwc, cwpi
     fice = cloud_fice(.true.,ql,qi,t)
     cwp = cwc*dz
+    if ( rice /= 1.0_rk8 .and. cwp > 0.0_rk8 ) then
+      cwpi = cwp*fice*rice
+      cwp = cwp*(1.0_rk8-fice) + cwpi
+      if ( cwp > 0.0_rk8 ) fice = cwpi/cwp
+    end if
     if ( cwp > cldwpmin ) then
       cf = cfr
     else
