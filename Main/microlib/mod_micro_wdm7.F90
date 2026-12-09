@@ -1520,6 +1520,16 @@ module mod_micro_wdm7
           end if
         end if
         !
+        ! Graupel collects ice and snow only once it reaches wet growth
+        ! (it is assumed to increase in density then): in dry growth the
+        ! collection of cloud water and rain is below 95% of the wet
+        ! growth rate (WRF 4.8.1)
+        !
+        if ( pgacw(i,k)+pgacr(i,k) < 0.95_rkx*pgwet(i,k) ) then
+          pgaci(i,k) = 0.0_rkx
+          pgacs(i,k) = 0.0_rkx
+        end if
+        !
         ! phwet: wet growth of hail [LFO 43]
         !
         if ( qrs(i,k,4) > qrsmin ) then
@@ -1539,6 +1549,15 @@ module mod_micro_wdm7
           else
             phwet(i,k) = 0.0_rkx
           end if
+        end if
+        !
+        ! Same for hail, which collects ice, snow and graupel only once it
+        ! reaches wet growth (WRF 4.8.1)
+        !
+        if ( phacw(i,k)+phacr(i,k) < 0.95_rkx*phwet(i,k) ) then
+          phaci(i,k) = 0.0_rkx
+          phacs(i,k) = 0.0_rkx
+          phacg(i,k) = 0.0_rkx
         end if
         if ( supcol <= 0.0_rkx ) then
           xlf = wlhf
@@ -2431,6 +2450,8 @@ module mod_micro_wdm7
     integer(ik4) :: i, k, n, m, kk, kb, kt
     real(rkx) :: tl, tl2, qql, dql, qqd
     real(rkx) :: th, th2, qqh, dqh
+    real(rkx) :: ztop
+    logical :: lkt
     real(rkx) :: zsum, qsum, xdim, xdip
     real(rkx) :: allold, decfl
     real(rkx), dimension(ims:ime,kz) :: ww, was
@@ -2592,21 +2613,29 @@ module mod_micro_wdm7
               cycle find_kb
             end if
           end do find_kb
+          ztop = zi(i,k+1)
+          lkt = .false.
           !$acc loop seq
           find_kt : &
-          do kk = kt, kz
+          do kk = kt, kzp1
             if ( zi(i,k+1) <= za(i,kk) ) then
               kt = kk
+              lkt = .true.
               exit find_kt
             else
               cycle find_kt
             end if
           end do find_kt
+          ! Nothing arrives above the top arrival interface za(kzp1)
+          if ( .not. lkt ) then
+            kt = kzp1
+            ztop = za(i,kzp1)
+          end if
           kt = kt - 1
           ! compute q with piecewise constant method
           if ( kt == kb ) then
             tl = (zi(i,k)-za(i,kb)) / dza(i,kb)
-            th = (zi(i,k+1)-za(i,kb)) / dza(i,kb)
+            th = (ztop-za(i,kb)) / dza(i,kb)
             tl2 = tl*tl
             th2 = th*th
             qqd = d_half*(qpi(i,kb)-qmi(i,kb))
@@ -2628,13 +2657,18 @@ module mod_micro_wdm7
                 qsum = qsum + qa(i,m) * dza(i,m)
               end do
             end if
-            th = (zi(i,k+1)-za(i,kt))/dza(i,kt)
+            th = (ztop-za(i,kt))/dza(i,kt)
             th2 = th*th
             qqd = d_half*(qpi(i,kt)-qmi(i,kt))
             dqh = qqd*th2+qmi(i,kt)*th
             zsum = zsum + th*dza(i,kt)
             qsum = qsum + dqh*dza(i,kt)
             rql(i,k) = qsum/zsum
+          end if
+          ! The means cover zi(k) to ztop only, the rest of the layer is
+          ! empty
+          if ( ztop < zi(i,k+1) ) then
+            rql(i,k) = rql(i,k)*(ztop-zi(i,k))/(zi(i,k+1)-zi(i,k))
           end if
           cycle intp
         end if
@@ -2649,7 +2683,10 @@ module mod_micro_wdm7
           precip(i) = precip(i) + qa(i,k)*dza(i,k)
           cycle sum_precip3
         else if ( za(i,k) < 0.0_rkx .and. za(i,k+1) >= 0.0_rkx ) then
-          precip(i) = precip(i) + qa(i,k)*(0.0_rkx-za(i,k))
+          ! below ground part with the PLM integral of the remap
+          tl = (d_zero-za(i,k))/dza(i,k)
+          qqd = d_half*(qpi(i,k)-qmi(i,k))
+          precip(i) = precip(i) + (qqd*tl*tl+qmi(i,k)*tl)*dza(i,k)
           exit sum_precip3
         else
           exit sum_precip3
@@ -2674,6 +2711,8 @@ module mod_micro_wdm7
     integer(ik4) :: i, k, n, m, kk, kb, kt, ist
     real(rkx) :: tl, tl2, qql, dql, qqd
     real(rkx) :: th, th2, qqh, dqh
+    real(rkx) :: ztop
+    logical :: lkt
     real(rkx) :: zsum, qsum, xdim, xdip
     real(rkx) :: allold, decfl
     real(rkx) :: precip_col
@@ -2848,21 +2887,29 @@ module mod_micro_wdm7
                 cycle find_kb
               end if
             end do find_kb
+            ztop = zi(i,k+1)
+            lkt = .false.
             !$acc loop seq
             find_kt : &
-            do kk = kt, kz
+            do kk = kt, kzp1
               if ( zi(i,k+1) <= za(i,kk) ) then
                 kt = kk
+                lkt = .true.
                 exit find_kt
               else
                 cycle find_kt
               end if
             end do find_kt
+            ! Nothing arrives above the top arrival interface za(kzp1)
+            if ( .not. lkt ) then
+              kt = kzp1
+              ztop = za(i,kzp1)
+            end if
             kt = kt - 1
             ! compute q with piecewise constant method
             if ( kt == kb ) then
               tl = (zi(i,k)-za(i,kb)) / dza(i,kb)
-              th = (zi(i,k+1)-za(i,kb)) / dza(i,kb)
+              th = (ztop-za(i,kb)) / dza(i,kb)
               tl2 = tl*tl
               th2 = th*th
               qqd = d_half*(qpi(i,kb)-qmi(i,kb))
@@ -2884,13 +2931,18 @@ module mod_micro_wdm7
                   qsum = qsum + qa(i,m) * dza(i,m)
                 end do
               end if
-              th = (zi(i,k+1)-za(i,kt))/dza(i,kt)
+              th = (ztop-za(i,kt))/dza(i,kt)
               th2 = th*th
               qqd = d_half*(qpi(i,kt)-qmi(i,kt))
               dqh = qqd*th2+qmi(i,kt)*th
               zsum = zsum + th*dza(i,kt)
               qsum = qsum + dqh*dza(i,kt)
               qn = qsum/zsum
+            end if
+            ! The means cover zi(k) to ztop only, the rest of the layer is
+            ! empty
+            if ( ztop < zi(i,k+1) ) then
+              qn = qn*(ztop-zi(i,k))/(zi(i,k+1)-zi(i,k))
             end if
             if ( ist == 1 ) then
               rql(i,k) = qn
@@ -2909,7 +2961,10 @@ module mod_micro_wdm7
             precip_col = precip_col + qa(i,k)*dza(i,k)
             cycle sum_precip1
           else if ( za(i,k) < 0.0_rkx .and. za(i,k+1) >= 0.0_rkx ) then
-            precip_col = precip_col + qa(i,k)*(0.0_rkx-za(i,k))
+            ! below ground part with the PLM integral of the remap
+            tl = (d_zero-za(i,k))/dza(i,k)
+            qqd = d_half*(qpi(i,k)-qmi(i,k))
+            precip_col = precip_col + (qqd*tl*tl+qmi(i,k)*tl)*dza(i,k)
             exit sum_precip1
           else
             exit sum_precip1

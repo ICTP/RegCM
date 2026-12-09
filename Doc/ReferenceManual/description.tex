@@ -2738,11 +2738,9 @@ $(a_h, b_h) = (285.0, 0.8)$ for hail.
 Additional cold-cloud processes relative to WSM5 include: accretion of rain,
 cloud water, and cloud ice by graupel and hail; conversion of snow to graupel
 by riming; conversion of graupel to hail by wet growth; and deposition and
-sublimation of both graupel and hail.  Wet growth of graupel and hail is
-computed from the Bigg (1953) / Musil (1970) wet-growth criterion: when the
-latent heat released by riming cannot be shed fast enough, the hydrometeor
-surface becomes liquid and growth transitions to the wet-growth rate
-$P_{gwet}$ or $P_{hwet}$.  Ice supersaturation is consumed in priority order:
+sublimation of both graupel and hail.  Graupel and hail collect cloud ice
+and snow only in wet growth, as described for WDM7 below.  Ice
+supersaturation is consumed in priority order:
 rain evaporation, cloud-ice deposition, snow deposition, graupel deposition,
 hail deposition, then ice nucleation.
 
@@ -2791,6 +2789,28 @@ Self-collection of rain droplets ($P_{rcol}$), collection of cloud droplets by
 rain ($P_{racw}$), and their number counterparts are all computed from the
 double-moment distributions, giving rain that is sensitive to both the
 aerosol environment (via $N_{CCN}$) and the local drop size spectrum.
+
+\paragraph{Dry and wet growth of graupel and hail.}
+WSM7 and WDM7 compute the wet growth rates of graupel and hail, $P_{gwet}$ and
+$P_{hwet}$ \citep{lin:83}: the largest growth rate at which the latent
+heat released by the collected water can be removed by conduction and
+evaporation at a surface at $0^\circ$C. Graupel and hail are assumed to
+become denser and sticky only in wet growth. While the collection of cloud
+water and rain stays below 95\% of the wet growth rate (dry growth),
+graupel does not collect cloud ice and snow, and hail does not collect
+cloud ice, snow and graupel.
+
+\paragraph{Sedimentation.}
+Rain falls with the mass weighted (and number weighted, for $N_r$) fall
+speed in sub-steps; the outflow of a layer in a sub-step is limited to its
+content (a fall speed of at most one layer per sub-step), so that no mass
+is created when the fall speed changes between sub-steps. Snow, graupel
+and hail (and cloud ice in all WSM/WDM schemes) fall with the
+semi-Lagrangian piecewise linear scheme of \cite{Juang_10}, which remaps
+the column after the fall of the layer interfaces and conserves mass: the
+part of a layer above the highest arrival interface is empty, and the part
+of the lowest arrival cell below the ground reaches the surface with the
+same piecewise linear profile used in the remap.
 
 \subsection{Ocean flux Parameterization}
 
