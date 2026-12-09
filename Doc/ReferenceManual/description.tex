@@ -2010,8 +2010,11 @@ mass flux is the mean of the sixteen members of the ensemble; the
 \texttt{grell\_closure} namelist parameter selects a single one. The mass
 flux is reduced as the grid spacing becomes small compared to the size
 of the convective updrafts, following \cite{Grell_14}. An optional
-shallow convection scheme (\texttt{grell\_shallow}) has its mass flux
-set by the boundary layer forcing.\\
+shallow convection scheme (\texttt{grell\_shallow}), active also where the deep
+one is not, has its mass flux set by the convective velocity scale of
+the surface fluxes \citep{Grant_01} (the boundary layer forcing closure of
+the original scheme needs the boundary layer tendency of the step, which
+is computed after the cumulus scheme).\\
 
 \item {\bf MIT-Emanuel Scheme:} More detailed descriptions can be found in
 \citet{Emanuel_91} and \citet{Emanuel_99}. The scheme assumes that mixing in
@@ -2328,7 +2331,10 @@ troposphere. The fraction of total condensate that re-evaporates in the
 downdraft is a function of the environmental relative humidity, so that the
 downdraft is stronger in drier environments. Precipitation reaching the
 surface is the residual of updraft condensation minus the condensate detrained
-into the anvil and the amount re-evaporated by the downdraft.
+into the anvil and the amount re-evaporated by the downdraft. With the NoTo
+microphysics the condensate detrained by the updraft is a source of the
+microphysics, as for the other mass flux schemes, and with the prognostic
+cloud fraction the detrained mass is the source of the cover.
 
 The implementation in RegCM follows the updated description of \citet{Kain_04},
 which introduced improvements to the trigger function, the treatment of
@@ -2533,8 +2539,10 @@ its condensate evaporated, if $a < 10^{-8}$ or $q_l+q_i < 10^{-8}$; then
 where the term $A$ sums
 \begin{itemize}
 \item the cover detrained by the convection, the condensate detrained over
-the step divided by the updraft condensate of the level below (Tiedtke; for
-Emanuel an updraft condensate of 1\,g\,kg$^{-1}$ is assumed), times
+the step divided by the updraft condensate of the level below (Tiedtke), or
+the mass detrained by the updraft over the step per unit mass of the layer
+(Kain-Fritsch; for Emanuel and Grell an updraft condensate of
+1\,g\,kg$^{-1}$ is assumed), times
 $1 + (f_d-1)(1-\alpha)$ with $\alpha$ the liquid fraction of the detrained
 condensate and $f_d = 2$: the detrained ice spreads in anvils over a larger
 area than the updraft ratio gives, a value set on the MODIS ice cloud

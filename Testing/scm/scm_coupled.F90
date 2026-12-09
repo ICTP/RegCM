@@ -85,10 +85,12 @@
 ! type are zero (ktype: 1 when it rains).
 ! Kain-Fritsch (cumulus = 'kain-fritsch', with &kfparam): the vertical
 ! velocity of
-! its trigger is the one of the large scale omega (-omega/(rho g)), and
-! its tendencies of cloud water, ice, rain and snow go to the
-! microphysics with the other cumulus tendencies, as in the model (no
-! qdetr); the grid spacing is dxkm. The output columns of the Tiedtke
+! its trigger is the one of the large scale omega (-omega/(rho g)); with
+! NoTo its detrained condensate goes to the microphysics as qdetr (and
+! its detrained mass is the cover source of the prognostic cloud
+! fraction), its rain and snow tendencies with the other cumulus
+! tendencies, as in the model; the grid spacing is dxkm. The output
+! columns of the Tiedtke
 ! mass flux and cloud type are zero (ktype: 1 when it rains).
 ! Microphysics (lnoto = .true., default): microphysics selects the scheme:
 ! noto (default), wsm5, wsm7 (with graupel and hail), wdm7 (double
@@ -1641,7 +1643,7 @@ program scm_coupled
   ! Cloud fraction and NoTo on the current state. Parallel split: the
   ! cumulus tendencies are its input tendencies (as in the model);
   ! sequential split (lseq): they are already in the state, only the
-  ! cumulus condensate (qdetr, Kain-Fritsch condensate tendencies) is
+  ! cumulus condensate (qdetr) is
   ! passed.
   subroutine micro_step(lseq)
     implicit none
@@ -1663,6 +1665,8 @@ program scm_coupled
             mo2mc%adetr(j,1,k) = cu_adetr(j,1,k)*dt
             mo2mc%mfcon(j,1,k) = cu_mfcon(j,1,k)
             mo2mc%cfero(j,1) = cu_cfero(j,1)
+          else if ( icumulus == 6 ) then
+            mo2mc%adetr(j,1,k) = cu_adetr(j,1,k)*dt
           else if ( icumulus == 4 .or. icumulus == 2 ) then
             mo2mc%adetr(j,1,k) = cu_qdetr(j,1,k)*dt/1.0e-3_rkx
           end if
@@ -1681,6 +1685,7 @@ program scm_coupled
           merge(qcnd(j,k,iqi),d_zero,qcnd(j,k,iqi) >= 2.0e-7_rkx)
         ! Tiedtke and Grell with NoTo: the detrained condensate goes to
         ! the microphysics through qdetr; otherwise as tendencies
+        ! (Kain-Fritsch zeroes its own with NoTo)
         if ( (icumulus == 5 .or. icumulus == 2) .and. imicro == 2 ) then
           cu_qten(j,1,k,iqc) = d_zero
           cu_qten(j,1,k,iqi) = d_zero

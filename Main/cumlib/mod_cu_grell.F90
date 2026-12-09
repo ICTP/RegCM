@@ -248,7 +248,11 @@ module mod_cu_grell
     integer(ik4), parameter :: dicycle = 0
     integer(ik4), parameter :: nranflag = 0
     integer(ik4), parameter :: do_capsuppress = 0
-    integer(ik4), parameter :: ichoice_shal = 3
+    ! Shallow closure: 2 Grant (2001), from the convective velocity of the
+    ! surface fluxes. The boundary layer quasi-equilibrium closure (3, as
+    ! WRF) needs the boundary layer forcing of the step, which is not
+    ! there yet: the cumulus scheme runs before the boundary layer.
+    integer(ik4), parameter :: ichoice_shal = 2
     real(rkx) :: dtime, dq, zh, mflx, qdet, cf
     logical, parameter :: do_smoke_transport = .false.
 #ifdef DEBUG
@@ -423,9 +427,9 @@ module mod_cu_grell
                    subten_u,outv,subten_v,outqc,pret,1,nap,1,kz,nap,ktf,ktop)
 
     if ( grell_shallow ) then
-      do n = 1, nap
-        if ( ierr(n) /= 0 ) ierrs(n) = 999
-      end do
+      ! Shallow convection everywhere, independent of the deep one, as the
+      ! CCPP driver (the WRF and MPAS drivers allow it only where the deep
+      ! convection is active)
       call cu_gfl_sh_run(us,vs,zo,t2d,q2d,ter11,tshall,qshall,po,psur,dhdt, &
                          kpbli,rhoi,hfxi,qfxi,xlandi,ichoice_shal,dtime, &
                          dxi,frhs,zus,xmbs,kbcons,ktops,k22s,ierrs,ierrcs, &

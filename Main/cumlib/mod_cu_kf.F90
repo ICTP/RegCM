@@ -30,7 +30,7 @@ module mod_cu_kf
   use mod_mpmessage, only : fatal
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_cloud_fraction, &
     cu_cloud_water, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qten, cu_tten, &
-    cuscheme, total_precip_points
+    cuscheme, total_precip_points, cu_qdetr, cu_adetr
   use mod_runparams, only : dx, dxsq, ipptls, ibltyp, dt
   use mod_runparams, only : iqv, iqr, iqi, iqs, iqc
   use mod_runparams, only : kf_entrate, kf_convrate, kf_dpp, kf_max_dtcape
@@ -38,7 +38,7 @@ module mod_cu_kf
   use mod_runparams, only : kf_rad_min, kf_rad_max, kf_trigger
   use mod_runparams, only : k2_const, kfac_shal, kfac_deep, iconvcf
   use mod_runparams, only : istochastic, rad_sigma
-  use mod_runparams, only : ichem
+  use mod_runparams, only : ichem, icldfrac
 #ifdef DEBUG
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
@@ -87,6 +87,8 @@ module mod_cu_kf
   integer(ik4), dimension(:), pointer, contiguous :: ktop, kbot
   real(rkx), dimension(:,:), pointer, contiguous :: cldfra_dp_kf, cldfra_sh_kf
   real(rkx), dimension(:,:), pointer, contiguous :: cldlwc_kf
+  ! Detrained condensate (kg/kg/s) and detrained mass (1/s) of the updraft
+  real(rkx), dimension(:,:), pointer, contiguous :: qdetr_kf, adetr_kf
   real(rkx), dimension(:,:), pointer, contiguous :: pptliq, pptice
 
   real(rkx), dimension(:,:), pointer, contiguous :: dqdt, dtdt, dqcdt
@@ -168,6 +170,8 @@ module mod_cu_kf
     call getmem(pptice,1,kz,1,nipoi,'mod_cu_kf:pptice')
     call getmem(cldfra_sh_kf,1,kz,1,nipoi,'mod_cu_kf:cldfra_sh_kf')
     call getmem(cldlwc_kf,1,kz,1,nipoi,'mod_cu_kf:cldlwc_kf')
+    call getmem(qdetr_kf,1,kz,1,nipoi,'mod_cu_kf:qdetr_kf')
+    call getmem(adetr_kf,1,kz,1,nipoi,'mod_cu_kf:adetr_kf')
     call getmem(qc_kf,1,kz,1,nipoi,'mod_cu_kf:qc_kf')
     call getmem(qi_kf,1,kz,1,nipoi,'mod_cu_kf:qi_kf')
     call getmem(pratec,1,nipoi,'mod_cu_kf:pratec')
@@ -263,6 +267,8 @@ module mod_cu_kf
     cldfra_sh_kf(:,:) = d_zero
     cldfra_dp_kf(:,:) = d_zero
     cldlwc_kf(:,:) = d_zero
+    qdetr_kf(:,:) = d_zero
+    adetr_kf(:,:) = d_zero
     ktop(:) = 0
     kbot(:) = 0
 
@@ -291,6 +297,31 @@ module mod_cu_kf
         cu_qten(j,i,kk,iqs) = dqsdt(k,np)
       end do
     end do
+
+    ! With NoTo the detrained condensate is a source of the microphysics
+    ! (as for Tiedtke and Grell), not a tendency of the cloud water and ice
+    if ( ipptls == 2 ) then
+      do k = 1, kz
+        kk = kz - k + 1
+        do np = 1, nipoi
+          i = imap(np)
+          j = jmap(np)
+          cu_qten(j,i,kk,iqc) = d_zero
+          cu_qten(j,i,kk,iqi) = d_zero
+          cu_qdetr(j,i,kk) = qdetr_kf(k,np)
+        end do
+      end do
+      if ( icldfrac == 8 ) then
+        do k = 1, kz
+          kk = kz - k + 1
+          do np = 1, nipoi
+            i = imap(np)
+            j = jmap(np)
+            cu_adetr(j,i,kk) = adetr_kf(k,np)
+          end do
+        end do
+      end if
+    end if
 
     ! Build for chemistry 3d table of constant precipitation rate
     ! from the surface to the top of the convection
@@ -1785,6 +1816,13 @@ module mod_cu_kf
             wu(nk),xcldfra)
         end do
       end if
+      !
+      ! Detrained condensate and mass per unit mass of the layer
+      !
+      do nk = 1, ltop
+        qdetr_kf(nk,np) = (detlq(nk)+detic(nk))*emsd(nk)
+        adetr_kf(nk,np) = udr(nk)*emsd(nk)
+      end do
       !
       ! Compute hydrometeor tendencies as is done for t, qv
       !

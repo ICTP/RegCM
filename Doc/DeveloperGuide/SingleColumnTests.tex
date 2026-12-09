@@ -533,10 +533,11 @@ of \code{\&kfparam} and the model defaults. Its trigger gets as
 vertical velocity the one of the large scale omega, $-\omega/(\rho g)$,
 a smooth few mm/s, where the 3D model gives it the resolved, noisier,
 vertical velocity averaged in time: in the column KF triggers less
-often than in the model at the same grid spacing (\code{dxkm}). Its
-tendencies of cloud water, ice, rain and snow go to NoTo as tendencies,
-as in the model (Tiedtke gives the detrained condensate in
-\code{qdetr}). The momentum tendencies, the snow rate and the mass flux
+often than in the model at the same grid spacing (\code{dxkm}). As
+in the model, with NoTo its detrained condensate goes to the
+microphysics in \code{qdetr} (and its detrained mass is the cover
+source of the prognostic cloud fraction), its rain and snow
+tendencies as tendencies. The momentum tendencies, the snow rate and the mass flux
 of Tiedtke are zero; the cloud type column of the output is 1 when KF
 rains, 0 otherwise. For the same reason as above
 the comparison holds only for the build the reference was made with;
@@ -627,7 +628,7 @@ state plus its input tendencies times the time step and whose closure uses
 the moisture tendency, gets the state after the forcing and the
 accumulated tendencies of the physics called before it; the other schemes
 get the updated state. NoTo receives the cumulus condensate (detrained
-condensate, Kain-Fritsch condensate tendencies) of the same step, or of the
+condensate) of the same step, or of the
 previous step if it is called before the cumulus scheme. The surface
 fluxes are computed after the forcing, the radiation clouds after the
 microphysics. The model itself keeps the parallel split.

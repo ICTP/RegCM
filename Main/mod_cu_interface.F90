@@ -288,12 +288,13 @@ module mod_cu_interface
           cu_raincc(:,:,:) = d_zero
           !$acc end kernels
         end if
-        if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) ) then
+        if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) .or. &
+             any(icup == 6) ) then
           !$acc kernels
           cu_qdetr(:,:,:) = d_zero
           !$acc end kernels
         end if
-        if ( any(icup == 5) .and. icldfrac == 8 ) then
+        if ( (any(icup == 5) .or. any(icup == 6)) .and. icldfrac == 8 ) then
           !$acc kernels
           cu_adetr(:,:,:) = d_zero
           cu_mfcon(:,:,:) = d_zero
@@ -426,25 +427,30 @@ module mod_cu_interface
         end do
       end if
 
-      ! Convective condensate detrained by Tiedtke, Emanuel and Grell: a
-      ! source term of the NoTo microphysics
+      ! Convective condensate detrained by Tiedtke, Emanuel, Grell and
+      ! Kain-Fritsch: a source term of the NoTo microphysics
       if ( ipptls == 2 .and. &
-           (any(icup == 5) .or. any(icup == 4) .or. any(icup == 2)) ) then
+           (any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) .or. &
+            any(icup == 6)) ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           c2m%q_detr(j,i,k) = cu_qdetr(j,i,k) * dt
         end do
       end if
       ! Prognostic cloud fraction: cover detrained over the step and net
-      ! convective mass flux. Tiedtke gives the updraft condensate; for
-      ! Emanuel and Grell the detrained condensate is spread on a cover with
-      ! an assumed in-cloud water of 1 g/kg. No source from the other
-      ! schemes.
+      ! convective mass flux. Tiedtke gives the updraft condensate and
+      ! Kain-Fritsch the detrained mass; for Emanuel and Grell the detrained
+      ! condensate is spread on a cover with an assumed in-cloud water of
+      ! 1 g/kg. No source from the other schemes.
       if ( icldfrac == 8 ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           if ( cuscheme(j,i) == 5 ) then
             c2m%a_detr(j,i,k) = cu_adetr(j,i,k) * dt
             c2m%mfcon(j,i,k) = cu_mfcon(j,i,k)
             c2m%cfero(j,i) = cu_cfero(j,i)
+          else if ( cuscheme(j,i) == 6 ) then
+            c2m%a_detr(j,i,k) = cu_adetr(j,i,k) * dt
+            c2m%mfcon(j,i,k) = d_zero
+            c2m%cfero(j,i) = d_one
           else if ( cuscheme(j,i) == 4 .or. cuscheme(j,i) == 2 ) then
             c2m%a_detr(j,i,k) = cu_qdetr(j,i,k) * dt / 1.0e-3_rkx
             c2m%mfcon(j,i,k) = d_zero
