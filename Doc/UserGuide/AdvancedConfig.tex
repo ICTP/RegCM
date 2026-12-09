@@ -1153,6 +1153,9 @@ to \verb='grell'=, \verb='emanuel'=, \verb='tiedtke'= or
                      ! (Bechtold et al. 2014)
  rtaufac = 4.0,      ! Factor on the convective time scale of the deep
                      ! CAPE closure
+ rcapqadv = 0.8,     ! Weight of the CAPE before the large scale
+                     ! tendencies and of the moisture convergence in
+                     ! the deep closure (IFS RCAPQADV, 0 = off)
  /
 
  &kfparam
@@ -1201,6 +1204,13 @@ comes from the surface fluxes and the PBL height.
 \verb=entrpen_ocn=) gives a larger CAPE for the same sounding; increase
 \verb=rtaufac= with it to keep the convective heating rate realistic (see
 the GATE semi-prognostic test in \verb=Testing/scm=).
+\item With \verb=rcapqadv= greater than zero (0.8 by default, as in the
+IFS) the deep closure acts on the CAPE of the environment before the large
+scale tendencies received by the scheme, plus the CAPE equivalent of the
+column moisture convergence. In the model these tendencies hold only the
+physics computed before the cumulus scheme, not the dynamics: the term
+then reduces to a bound on the boundary layer correction of
+\verb=lmfcapebl=.
 \item Again, read carefully the Reference Manual before attempting any tuning,
 and report in any work modification of this parameters.
 \end{enumerate}
@@ -1739,6 +1749,21 @@ MCD43D v6.1 black-sky albedo climatology 2013-2022 (Roccetti et al.
 2024). \verb=ialbictp = 0= uses the original CLM 4.5 tables, and
 \verb=ialblawr = 1= the Lawrence and Chase (2007) values, which take
 precedence over \verb=ialbictp=.
+\item A cold start takes the soil water, the ground temperature and the
+snow water equivalent from \verb=mksrf_soilclim.nc= in the
+\verb=CLM45/surface= data directory. These are monthly 1985-2014
+climatologies of the CESM2 (CLM5) offline \verb=land-hist= simulation
+with GSWP3 forcing (CMIP6 LS3MIP). The \verb=mksurfdata= program
+interpolates them in time to the start date \verb=globidate1= and moves
+the temperature to the domain elevation with the standard lapse rate. The
+snow is multiplied by $\exp(\Delta z/500\,\mathrm{m})$, at most 3, with
+$\Delta z$ the domain minus the CESM2 elevation, so that the snow of the
+mountains is not spread on the valleys and plains of the same CESM2 cell.
+The surface dataset then belongs to that start date. On snow free columns the
+model adds the difference between the initial ground temperature and the
+climatological top layer value, decaying with depth with an e-folding
+scale of 0.5~m. Soil moisture, temperature and snow from a previous run
+(\verb=lsmoist= in \verb=terrain=) take precedence.
 \end{enumerate}
 
 In the case of \verb=CLM 4.5= run, the user needs to run, after the

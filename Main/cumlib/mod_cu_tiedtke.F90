@@ -43,7 +43,7 @@ module mod_cu_tiedtke
   use mod_runparams, only : rcpec_ocn, rcpec_lnd
   use mod_runparams, only : lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
           lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-          rtaufac
+          rtaufac, rcapqadv
   use mod_regcm_types, only : mod_2_cum
 
   implicit none
@@ -982,6 +982,10 @@ module mod_cu_tiedtke
     ! Departure level for convection
     integer(ik4), dimension(np) :: idpl
     real(rkx), dimension(np) :: xcape, rheat
+    ! Moisture convergence closure (rcapqadv): CAPE before the input
+    ! tendencies, its moisture convergence term and the column relative
+    ! humidity from cloud top down
+    real(rkx), dimension(np) :: xcape2, dqadv, satfr
     logical, dimension(np) :: lddraf, llddraf3, lldcum, llo2
     ! Shallow columns switched off by the closure
     logical, dimension(np) :: lshoff
@@ -994,7 +998,7 @@ module mod_cu_tiedtke
                  derate, duten, dvten, tdis, xalv
     real(rkx), dimension(np) :: sfl
     real(rkx), dimension(np) :: tau ! adjustment time
-    real(rkx) :: taubl, ubl, capebl, dtvdt, dpk
+    real(rkx) :: taubl, ubl, capebl, dtvdt, dpk, capdc, tf2, qf2
     ! scaling factor for momentum and tracer massflux
     real(rkx), dimension(np) :: mfs, mfuub, mfuvb, xsum12, xsum22
     real(rkx), dimension(np) :: mf_shal
@@ -2423,6 +2427,9 @@ module mod_cu_tiedtke
     do concurrent ( n = n1:n2 )
       rheat(n) = d_zero
       xcape(n) = d_zero
+      xcape2(n) = d_zero
+      dqadv(n) = d_zero
+      satfr(n) = d_zero
       mfub1(n) = mfub(n)
     end do
     do concurrent ( n = n1:n2 )
@@ -2438,6 +2445,23 @@ module mod_cu_tiedtke
                       (egrav*(mfu(n,k)+mfd(n,k)))/xro
           xcape(n) = xcape(n) + ((tu(n,k)-tf(n,k))/tf(n,k) + &
                       ep1*(qu(n,k)-qf(n,k))-lu(n,k))*dz
+          if ( rcapqadv > d_zero ) then
+            ! CAPE of the environment before the input (large scale)
+            ! tendencies of this time step
+            tf2 = tf(n,k) - d_half*(tent(n,k)+tent(n,k-1))*dtc
+            qf2 = qf(n,k) - d_half*(tenq(n,k)+tenq(n,k-1))*dtc
+            xcape2(n) = xcape2(n) + ((tu(n,k)-tf2)/tf2 + &
+                         ep1*(qu(n,k)-qf2)-lu(n,k))*dz
+          end if
+        end if
+        if ( rcapqadv > d_zero .and. llo1 .and. k >= nk060 ) then
+          ! Column moisture convergence weighted by the relative
+          ! humidity, and relative humidity from cloud top to surface
+          dpk = pf(n,k+1) - pf(n,k)
+          dqadv(n) = dqadv(n) + tenq(n,k)*dpk*q(n,k)/qs(n,k)
+          if ( k >= kctop(n) ) then
+            satfr(n) = satfr(n) + q(n,k)/qs(n,k)*dpk
+          end if
         end if
       end do
     end do
@@ -2465,6 +2489,7 @@ module mod_cu_tiedtke
         ! the advective time scale of the sub-cloud layer. At least the
         ! fraction rmincape of CAPE is always consumed.
         !
+        capdc = d_zero
         if ( lmfcapebl ) then
           if ( pf(n,nk+1)-pf(n,idpl(n)) < 50.0e2_rkx ) then
             if ( ldland(n) ) then
@@ -2483,8 +2508,38 @@ module mod_cu_tiedtke
                       ep1*t(n,k)*egrav*(qhfl(n,k)-qhfl(n,k+1))/dpk
               capebl = capebl + dtvdt/tstar*(geof(n,k)-geof(n,k+1))
             end do
-            xcape(n) = max(rmincape*xcape(n),xcape(n)-taubl*capebl)
+            capdc = taubl*capebl
+            if ( rcapqadv <= d_zero ) then
+              xcape(n) = max(rmincape*xcape(n),xcape(n)-taubl*capebl)
+            end if
           end if
+        end if
+        if ( rcapqadv > d_zero ) then
+          !
+          ! IFS RCAPQADV: the closure acts on the fraction rcapqadv of
+          ! the CAPE of the environment before the large scale (input)
+          ! tendencies, plus the CAPE equivalent of the relative
+          ! humidity weighted column moisture convergence over the
+          ! convective time scale without the resolution factor, unless
+          ! the column from cloud top down is near saturation (mean
+          ! relative humidity above 0.94). The moisture term is taken
+          ! from the IFS (Pa) to the units of xcape (J/kg) with the
+          ! mean density of the cloud layer.
+          !
+          xcape2(n) = rcapqadv*max(d_zero,xcape2(n)) + &
+                      (d_one-rcapqadv)*xcape(n)
+          capdc = max(capdc,-d_two*xcape2(n))
+          satfr(n) = satfr(n)/(pf(n,nk+1)-pf(n,ik))
+          if ( satfr(n) <= 0.94_rkx ) then
+            dqadv(n) = dqadv(n)*wlhv/geof(n,ik) * &
+                       tau(n)/max(1.25_rkx,rtau)*rcapqadv * &
+                       (geof(n,ik)-geof(n,ikb))/(pf(n,ikb)-pf(n,ik))
+            xcape(n) = max(rmincape*xcape(n), &
+                           xcape2(n)-capdc+dqadv(n))
+          else
+            xcape(n) = max(rmincape*xcape(n),xcape(n)-capdc)
+          end if
+          xcape(n) = min(xcape(n),5000.0_rkx)
         end if
         !
         ! CAPE is removed over the convective time scale times the

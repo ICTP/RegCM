@@ -54,7 +54,7 @@ module mod_params
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, lstand, lsync, minorig, &
     mixed_layer_depth, mo_dzita, moloch_do_test_1, moloch_do_test_2, &
     namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, &
-    q_rel_extrema, qcon, rad_sigma, radclimpath, &
+    q_rel_extrema, qcon, rad_sigma, radclimpath, rcapqadv, &
     rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, &
     rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, &
     rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
@@ -240,7 +240,7 @@ module mod_params
       rcpec_lnd, rcpec_ocn, rhebc_lnd, rhebc_ocn, rprc_ocn, rprc_lnd, &
       lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
       lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-      rtaufac
+      rtaufac, rcapqadv
 
     namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, kf_tkemax, &
       kf_convrate, kf_wthreshold, kf_trigger, kf_rhtrig, kf_rad_min,  &
@@ -558,6 +558,7 @@ module mod_params
     lmfwstar  = .false. ! Grant w* closure for shallow conv
     lmfcapebl = .true.  ! Boundary layer CAPE in deep closure
     rtaufac = 4.0_rkx      ! Factor on the deep CAPE closure time scale
+    rcapqadv = 0.8_rkx     ! Moisture convergence weight in deep closure
     !
     ! kfparam ;
     ! Taken from WRF KFeta parametrization
@@ -1886,6 +1887,7 @@ module mod_params
       call bcast(lmfwstar)
       call bcast(lmfcapebl)
       call bcast(rtaufac)
+      call bcast(rcapqadv)
     end if
 
     if ( any(icup == 6) ) then
@@ -3043,6 +3045,8 @@ module mod_params
           '  PBL CAPE in deep closure          : ', lmfcapebl
         write(stdout,'(a,f11.2)') &
           '  CAPE closure time scale factor    : ', rtaufac
+        write(stdout,'(a,f11.2)') &
+          '  Moisture convergence closure      : ', rcapqadv
       end if
     end if
     if ( any(icup == 6)  ) then

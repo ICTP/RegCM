@@ -341,6 +341,7 @@ module mod_runparams
   logical, public :: lmfcapebl = .true.
   ! Factor multiplying the convective time scale of the deep CAPE closure
   real(rkx), public :: rtaufac = 4.0_rkx
+  real(rkx), public :: rcapqadv = 0.8_rkx
 
   real(rkx), public :: entrdd  ! entrainment rate for cumulus downdrafts
 

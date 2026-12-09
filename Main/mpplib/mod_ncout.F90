@@ -68,7 +68,7 @@ module mod_ncout
     rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, &
     rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
-    ricr_ocn, rkconv, &
+    ricr_ocn, rkconv, rcapqadv, &
     rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, rtaufac, &
     scenario, sigd, sigd_max, &
     sigd_min, sigs, sigs_max, sigs_min, skconv, solar_tweak, &
@@ -4020,6 +4020,9 @@ module mod_ncout
             ncattribute_logical('tiedtke_deep_pbl_cape_closure',lmfcapebl))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('tiedtke_cape_closure_time_factor',rtaufac))
+          call outstream_addatt(outstream(i)%ncout(j), &
+            ncattribute_real8('tiedtke_moisture_convergence_closure', &
+                              rcapqadv))
           call outstream_addatt(outstream(i)%ncout(j), &
            ncattribute_real8('tiedtke_detrainment_rate_deep_land',detrpen_lnd))
           call outstream_addatt(outstream(i)%ncout(j), &

@@ -131,6 +131,10 @@
 ! of csplit (default 'rad pbl cu mic'), each on the state left by the
 ! ones before it; Tiedtke gets the state after the forcing with the
 ! tendencies of the physics called before it (IFS).
+! With lcuforc = .true. (parallel split only) Tiedtke gets as input
+! tendencies the large scale forcing (advection and relaxation) of the
+! previous step, as the dynamics tendency of the model (default
+! .false.: zero input tendencies).
 !
 ! The namelist has a &scmparam group and the model groups &tiedtkeparam,
 ! &kfparam,
@@ -178,8 +182,8 @@ program scm_coupled
     mvelpp, nqx, obliq, obliqr, qxcheckval, qxzeroval, rcldiff, rcldiffp, &
     rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rdt, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, ricr_ocn, &
-    rkconv, rpecons, rprc_lnd, rprc_ocn, rtaufac, scenario, scon, &
-    skconv, solcon, zhnew_fac
+    rkconv, rpecons, rprc_lnd, rprc_ocn, rtaufac, rcapqadv, scenario, &
+    scon, skconv, solcon, zhnew_fac
   use mod_memutil, only : getmem, memory_init
   use mod_regcm_types, only : ik4, ik8, micro_2_mod, mod_2_cum, mod_2_micro, &
     mod_2_pbl, mod_2_rad, pbl_2_mod, rad_2_mod, rk8, rkx
@@ -229,7 +233,9 @@ program scm_coupled
   character(len=256) :: nmlfile, infile, outfile, tgtfile, rrtmdir
   real(rkx) :: dxkm, dtstep, ndays, taurelax, zrelax, tauwtg, zwtg, &
     tauwind, windfac, ocnsw, ocnlw, omfac, ustarfix
-  logical :: lgeos, ladvt
+  logical :: lgeos, ladvt, lcuforc
+  ! Large scale forcing of the previous step (lcuforc)
+  real(rkx), allocatable, dimension(:,:) :: lsft, lsfq
   ! Splitting of the physics: 0 parallel (as the model), 1 sequential in
   ! the order of csplit
   integer(ik4) :: isplit, nproc
@@ -293,7 +299,7 @@ program scm_coupled
 
   namelist /scmparam/ infile, outfile, dtstep, ndays, nout, dxkm, &
     taurelax, zrelax, tgtfile, tauwtg, zwtg, tauwind, windfac,    &
-    omfac, lgeos, ustarfix, ladvt, isplit, csplit, &
+    omfac, lgeos, ustarfix, ladvt, lcuforc, isplit, csplit, &
     iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
     radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom
@@ -311,7 +317,7 @@ program scm_coupled
     rcpec_lnd, rcpec_ocn, rhebc_lnd, rhebc_ocn, rprc_ocn, rprc_lnd, &
     lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
     lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-    rtaufac
+    rtaufac, rcapqadv
   namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, kf_tkemax, &
     kf_convrate, kf_wthreshold, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
@@ -340,6 +346,7 @@ program scm_coupled
   windfac = 1.0_rkx
   lgeos = .false.
   ladvt = .false.
+  lcuforc = .false.
   isplit = 0
   csplit = 'rad pbl cu mic'
   ustarfix = 0.0_rkx
@@ -373,6 +380,7 @@ program scm_coupled
   lmfwstar = .false.
   lmfcapebl = .true.
   rtaufac = 4.0_rkx
+  rcapqadv = 0.8_rkx
   k2_const = 500.0_rkx
   kfac_shal = 0.07_rkx
   kfac_deep = 0.14_rkx
@@ -701,6 +709,9 @@ program scm_coupled
   ! input temperature tendency kept as advection with the model radiation
   allocate(tadv(ncol,nk))
   tadv = d_zero
+  allocate(lsft(ncol,nk),lsfq(ncol,nk))
+  lsft = d_zero
+  lsfq = d_zero
   if ( irad == 1 .and. ladvt ) tadv = ften
   if ( isplit == 1 ) call parse_split
   allocate(rcmtimer)
@@ -879,6 +890,10 @@ program scm_coupled
             end if
             dwdp = max(dwdp,d_zero)
           end if
+          lsft(j,k) = tadv(j,k) - &
+            omls(j,k)*(dtdp - rovcp*t(j,k)/pa(j,k)) - wr*(t(j,k)-tg)
+          lsfq(j,k) = fqen(j,k) - omls(j,k)*dqdp - &
+            wrelax(j,k)*(q(j,k)-qg) + dwdp*(qg-q(j,k))
           t(j,k) = t(j,k) + dt*(ctt(j,k) + mtt(j,k) + ptt(j,k) + &
             hrad(j,k) + tadv(j,k) - &
             omls(j,k)*(dtdp - rovcp*t(j,k)/pa(j,k)) - &
@@ -1092,6 +1107,13 @@ program scm_coupled
         m2c%qxten(j,1,:,iqv) = accq(j,:)
         m2c%qxten(j,1,:,iqc) = accqc(j,:,1)
         m2c%qxten(j,1,:,iqi) = accqc(j,:,2)
+      end do
+    else if ( lcuforc .and. icumulus == 5 ) then
+      ! Tiedtke, parallel split: the large scale forcing of the
+      ! previous step as input tendencies
+      do j = 1, ncol
+        m2c%tten(j,1,:) = lsft(j,:)
+        m2c%qxten(j,1,:,iqv) = lsfq(j,:)
       end do
     end if
     if ( icumulus == 5 ) then

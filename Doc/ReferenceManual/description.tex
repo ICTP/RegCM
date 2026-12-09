@@ -2225,6 +2225,32 @@ Convection then remains close to equilibrium with the boundary layer forcing,
 which shifts the diurnal cycle of convective precipitation over land later in
 the day.
 
+With \verb=rcapqadv= $=w>0$ (0.8 by default, RCAPQADV of the IFS) the
+closure also accounts for the large scale moisture supply. With
+$CAPE_0$ the CAPE of the environment before the input tendencies of the
+scheme over the convective time step, $\Delta_{bl}$ the boundary layer
+term of Eq.~\ref{eqn_model:TIEDcapebl} (zero if not active) and $\bar{r}$
+the mean relative humidity from cloud top to the surface,
+
+\begin{eqnarray}
+CAPE_w &=& w\,CAPE_0 + (1-w)\,CAPE \nonumber \\
+CAPE' &=& \max\left(0.05\,CAPE,\; CAPE_w - \max(\Delta_{bl},-2\,CAPE_w)
+  + w\,\frac{L_v\,\tau_c}{\max(1.25,r_\tau)\,\Phi_t}
+  \frac{\Phi_t-\Phi_b}{p_b-p_t}
+  \int_{p_{60}}^{p_s} \frac{q}{q_s}\left(\frac{\partial q}{\partial t}
+  \right)_{in} dp\right)
+\label{eqn_model:TIEDcapeqadv}
+\end{eqnarray}
+
+if $\bar{r} \le 0.94$, otherwise $CAPE' = \max(0.05\,CAPE, CAPE -
+\max(\Delta_{bl},-2\,CAPE_w))$; $CAPE'$ is at most 5000~J/kg. $\Phi_t$,
+$\Phi_b$, $p_t$, $p_b$ are the geopotential and pressure at cloud top and
+base, $p_{60}$ the pressure of the first level below 60 hPa: the last factor takes the moisture term from the pressure units of
+the IFS to J/kg. The input tendencies are the ones computed before the
+cumulus scheme, which in the model do not include the dynamics; the single
+column test (\verb=Testing/scm=, \verb=lcuforc=) passes the large scale
+forcing.
+
 The scheme produces temperature and moisture tendencies from the vertical
 divergence of the mass-flux profiles, and generates separate liquid and ice
 precipitation fluxes that are passed to the microphysics.

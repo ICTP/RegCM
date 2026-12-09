@@ -77,6 +77,13 @@ module mod_clm_initimeconst
   logical, public :: lwater_ini = .false.
   real(rk8), public, allocatable, dimension(:,:) :: h2osoi_ini
   real(rk8), public, allocatable, dimension(:) :: zwt_ini
+  ! Initial ground temperature at the nlevgrnd standard layers and snow
+  ! water equivalent, monthly climatologies interpolated to the start date
+  ! of the surface dataset.
+  logical, public :: ltemp_ini = .false.
+  logical, public :: lsnow_ini = .false.
+  real(rk8), public, allocatable, dimension(:,:) :: tsoi_ini
+  real(rk8), public, allocatable, dimension(:) :: snw_ini
 
   contains
   !
@@ -642,6 +649,16 @@ module mod_clm_initimeconst
       allocate(h2osoi_ini(begg:endg,nlevsoifl), zwt_ini(begg:endg))
       call clm_readvar(ncid,'H2OSOI_INI',h2osoi_ini,gcomm_gridcell)
       call clm_readvar(ncid,'ZWT_INI',zwt_ini,gcomm_gridcell)
+    end if
+    ltemp_ini = clm_check_var(ncid,'TSOI_INI')
+    if ( ltemp_ini ) then
+      allocate(tsoi_ini(begg:endg,nlevgrnd))
+      call clm_readvar(ncid,'TSOI_INI',tsoi_ini,gcomm_gridcell)
+    end if
+    lsnow_ini = clm_check_var(ncid,'SNW_INI')
+    if ( lsnow_ini ) then
+      allocate(snw_ini(begg:endg))
+      call clm_readvar(ncid,'SNW_INI',snw_ini,gcomm_gridcell)
     end if
 
     call clm_closefile(ncid)

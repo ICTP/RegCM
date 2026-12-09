@@ -717,6 +717,9 @@
                       ! (Bechtold et al. 2014)
  rtaufac = 4.0,       ! Factor on the convective time scale of the deep
                       ! CAPE closure
+ rcapqadv = 0.8,      ! Weight of the CAPE before the large scale
+                      ! tendencies and of the moisture convergence in
+                      ! the deep closure (IFS RCAPQADV, 0 = off)
  /
 !
 ! Kain Fritsch cumulus parameters

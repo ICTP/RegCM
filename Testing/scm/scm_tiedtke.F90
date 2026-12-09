@@ -40,7 +40,7 @@ program scm_tiedtke
     kfac_deep, kfac_shal, lepcld, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, nqx, &
     rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rhebc_lnd, rhebc_ocn, rprc_lnd, &
-    rprc_ocn, rtaufac
+    rprc_ocn, rtaufac, rcapqadv
   use mod_memutil, only : getmem, memory_init
   use mod_regcm_types, only : ik4, mod_2_cum, rkx
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_kbot, cu_ktop, &
@@ -69,7 +69,7 @@ program scm_tiedtke
     rcpec_lnd, rcpec_ocn, rhebc_lnd, rhebc_ocn, rprc_ocn, rprc_lnd, &
     lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
     lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-    rtaufac
+    rtaufac, rcapqadv
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf
 
   ! Defaults: as in Main/mod_params.F90
@@ -103,6 +103,7 @@ program scm_tiedtke
   lmfwstar = .false.
   lmfcapebl = .true.
   rtaufac = 4.0_rkx
+  rcapqadv = 0.8_rkx
   k2_const = 500.0_rkx
   kfac_shal = 0.07_rkx
   kfac_deep = 0.14_rkx

@@ -33,12 +33,16 @@ module mod_clm_mkarbinit
   use mod_clm_snicar, only : snw_rds_min
   use mod_clm_varpar, only : nlevsoifl
   use mod_clm_initimeconst, only : lwater_ini, h2osoi_ini, zwt_ini
+  use mod_clm_initimeconst, only : ltemp_ini, tsoi_ini, lsnow_ini, snw_ini
 
   implicit none
 
   private
 
   logical, parameter :: lsnowhack = .false.
+  ! e-folding depth (m) of the start day ground temperature anomaly with
+  ! respect to the climatological profile (conduction over ~two weeks)
+  real(rk8), parameter :: zanom = 0.5_rk8
 
   save
 
@@ -871,6 +875,13 @@ module mod_clm_mkarbinit
         write(stdout,*) 'No initial soil water in the surface dataset: '// &
                         'half saturation'
       end if
+      if ( ltemp_ini ) then
+        write(stdout,*) 'Initial ground temperature from the '// &
+                        'surface dataset climatology'
+      end if
+      if ( lsnow_ini .and. .not. lsmoist ) then
+        write(stdout,*) 'Initial snow from the surface dataset climatology'
+      end if
     end if
 
     ! Assign local pointers to derived subtypes components (landunit-level)
@@ -999,7 +1010,9 @@ module mod_clm_mkarbinit
         if ( ltype(l) == istice ) then
           h2osno(c) = 0.0_rk8
         else if ( ltype(l) /= isturb ) then
-          if ( adomain%snow(g) < 1.0e+10_rk8 ) then
+          if ( lsnow_ini .and. .not. lsmoist ) then
+            h2osno(c) = min(snw_ini(g),h2osno_max)
+          else if ( adomain%snow(g) < 1.0e+10_rk8 ) then
             h2osno(c) = adomain%snow(g)
           else
             h2osno(c) = 0.0_rk8
@@ -1062,12 +1075,24 @@ module mod_clm_mkarbinit
         t_soisno(c,-nlevsno+1:0) = spval
         if ( snl(c) < 0 ) then    !snow layer temperatures
           do j = snl(c)+1, 0
-            t_soisno(c,j) = adomain%tgrd(g) - 1.0_rk8 * real(snl(c)-j,rk8)
+            t_soisno(c,j) = min(tfrz, &
+                    adomain%tgrd(g) - 1.0_rk8 * real(snl(c)-j,rk8))
           end do
         end if
         if ( ltype(l) == istice ) then
           do j = 1, nlevgrnd
             t_soisno(c,j) = 250.0_rk8
+          end do
+        else if ( ltemp_ini .and. ltype(l) /= isturb ) then
+          ! Soil, crop and wetland: climatological profile at the start
+          ! date. Without snow, the start day surface anomaly decays
+          ! with depth.
+          do j = 1, nlevgrnd
+            t_soisno(c,j) = tsoi_ini(g,j)
+            if ( snl(c) == 0 .and. h2osno(c) <= 0.0_rk8 ) then
+              t_soisno(c,j) = t_soisno(c,j) + &
+                (adomain%tgrd(g)-tsoi_ini(g,1))*exp(-z(c,j)/zanom)
+            end if
           end do
         else if (ltype(l) == istwet) then
           do j = 1, nlevgrnd
@@ -1310,7 +1335,7 @@ module mod_clm_mkarbinit
           else
             h2osoi_vol(c,j) = min(h2osoi_vol(c,j),watsat(c,j))
             ! soil layers
-            if ( replacetemp ) then
+            if ( replacetemp .or. ltemp_ini ) then
               ! Soil temperature is correct
               if ( t_soisno(c,j) <= tfrz ) then
                 h2osoi_ice(c,j) = dz(c,j)*denice*h2osoi_vol(c,j)
@@ -1408,6 +1433,8 @@ module mod_clm_mkarbinit
     end do
     if ( allocated(h2osoi_ini) ) deallocate(h2osoi_ini)
     if ( allocated(zwt_ini) ) deallocate(zwt_ini)
+    if ( allocated(tsoi_ini) ) deallocate(tsoi_ini)
+    if ( allocated(snw_ini) ) deallocate(snw_ini)
 
     contains
     !

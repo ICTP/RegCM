@@ -128,6 +128,7 @@ program mksurfdata
 
   integer(ik4) :: npft
   integer(ik4), parameter :: nsoil = 10
+  integer(ik4), parameter :: ngrnd = 15
 
   integer(ik4), parameter :: nmon = 12
   integer(ik4), parameter :: nrad = 2
@@ -163,7 +164,7 @@ program mksurfdata
   real(rkx), parameter :: vmisdat = -9999.0_rkx
 
   integer(ik4) :: istatus, ncid, ndim, nvar
-  integer(ik4), dimension(12) :: idims, ivdims
+  integer(ik4), dimension(16) :: idims, ivdims
   integer(ik4) :: ivartime, iglcvar, iwetvar, ilakevar, iurbanvar
   integer(ik4) :: imask2d, islope2d, istddev2d
   integer(ik4) :: ipft2dvar, iglc2dvar, iwet2dvar, ilake2dvar, iurban2dvar
@@ -175,7 +176,8 @@ program mksurfdata
   integer(ik4) :: islopevar, istdvar, igdpvar, ipeatfvar, iabmvar
   integer(ik4) :: ief_btrvar, ief_crpvar, ief_fdtvar, ief_fetvar
   integer(ik4) :: ief_grsvar, ief_shrvar, iorganicvar, idepthvar
-  integer(ik4) :: ih2osoivar, izwtvar
+  integer(ik4) :: ih2osoivar, izwtvar, itsoivar, isnwvar, idgrnd
+  integer(ik4) :: iniy, inim, inid, inih
   integer(ik4) :: ilndvar, iscvar, ilatvar, ilonvar, itopovar
   integer(ik4), dimension(npu2d) :: iurb2d
   integer(ik4), dimension(npu3d) :: iurb3d
@@ -221,6 +223,7 @@ program mksurfdata
   real(rkx), dimension(:,:), pointer, contiguous :: pctspec => null( )
   real(rkx), dimension(:,:), pointer, contiguous :: pctslake => null( )
   real(rkx), pointer, contiguous, dimension(:,:) :: var2d => null( )
+  real(rkx), pointer, contiguous, dimension(:,:) :: snw2d => null( )
   integer(ik4), pointer, contiguous, dimension(:,:) :: ivar2d => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: var3d => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: var3dp => null( )
@@ -426,6 +429,8 @@ program mksurfdata
   call add_dimension(ncid,'noleap_3h',noleap_yday_3h,ndim,idims)
   call add_dimension(ncid,'year',nyears,ndim,idims)
 #endif
+  idgrnd = ndim
+  call add_dimension(ncid,'nlevgrnd',ngrnd,ndim,idims)
   call define_horizontal_coord(ncid,jxsg,iysg,xjx,yiy,idims,ihvar)
   call define_vertical_coord(ncid,idims,izvar)
 
@@ -776,6 +781,24 @@ program mksurfdata
   call checkncerr(istatus,__FILE__,__LINE__,'Error add ZWT_INI long_name')
   istatus = nf90_put_att(ncid, izwtvar, 'units','m')
   call checkncerr(istatus,__FILE__,__LINE__,'Error add ZWT_INI units')
+  ivdims(1) = idims(7)
+  ivdims(2) = idims(idgrnd)
+  istatus = nf90_def_var(ncid, 'TSOI_INI', regcm_vartype, &
+                         ivdims(1:2), itsoivar)
+  call checkncerr(istatus,__FILE__,__LINE__,  'Error add var TSOI_INI')
+  istatus = nf90_put_att(ncid, itsoivar, 'long_name', &
+          'initial ground temperature at the CLM4.5 ground layers')
+  call checkncerr(istatus,__FILE__,__LINE__,'Error add TSOI_INI long_name')
+  istatus = nf90_put_att(ncid, itsoivar, 'units','K')
+  call checkncerr(istatus,__FILE__,__LINE__,'Error add TSOI_INI units')
+  istatus = nf90_def_var(ncid, 'SNW_INI', regcm_vartype, &
+                         idims(7), isnwvar)
+  call checkncerr(istatus,__FILE__,__LINE__,  'Error add var SNW_INI')
+  istatus = nf90_put_att(ncid, isnwvar, 'long_name', &
+          'initial snow water equivalent')
+  call checkncerr(istatus,__FILE__,__LINE__,'Error add SNW_INI long_name')
+  istatus = nf90_put_att(ncid, isnwvar, 'units','kg m-2')
+  call checkncerr(istatus,__FILE__,__LINE__,'Error add SNW_INI units')
   call checkncerr(istatus,__FILE__,__LINE__,'Error add organic units')
 
   istatus = nf90_def_var(ncid, 'LAKEDEPTH',regcm_vartype,idims(7),idepthvar)
@@ -1332,8 +1355,12 @@ program mksurfdata
   write(stdout,*) 'Created VOC/horganic informations...'
 
   allocate(var3d(jxsg,iysg,nsoil))
+  allocate(var4d(jxsg,iysg,ngrnd,1))
   allocate(var2d(jxsg,iysg))
-  call mkwattab('mksrf_water.nc',xmask,var3d,var2d)
+  allocate(snw2d(jxsg,iysg))
+  call split_idate(globidate1,iniy,inim,inid,inih)
+  call mkwattab('mksrf_soilclim.nc',inim,inid,xmask,topo, &
+                var3d,var4d(:,:,:,1),snw2d,var2d)
   do il = 1, nsoil
     istart(1) = 1
     icount(1) = ngcells
@@ -1343,10 +1370,24 @@ program mksurfdata
     istatus = nf90_put_var(ncid, ih2osoivar, gcvar,istart(1:2),icount(1:2))
     call checkncerr(istatus,__FILE__,__LINE__, 'Error write H2OSOI_INI')
   end do
+  do il = 1, ngrnd
+    istart(1) = 1
+    icount(1) = ngcells
+    istart(2) = il
+    icount(2) = 1
+    call mypack(var4d(:,:,il,1),gcvar)
+    istatus = nf90_put_var(ncid, itsoivar, gcvar,istart(1:2),icount(1:2))
+    call checkncerr(istatus,__FILE__,__LINE__, 'Error write TSOI_INI')
+  end do
   call mypack(var2d,gcvar)
   istatus = nf90_put_var(ncid, izwtvar, gcvar)
   call checkncerr(istatus,__FILE__,__LINE__, 'Error write ZWT_INI')
+  call mypack(snw2d,gcvar)
+  istatus = nf90_put_var(ncid, isnwvar, gcvar)
+  call checkncerr(istatus,__FILE__,__LINE__, 'Error write SNW_INI')
+  deallocate(snw2d)
   deallocate(var2d)
+  deallocate(var4d)
   deallocate(var3d)
 
   write(stdout,*) 'Created Water Table informations...'
