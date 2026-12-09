@@ -620,9 +620,14 @@ fi
 # NVHPC OpenACC workarounds (NVIDIA, ICTP/RegCM issue 93):
 # - the 26.11 NG beta can abort while inlining the UW OpenACC routine;
 # - NG development builds pass a null cuSPARSE workspace to the CLM45
-#   soil solver when it is optimised.
+#   soil solver when it is optimised;
+# - the NG loop idiom optimizer asserts on Kain-Fritsch (all NVHPC builds).
 NG_UW_FCFLAGS=
 ACC_BANDDIAG_FCFLAGS=
+NG_KF_FCFLAGS=
+if test "$fc_vendor" = nvhpc; then
+  NG_KF_FCFLAGS="-Mnoidiom"
+fi
 if test "x$USE_OPENACC" != x0; then
   ACC_BANDDIAG_FCFLAGS="-O0"
   case "$rcm_fc_banner" in
@@ -631,6 +636,7 @@ if test "x$USE_OPENACC" != x0; then
 fi
 AC_SUBST([NG_UW_FCFLAGS])
 AC_SUBST([ACC_BANDDIAG_FCFLAGS])
+AC_SUBST([NG_KF_FCFLAGS])
 
 if test "x$USEOASIS" = x1; then
   AM_CPPFLAGS="$AM_CPPFLAGS -I$OASIS_PREFIX/include"
