@@ -161,8 +161,6 @@ module mod_runparams
   integer(ik4), public :: iqmsl
   ! Cloud fraction scheme
   integer(ik4), public :: icldfrac
-  ! Marine stratocumulus considered
-  integer(ik4), public :: icldmstrat
   ! Factor on the in-cloud water seen by the radiation (inhomogeneity)
   real(rkx), public :: cldinhom
   ! Factor on the in-cloud ice seen by the radiation (inhomogeneity)
@@ -170,7 +168,6 @@ module mod_runparams
   ! Aerosol effects
   real(rkx), public :: rcrit
   real(rkx), public :: coef_ccn
-  real(rkx), public :: abulk
 
   character(len=8), public :: scenario
   integer(ik4), public :: ghg_year_const
@@ -463,12 +460,13 @@ module mod_runparams
 
   ! Cloud control parameters
 
-  logical, public :: lsrfhack    ! Surface radiation hack
   ! CCM water vapour long wave from the CAM tables
   logical, public :: ccm_h2otab
   logical, public :: larcticcorr ! Vavrus and Valiser Arctic correction
-  real(rkx), public :: rhmin     ! Minimum value for relative humidity
-  real(rkx), public :: rhmax     ! Maximum value for relative humidity
+  ! Limits of the relative humidity used by the cloud fraction, the
+  ! surface schemes and the output
+  real(rkx), parameter, public :: rhmin = 0.01_rkx
+  real(rkx), parameter, public :: rhmax = 1.00_rkx
   ! Base critical relative humidity of the Sundqvist cloud fraction
   real(rkx), public :: rh0land   ! land
   real(rkx), public :: rh0oce    ! ocean
@@ -493,7 +491,6 @@ module mod_runparams
   logical, public :: do_restore_sst
   ! TK mod; restoring time scale for SST in days
   real(rkx), public :: sst_restore_timescale
-  real(rkx), public :: mixed_layer_depth
   integer(ik4), dimension(mpy), public :: stepcount
 
 

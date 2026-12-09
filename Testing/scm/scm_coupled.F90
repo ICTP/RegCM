@@ -142,7 +142,7 @@
 ! The namelist has a &scmparam group and the model groups &tiedtkeparam,
 ! &kfparam,
 ! &cldparam (kfac_deep, kfac_shal, k2_const, iconvcf, rh0oce, rh0land,
-! rhmin, rhmax, larcticcorr), &holtslagparam, &uwparam and
+! larcticcorr), &holtslagparam, &uwparam and
 ! &microparam, with
 ! the RegCM defaults. The output file is plain text, read by
 ! scm_coupled.py: a header with the settings used, then every nout
@@ -181,11 +181,11 @@ program scm_coupled
     kf_rad_max, kf_rad_min, kf_rhtrig, kf_tkemax, kf_trigger, kf_wthreshold, &
     kfac_deep, kfac_shal, lambm0, larcticcorr, lepcld, lmfcapebl, &
     lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
-    lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, &
+    lmfuvdis, lmfwstar, lmoistn2, lsctop, &
     mvelp, &
     mvelpp, nqx, obliq, obliqr, qxcheckval, qxzeroval, rcldiff, rcldiffp, &
     rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rdt, &
-    rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, ricr_ocn, &
+    rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, ricr_ocn, &
     rkconv, rpecons, rprc_lnd, rprc_ocn, rtaufac, rcapqadv, scenario, &
     scon, skconv, solcon, zhnew_fac
   use mod_memutil, only : getmem, memory_init
@@ -325,7 +325,7 @@ program scm_coupled
   namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, kf_tkemax, &
     kf_convrate, kf_wthreshold, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
-    rh0oce, rh0land, rhmin, rhmax, larcticcorr
+    rh0oce, rh0land, larcticcorr
   namelist /microparam/ iautoconv, auto_rate_khair, &
     auto_rate_kessl, auto_rate_klepi, rkconv, skconv, rcovpmin,   &
     rpecons, rcldiff, rcldiffp
@@ -411,8 +411,6 @@ program scm_coupled
   dtabem = 64800.0_rkx
   albland = 0.13_rkx
   scenario = 'RCP4.5'
-  rhmax = 1.00_rkx
-  rhmin = 0.01_rkx
   rh0land = 0.85_rkx
   rh0oce = 0.80_rkx
   larcticcorr = .true.
@@ -1900,7 +1898,6 @@ program scm_coupled
     iclimaaer = -1
     idirect = 0
     itweak = 0
-    lsrfhack = .false.
     ifrad = .true.
     ifopt = .false.
     ! Gregorian calendar constants of the orbit (set by the model from

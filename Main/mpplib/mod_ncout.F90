@@ -32,7 +32,7 @@ module mod_ncout
     perturb_frac_topo, perturb_frac_ts, perturb_frac_u, perturb_frac_v, &
     pmip4_experiment, pmip4_grid, pmip4_model, pmip4_variant, prestr, pthsep, &
     ssttyp
-  use mod_runparams, only : abulk, adyndif, alphae, atwo, auto_rate_kessl, &
+  use mod_runparams, only : adyndif, alphae, atwo, auto_rate_kessl, &
     auto_rate_khair, auto_rate_klepi, base_state_ts0, betae, budget_compute, &
     carb_aging_control, chechgact, &
     chemsimtype, chtrname, ckh, clfrcv, coef_ccn, coeffr, coeffs, &
@@ -48,7 +48,7 @@ module mod_ncout
     iaerosol, iautoconv, ibltyp, iboudy, iceflglw, iceflgsw, ichbion, &
     ichcumtra, ichdiag, ichdrdepo, ichdustemd, &
     ichdustparam, ichebdy, ichecold, ichem, ichjphcld, ichlinox, ichremcvc, &
-    ichremlsc, ichsolver, ichsursrc, icld, icldfrac, icldmstrat, iclimaaer, &
+    ichremlsc, ichsolver, ichsursrc, icld, icldfrac, iclimaaer, &
     iclimao3, iconvcf, icopcpl, icosp, icup, icup_lnd, &
     icup_ocn, idate0, idate1, idate2, idcsst, idiag, idiffu, idirect, iemiss, &
     ifixsolar, ifrayd, ifrest, ifslaboc, ifupr, &
@@ -62,12 +62,12 @@ module mod_ncout
     larcticcorr, &
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, lmoistn2, &
-    lsctop, lsrfhack, lstand, lsync, minorig, &
-    mixed_layer_depth, nhbet, nhxkd, nradfo, nsplit, nuk, &
+    lsctop, lstand, lsync, minorig, &
+    nhbet, nhxkd, nradfo, nsplit, nuk, &
     q_rel_extrema, &
     rad_sigma, rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, &
     rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, &
-    rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
+    rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, &
     ricr_ocn, rkconv, rcapqadv, &
     rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, rtaufac, &
     scenario, sigd, sigd_max, &
@@ -3826,8 +3826,6 @@ module mod_ncout
         call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_integer('large_scale_cloud_fraction_scheme',icldfrac))
         call outstream_addatt(outstream(i)%ncout(j), &
-          ncattribute_integer('ocean_stratiform_clouds_scheme',icldmstrat))
-        call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_integer('rrtm_radiation_scheme_activated',irrtm))
         call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_integer('climatic_ozone_input_dataset',iclimao3))
@@ -3844,10 +3842,6 @@ module mod_ncout
             ncattribute_real8('fixed_solar_constant',fixedsolarval))
         end if
         call outstream_addatt(outstream(i)%ncout(j), &
-          ncattribute_real8('cloud_rh_with_fcc_one',rhmax))
-        call outstream_addatt(outstream(i)%ncout(j), &
-          ncattribute_real8('cloud_rh_minimum',rhmin))
-        call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_real8('cloud_rh_threshold_for_land',rh0land))
         call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_real8('cloud_rh_threshold_for_ocean',rh0oce))
@@ -3862,16 +3856,12 @@ module mod_ncout
         call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_integer('cloud_convective_cf_formula',iconvcf))
         call outstream_addatt(outstream(i)%ncout(j), &
-          ncattribute_logical('cloud_surface_radiation_hack',lsrfhack))
-        call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_logical('cloud_arctic_cloud_correction',larcticcorr))
         if ( ichem == 1 .and. iaerosol == 1 .and. iindirect == 2 ) then
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('mean_critical_radius',rcrit))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('geometric_mean_d_and_s',coef_ccn))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('bulk_activation_ratio',abulk))
         end if
         if ( ipptls == 2 ) then
 #ifdef DEBUG
@@ -4201,9 +4191,6 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('slabocean_sst_restore_timescale', &
               sst_restore_timescale))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('slabocean_mixed_layer_depth', &
-              mixed_layer_depth))
         end if
 
         if ( itweak == 1 ) then

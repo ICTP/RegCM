@@ -27,7 +27,7 @@ module mod_slice
   use mod_constants, only : cpovr, d_1000, d_half, d_one, d_rfour, d_zero, &
     egrav, ep1, ep2, minqq, p00, regrav, rgas, rovcp, rovg, rtice, rtwat, &
     rtwat_rtice_r, rwat, twopi, tzero, wlhs, wlhv
-  use mod_runparams, only : calday, hsigma, ibltyp, ichem, icldmstrat, &
+  use mod_runparams, only : calday, hsigma, ibltyp, ichem, &
     idiffu, ipptls, iqc, iqfrst, iqi, iqr, iqs, iqv, irceideal, nqx, &
     qxcheckval, qxzeroval, sigma, twt
   use mod_memutil, only : assignpnt, getmem
@@ -117,7 +117,7 @@ module mod_slice
   subroutine mkslice
     implicit none
     integer(ik4) :: i, j, k, n
-    real(rkx) :: w1, w2, cell, ztrop
+    real(rkx) :: cell, ztrop
 
     if ( idynamic == 3 ) then
       do concurrent ( j = jce1:jce2, i = ice1:ice2 )
@@ -167,24 +167,6 @@ module mod_slice
         atms%wpx3d(j,i,k) = -egrav*atms%rhob3d(j,i,k) * &
                   d_half*(mo_atm%w(j,i,k+1)+mo_atm%w(j,i,k))
       end do
-      !
-      ! Find 700 mb theta
-      !
-      if ( icldmstrat == 1 ) then
-        do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-          atms%th700(j,i) = atms%th3d(j,i,kz)
-          do k = 2, kz-1
-            if ( atms%pb3d(j,i,k) > 70000.0_rkx ) then
-              w1 = (atms%pb3d(j,i,k) - 70000.0_rkx) / &
-                   (atms%pb3d(j,i,k) - atms%pb3d(j,i,k-1))
-              w2 = d_one - w1
-              atms%th700(j,i) = atms%th3d(j,i,k-1) * w1 + &
-                                atms%th3d(j,i,k) * w2
-              exit
-            end if
-          end do
-        end do
-      end if
 
     else
 
@@ -325,24 +307,6 @@ module mod_slice
         atms%rhb3d(j,i,k) = min(max(atms%qxb3d(j,i,k,iqv) / &
                      atms%qsb3d(j,i,k),0.0_rkx),1.0_rkx)
       end do
-      !
-      ! Find 700 mb theta
-      !
-      if ( icldmstrat == 1 ) then
-        do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-          atms%th700(j,i) = atms%th3d(j,i,kz)
-          do k = 2, kz-1
-            if ( atms%pb3d(j,i,k) > 70000.0_rkx ) then
-              w1 = (atms%pb3d(j,i,k) - 70000.0_rkx) / &
-                   (atms%pb3d(j,i,k) - atms%pb3d(j,i,k-1))
-              w2 = d_one - w1
-              atms%th700(j,i) = atms%th3d(j,i,k-1) * w1 + &
-                                atms%th3d(j,i,k) * w2
-              exit
-            end if
-          end do
-        end do
-      end if
     end if
     !
     ! pressure of tropopause (Mateus, Mendes, Pires, Remote sensing 2022)

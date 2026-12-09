@@ -73,12 +73,12 @@ program chem_icbc
   integer(ik4) :: iboudy, isladvec, iqmsl, &
     ipgf, iemiss, lakemod, iocnflux, iocncpl, iwavcpl,      &
     izengrough, idcsst, iseaice, ioasiscpl,        &
-    icldmstrat, iclimao3, isolconst,     &
+    iclimao3, isolconst,                 &
     islab_ocean, itweak, ghg_year_const, idiffu, icopcpl, iwhitecap, &
     ifixsolar, year_offset, ichdustparam, irceideal
   character(len=16) :: pbl_scheme, cumulus_land, cumulus_ocean, &
     microphysics, cloud_fraction, radiation_scheme
-  logical :: lconst2050
+  logical :: lconst2050, ccm_h2otab
   real(rkx) :: temp_tend_maxval, wind_tend_maxval, fixedsolarval
   character(len=8) :: scenario
   character(len=256) :: radclimpath
@@ -102,7 +102,7 @@ program chem_icbc
     microphysics, idiffu,                                         &
     iocnflux, iocncpl, iwavcpl, icopcpl, izengrough,              &
     ichem, scenario, idcsst, iwhitecap, iseaice,                  &
-    icldmstrat, cloud_fraction, radiation_scheme, iclimao3,       &
+    cloud_fraction, radiation_scheme, ccm_h2otab, iclimao3,       &
     iclimaaer, isolconst, islab_ocean, itweak, temp_tend_maxval,  &
     wind_tend_maxval, ghg_year_const, ifixsolar, fixedsolarval,   &
     irceideal, year_offset, radclimpath, ioasiscpl, lconst2050

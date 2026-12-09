@@ -102,7 +102,6 @@ module mod_slabocean
       type(h_interpolator) :: hint
 
       ! water heat capacity ~ 4 J/g/K
-      ! mlcp = mixed_layer_depth*4.0e6_rkx
 
       if ( myid == iocpu ) then
         allocate(alon(jcross1:jcross2,icross1:icross2))

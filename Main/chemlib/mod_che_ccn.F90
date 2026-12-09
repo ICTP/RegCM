@@ -30,7 +30,7 @@ module mod_che_ccn
   ! other aerosol densities are passed by module already
   real(rkx), parameter :: rhos = 1800.0_rkx
   real(rkx), parameter :: rhosslt = 1000.0_rkx
-  ! coef_ccn, abulk are parameter adjustable from the namelist
+  ! coef_ccn is adjustable from the namelist
   ! now particule to ccn convesrion following Lee et al.,
   ! 2016 update from Jones et al., 1998
   real(rkx), parameter :: c1 = 4.34e8_rkx
@@ -95,7 +95,6 @@ module mod_che_ccn
       do i = ici1, ici2
         do j = jci1, jci2
           ! now calculate ccn number from particle number
-          ! cccn = cccn * abulk
           cccn(j,i,k) = c1 * (d_one - exp(c2 * cccn(j,i,k)))
           !
           ! finally consider a minimal concentration of CCN

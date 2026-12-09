@@ -26,7 +26,7 @@ module mod_rad_radiation
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
   use mod_runparams, only : idirect, ichem, iclimaaer
-  use mod_runparams, only : scon, lsrfhack
+  use mod_runparams, only : scon
   use mod_ipcc_scenario, only : ghgval, igh_cfc11, igh_cfc12, igh_ch4, &
     igh_co2, igh_n2o
 
@@ -5554,8 +5554,6 @@ module mod_rad_radiation
     ! fslwdcs  - Downward clear sky long wave flux at surface
     real(rk8), dimension(rt%n1:rt%n2) :: fslwdcs
 
-    real(rk8) :: betafac
-
 #ifdef DEBUG
     character(len=dbgslen) :: subroutine_name = 'radctl'
     integer(ik4) :: indx = 0
@@ -5618,26 +5616,6 @@ module mod_rad_radiation
         rt%fsns(n) = rt%fsns(n)*1.0e-3_rk8
         rt%fsntc(n) = rt%fsntc(n)*1.0e-3_rk8
         rt%fsnsc(n) = rt%fsnsc(n)*1.0e-3_rk8
-        !
-        ! clear sky column partitioning for surface flux
-        ! note : should be generalised to the whole column to be
-        !        really in energy balance !
-        !
-        ! Now average btw rand ov and maximum cloud cover as fil suggest
-        ! abv is proportional to fsns in radcsw : Calculate the factor
-        if ( rt%fsns(n) > 0.0_rk8 ) then
-          betafac = rt%abv(n) / rt%fsns(n)
-        else
-          betafac = 0.0_rk8
-        end if
-        ! Fil suggestion of putting a max on column cloud fraction
-        ! TAO: implement a user-specified CF maximum (default of 1.0)
-        if ( lsrfhack ) then
-          rt%fsns(n) = rt%fsns(n) * rt%totcf(n) + &
-                       rt%fsnsc(n) * (1.0_rk8-rt%totcf(n))
-        end if
-        ! Apply the clear-sky / cloudy-sky also to abv using the beta factor
-        rt%abv(n) = betafac * rt%fsns(n)
         rt%fsds(n) = rt%fsds(n)*1.0e-3_rk8
         rt%fsnirt(n) = rt%fsnirt(n)*1.0e-3_rk8
         rt%fsnrtc(n) = rt%fsnrtc(n)*1.0e-3_rk8
@@ -5713,22 +5691,6 @@ module mod_rad_radiation
         rt%flnsc(n) = rt%flnsc(n)*1.0e-3_rk8
         rt%flwds(n) = rt%flwds(n)*1.0e-3_rk8
         fslwdcs(n) = fslwdcs(n)*1.0e-3_rk8
-        !
-        ! essai clear sky column
-        !
-        ! rt%flwds(n) = rt%flwds(n) * maxval(rt%cld((:,n))) + &
-        !            rt%flwds(n) * (1-maxval(rt%cld((:,n))))
-        ! rt%flwds(n) = rt%flwds(n) * maxval(rt%cld(:,n)) + &
-        !            fslwdcs(n)*(1.0_rk8-maxval(rt%cld(:,n)))
-        ! rt%flns(n) = rt%flns(n) * maxval(rt%cld(:,n)) + &
-        !           rt%flnsc(n)*(1.0_rk8-maxval(rt%cld(:,n)))
-        !
-        if ( lsrfhack ) then
-          rt%flwds(n) = rt%flwds(n) * rt%totcf(n) + &
-                        fslwdcs(n) * (1.0_rk8 - rt%totcf(n))
-          rt%flns(n)  = rt%flns(n) * rt%totcf(n)  + &
-                        rt%flnsc(n) * (1.0_rk8 - rt%totcf(n))
-        end if
       end do
     end if
 #ifdef DEBUG

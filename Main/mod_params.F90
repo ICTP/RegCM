@@ -15,7 +15,7 @@
 
 module mod_params
 
-  use mod_runparams, only : abulk, adyndif, ak, alarm_day, alarm_hour, &
+  use mod_runparams, only : adyndif, ak, alarm_day, alarm_hour, &
     alarm_in_bdy, alarm_out_atm, alarm_out_che, alarm_out_lak, alarm_out_nwf, &
     alarm_out_opt, alarm_out_rad, alarm_out_sav, alarm_out_shf, &
     alarm_out_srf, alarm_out_sts, alarm_out_sub, allocate_mod_runparams, &
@@ -38,7 +38,7 @@ module mod_params
     iaerosol, iautoconv, ibltyp, iboudy, iceflglw, iceflgsw, icetriggert, &
     ichbion, ichcumtra, ichdiag, ichdrdepo, ichdustemd, ichdustparam, &
     ichebdy, ichecold, ichem, ichjphcld, ichlinox, ichremcvc, ichremlsc, &
-    ichsolver, ichsursrc, icld, icldfrac, icldmstrat, iclimaaer, iclimao3, &
+    ichsolver, ichsursrc, icld, icldfrac, iclimaaer, iclimao3, &
     iconvcf, icopcpl, icosp, icup, icup_lnd, icup_ocn, idate0, idate1, &
     idate2, idcsst, idiag, idif, idiffu, idirect, iemiss, ifixsolar, ifrayd, &
     ifrest, ifslaboc, ifupr, igaschem, iindirect, iisoropia, imcica, inflglw, &
@@ -51,13 +51,13 @@ module mod_params
     kf_rad_min, kf_rhtrig, kf_tkemax, kf_trigger, kf_wthreshold, kfac_deep, &
     kfac_shal, lakemod, larcticcorr, lconst2050, lepcld, liqflglw, liqflgsw, &
     lmfcapebl, lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
-    lmfuvdis, lmfwstar, lmoistn2, lsctop, lsrfhack, lstand, lsync, minorig, &
-    mixed_layer_depth, mo_dzita, moloch_do_test_1, moloch_do_test_2, &
+    lmfuvdis, lmfwstar, lmoistn2, lsctop, lstand, lsync, minorig, &
+    mo_dzita, moloch_do_test_1, moloch_do_test_2, &
     namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, &
     q_rel_extrema, qcon, rad_sigma, radclimpath, rcapqadv, &
     rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, &
     rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, &
-    rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, rhmax, rhmin, ricr_lnd, &
+    rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, &
     ricr_ocn, rkconv, rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, &
     rstbl, rtaufac, scenario, sigd, sigd_max, sigd_min, sigma, sigs, &
     sigs_max, sigs_min, skconv, solar_tweak, sst_restore_timescale, &
@@ -193,7 +193,7 @@ module mod_params
       microphysics, idiffu,                                         &
       iocnflux, iocncpl, iwavcpl, icopcpl, izengrough,              &
       ichem, scenario, idcsst, iwhitecap, iseaice,                  &
-      icldmstrat, cloud_fraction, radiation_scheme, ccm_h2otab,     &
+      cloud_fraction, radiation_scheme, ccm_h2otab,                 &
       iclimao3,                                                     &
       iclimaaer, isolconst, &
       islab_ocean, itweak, temp_tend_maxval,            &
@@ -212,10 +212,10 @@ module mod_params
     namelist /rrtmparam/ inflgsw, iceflgsw, liqflgsw, inflglw,    &
       iceflglw, liqflglw, icld, irng, imcica, nradfo, rrtm_extend
 
-    namelist /cldparam/ rhmax, rhmin, rh0oce, rh0land,  &
+    namelist /cldparam/ rh0oce, rh0land,  &
       kfac_shal, kfac_deep, k2_const, &
-      iconvcf, lsrfhack, larcticcorr, cldinhom, cldinhom_ice, rcrit, &
-      coef_ccn, abulk
+      iconvcf, larcticcorr, cldinhom, cldinhom_ice, rcrit, &
+      coef_ccn
 
     namelist /microparam/ stats, budget_compute, &
       iautoconv, auto_rate_khair,                        &
@@ -298,7 +298,7 @@ module mod_params
 #endif
 
     namelist /slabocparam/ do_qflux_adj, do_restore_sst, &
-      sst_restore_timescale, mixed_layer_depth
+      sst_restore_timescale
 
     namelist /tweakparam/ itweak_temperature, itweak_solar_irradiance, &
              itweak_sst, itweak_greenhouse_gases, temperature_tweak,   &
@@ -401,7 +401,6 @@ module mod_params
 #else
     cloud_fraction = 'sundqvist'
 #endif
-    icldmstrat = 0
     radiation_scheme = 'ccm'
     ccm_h2otab = .true.
     islab_ocean = 0
@@ -451,21 +450,17 @@ module mod_params
     !
     ! Cloud fraction control algorithm
     !
-    rhmax     = 1.00_rkx   ! RH at whicn FCC = 1.0
-    rhmin     = 0.01_rkx   ! RH min value
     rh0land   = 0.85_rkx   ! Relative humidity threshold for land at surface
     rh0oce    = 0.80_rkx   ! Relative humidity threshold for ocean at surface
     k2_const  = 500.0_rkx  ! K2 CF factor relation with updraft mass flux
     kfac_shal = 0.07_rkx   ! Conv. cf factor in relation with updraft mass flux
     kfac_deep = 0.14_rkx   ! Conv. cf factor in relation with updraft mass flux
     iconvcf   = 0          ! Conv. cf formula: 0 log of mfu, 1 Xu-Krueger
-    lsrfhack  = .false.    ! Surface radiation hack
     larcticcorr = .true.   ! Vavrus and Waliser Arctic cloud correction
     cldinhom  = 0.4_rkx    ! Factor on the in-cloud water seen by radiation
     cldinhom_ice = -1.0_rkx ! Same for the ice part, < 0 : as cldinhom
     rcrit     = 13.5_rkx   ! Mean critical radius
     coef_ccn  = 2.5e+20_rkx ! Coefficient determined by assuming a lognormal PMD
-    abulk     = 0.9_rkx    ! Bulk activation ratio
     !
     ! microparam ;
     ! From original Nogerotto settings
@@ -598,7 +593,6 @@ module mod_params
     !
     ! slabocparam ;
     !
-    mixed_layer_depth     = 50.0_rkx
     sst_restore_timescale = 5.0_rkx !days
     do_restore_sst = .true.
     do_qflux_adj = .false.
@@ -655,7 +649,7 @@ module mod_params
     !
     cpldt = 21600.0_rkx  ! coupling time step in seconds (seconds)
     zomax = 0.02_rkx     ! maximum allowed surface roughness from wave comp.
-    ustarmax = 0.02_rkx  ! maximum allowed friction velocity from wave comp.
+    ustarmax = 2.0_rkx   ! maximum allowed friction velocity from wave comp.
 
 #ifdef OASIS
     !
@@ -829,7 +823,8 @@ module mod_params
         write(stderr,*) 'Note: the schemes are selected by name: '// &
           'pbl_scheme, cumulus_land, cumulus_ocean, microphysics, '// &
           'cloud_fraction, radiation_scheme replace ibltyp, icup_lnd, '// &
-          'icup_ocn, ipptls, icldfrac, irrtm; icumcloud is removed.'
+          'icup_ocn, ipptls, icldfrac, irrtm; icumcloud and '// &
+          'icldmstrat are removed.'
         call fatal(__FILE__,__LINE__, &
                    'INPUT NAMELIST READ ERROR')
 #ifdef DEBUG
@@ -856,11 +851,6 @@ module mod_params
           write(stderr,*) 'ERROR in physicsparam: the prognostic '// &
             'cloud fraction needs the MOLOCH core (idynamic = 3) '// &
             'and the NoTo microphysics'
-          call fatal(__FILE__,__LINE__,'INPUT NAMELIST SCHEME NAME')
-        end if
-        if ( icldmstrat /= 0 ) then
-          write(stderr,*) 'ERROR in physicsparam: icldmstrat must be 0 '// &
-            'with the prognostic cloud fraction'
           call fatal(__FILE__,__LINE__,'INPUT NAMELIST SCHEME NAME')
         end if
       end if
@@ -1706,7 +1696,6 @@ module mod_params
     call bcast(iseaice)
     call bcast(icetriggert)
     call bcast(icldfrac)
-    call bcast(icldmstrat)
     call bcast(irrtm)
     call bcast(ccm_h2otab)
     call bcast(iclimao3)
@@ -1747,16 +1736,12 @@ module mod_params
     !
     ! Cloud parameters
     !
-    call bcast(rhmax)
-    call bcast(rhmin)
     call bcast(rh0oce)
     call bcast(rh0land)
     call bcast(cldinhom)
     call bcast(cldinhom_ice)
     call bcast(rcrit)
     call bcast(coef_ccn)
-    call bcast(abulk)
-    call bcast(lsrfhack)
     call bcast(larcticcorr)
     call bcast(k2_const)
     call bcast(iconvcf)
@@ -1929,7 +1914,6 @@ module mod_params
       call bcast(do_qflux_adj)
       call bcast(do_restore_sst)
       call bcast(sst_restore_timescale)
-      call bcast(mixed_layer_depth)
       ! Save the input restore flux file for the adjust run
       if ( do_restore_sst ) ifslaboc = .true.
     end if
@@ -2396,7 +2380,6 @@ module mod_params
       write(stdout,'(a,i2)') '  Enable chem/aerosol model   : ', ichem
       write(stdout,'(a,a)') '  Cloud fraction scheme       : ', &
         trim(scheme_name('cloud_fraction',icldfrac))
-      write(stdout,'(a,i2)') '  Marine stratocumulus        : ', icldmstrat
       write(stdout,'(a,i2)') '  Climate O3 dataset          : ', iclimao3
       write(stdout,'(a,i2)') '  Climate Aerosol dataset     : ', iclimaaer
       if ( iclimaaer == 2 ) then
@@ -2570,8 +2553,6 @@ module mod_params
           '  Restore SST                       : ', do_restore_sst
         write(stdout,'(a,f11.4)') &
           '  SST restore timescale (days)      : ', sst_restore_timescale
-        write(stdout,'(a,f11.4)') &
-          '  Mixed layer depth (m)             : ', mixed_layer_depth
       end if
       if ( ichem == 1 ) then
         write(stdout,*) 'Chemistry parameters'
@@ -2829,8 +2810,6 @@ module mod_params
           'Model frictionless and insulated for the lower boundary.'
       end if
       write(stdout,*) 'Cloud fraction schemes parameters'
-      write(stdout,'(a,f11.6)') '  Maximum relative humidity         : ' ,rhmax
-      write(stdout,'(a,f11.6)') '  Minimum relative humidity         : ' ,rhmin
       if ( icldfrac == 0 ) then
         write(stdout,'(a,f11.6,a,f11.6)')                      &
             '  Relative humidity thresholds: Land = ',rh0land, &
@@ -2847,13 +2826,9 @@ module mod_params
       write(stdout,'(a,es11.4)') &
           '  CCN coefficient                   : ', coef_ccn
       write(stdout,'(a,f11.6)') &
-          '  CCN bulk activation ratio         : ', abulk
-      write(stdout,'(a,f11.6)') &
           '  Conv. CF UMF factor k2            : ', k2_const
       write(stdout,'(a,i11)') &
           '  Conv. CF formula                  : ', iconvcf
-      write(stdout,'(a,l11)') &
-          '  Surface radiation hack            : ', lsrfhack
       write(stdout,'(a,l11)') &
           '  Vavrus-Waliser Arctic cloud fix   : ', larcticcorr
       if ( ipptls == 2 ) then

@@ -25,8 +25,8 @@ module mod_micro_interface
   use mod_mppparam, only : italk
   use mod_regcm_types, only : ik4, micro_2_mod, mod_2_micro, nogtom_stats
   use mod_runparams, only : cldinhom, dt, hsigma, iaerosol, ibltyp, ichem, &
-    icldfrac, icldmstrat, icup, idiag, iindirect, ipptls, iqc, iqi, iqr, &
-    iqs, iqv, pc_physic, pc_total, rcmtimer, rhmax, rhmin, stats
+    icldfrac, icup, idiag, iindirect, ipptls, iqc, iqi, iqr, &
+    iqs, iqv, pc_physic, pc_total, rcmtimer, stats
   use mod_micro_nogtom, only : allocate_mod_nogtom, init_nogtom, nogtom
   use mod_micro_wsm5, only : allocate_mod_wsm5, init_wsm5, wsm5
   use mod_micro_wsm7, only : allocate_mod_wsm7, init_wsm7, wsm7
@@ -297,25 +297,6 @@ module mod_micro_interface
       ! kg gq / kg dry air * kg dry air / m3 * 1000 = g qc / m3
       totc(j,i,k) = totc(j,i,k) * 1000.0_rkx * mo2mc%rho(j,i,k)
     end do
-
-    !------------------------------------------
-    ! 1a. Determine Marine stratocumulus clouds
-    !------------------------------------------
-
-    if ( icldmstrat == 1 ) then
-      do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-        if ( mo2mc%iveg(j,i) == 15 ) then
-          if ( mo2mc%phs(j,i,k) >= 70000.0_rkx ) then
-            ! Klein, S. A., and D. L. Hartmann,
-            ! The seasonal cycle of low stratiform clouds,
-            ! J. Climate, 6, 1587-1606, 1993
-            mc2mo%fcc(j,i,k) = max(mc2mo%fcc(j,i,k), &
-                      min(((atms%th700(j,i)-atms%th3d(j,i,k)) * &
-                           0.057_rkx) - 0.5573_rkx,1.0_rkx))
-          end if
-        end if
-      end do
-    end if
 
     do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
       mc2mo%fcc(j,i,k) = min(max(mc2mo%fcc(j,i,k),d_zero),d_one)

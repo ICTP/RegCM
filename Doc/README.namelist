@@ -253,14 +253,14 @@
  dtabem =     0.,   ! time interval absorption-emission calculated (hours)
  dtsrf  =     0.,   ! time interval at which land model is called (seconds)
  dtcum  =     0.,   ! time interval at which cumuls is called (seconds)
- dtche  =     0.,   ! time interval at which chem model is called (seconds)
+ dtche  =   900.,   ! time interval at which chem model is called (seconds)
  /
 !
 ! Model Output control
 !
  &outparam
  prestr  =     '',   ! string to prepend to output file names
- ifcordex = .true.,  ! Restrict to possible CORDEX variables
+ ifcordex = .false., ! Restrict to possible CORDEX variables
  outnwf  =     0.,   ! Day interval to open new files (0 = monthly)
  ifsave  = .true. ,  ! Create SAV files for restart
  savfrq  =     0.,   ! Frequency in days to create them (0 = monthly)
@@ -271,12 +271,12 @@
  ifsrf   = .true. ,  ! Output SRF ?
  srffrq  =     3.,   ! Frequency in hours to write to SRF
  ifsts   = .true. ,  ! Output STS (frequence is daily) ?
- ifshf   = .true. ,  ! Output SHF (frequence is hourly) ?
- ifsub   = .true. ,  ! Output SUB ?
+ ifshf   = .false.,  ! Output SHF (frequence is hourly) ?
+ ifsub   = .false.,  ! Output SUB ?
  subfrq  =     6.,   ! Frequency in hours to write to SUB
- iflak   = .true.,   ! Output LAK ?
+ iflak   = .false.,  ! Output LAK ?
  lakfrq  =     6.,   ! Frequency in hours to write to LAK
- ifchem  = .true.,   ! Output CHE ?
+ ifchem  = .false.,  ! Output CHE ?
  ifopt   = .false.,  ! Output OPT ?
  chemfrq =     6.,   ! Frequency in hours to write to CHE
  srf_vars_off = 'snm', 'zmla', ! SRF variables not to be written
@@ -285,9 +285,8 @@
                                ! Names as in the output files. Ignored if
                                ! ifcordex is true.
  dirout  = './output',        ! Path where all output will be placed
- lsync   = .false.,           ! If sync of output files at every timestep is
+ lsync   = .true.,            ! If sync of output files at every timestep is
                               ! requested. Note, it has a performance impact.
-                              ! Enabled by default if debug_level > 2
                               ! This is supported only by netCDF3 and CDF5
  uvrotate = .false.,          ! Rotate projected wind to S-N, W-E direction
  icosp = 0,                   ! COSP2 satellite simulator, day time means in
@@ -431,7 +430,6 @@
                         !       recommended to avoid unrealistic values
                         !       of the LWP.
                         ! ===================================================
- icldmstrat =        0, ! Simulate stratocumulus clouds
  radiation_scheme = 'ccm', ! Radiation scheme
                         !   'ccm'   => CCM3 radiation (NCAR CCSM)
                         !   'rrtmg' => RRTMG
@@ -494,7 +492,7 @@
  logp_lrate = 47.70,             ! Logp lapse rate d(T)/d(ln P) [K/ln(Pa)]
  /
  &nonhydroparam
- ifupr = 0,         ! Upper radiative boundary condition (Klemp and Durran,
+ ifupr = 1,         ! Upper radiative boundary condition (Klemp and Durran,
                     ! Bougeault, 1983)
  nhbet = 0.4,       ! Ikawa beta parameter (0.=centered, 1.=backward)
                     ! determines the time-weighting, where zero gives a
@@ -540,9 +538,12 @@
  bdy_use_lehmann = .false., ! Use Lehmann optimal coefficients instead of
               ! the exponential relaxation. Valid only for idynamic = 3.
               ! All of the below parameters are discarded.
- nspgx  = 12, ! nspgx-1 represent the number of cross point slices on
+ nspgx  = 6,  ! nspgx-1 represent the number of cross point slices on
               ! the boundary sponge or relaxation boundary conditions.
- nspgd  = 12, ! nspgd-1 represent the number of dot point slices on 
+              ! Without a namelist value, the default is scaled with
+              ! the grid spacing (6*50/ds, at least 6, at most 1/4 of
+              ! the domain); a namelist value is used as given (min 6).
+ nspgd  = 6,  ! nspgd-1 represent the number of dot point slices on
               ! the boundary sponge or relaxation boundary conditions.
  high_nudge =    3.0, ! Nudge value high range
  medium_nudge =  2.0, ! Nudge value medium range
@@ -557,8 +558,6 @@
 ! Cloud fraction algorithms control
 !
  &cldparam
- rhmax     = 1.00,    ! Higher value limit for Relative Humidity
- rhmin     = 0.01,    ! Lower value limit for Relative Humidity
  rh0land   = 0.85,    ! Relative humidity threshold for land
                       ! Base critical relative humidity for cloud (land)
                       ! of the Sundqvist cloud fraction, also used by the
@@ -586,9 +585,6 @@
                       !     fraction seen by the radiation, factor
                       !     (1+0.0064*dz) for small fractions, dz layer
                       !     depth in m (Neggers et al. 2011, JGR 116)
- lsrfhack  = .false.  ! Surface radiation hack
-                      ! Modifies also net shortwave to increase relevance
-                      ! of cloud effects.
  larcticcorr = .true. ! Vavrus and Waliser Arctic cloud correction
                       ! Modifies low cloud fraction when temperature is low
  cldinhom  = 0.4,     ! Factor on the in-cloud water seen by the radiation
@@ -599,8 +595,6 @@
                       !--------------------- CCN PARAMETERS-------------------
  rcrit     = 13.5,    ! Mean critical radius ! 
  coef_ccn  = 2.5e+20, ! Coefficient determined by assuming a lognormal PMD
- abulk     = 0.9,     ! Bulk activation ratio
-                      !--------------------- CCN PARAMETERS-------------------
  /
 !
 ! NoTo Microphysics Option (microphysics = 'noto')
@@ -617,7 +611,7 @@
  auto_rate_kessl = 1.e-3,   ! Autoconversion coefficient for kautoconv=3
  auto_rate_klepi = 0.5e-3,  ! Autoconversion coefficient for kautoconv=1
  rkconv = 0.5e-4,           ! Autoconversion coefficient for kautoconv=4
- skconv = 1.0-3,            ! Autoconversion coefficient for snow
+ skconv = 1.0e-3,           ! Autoconversion coefficient for snow
  rcldiff = 1.0e-6,          ! Diffusion coefficient for evaporation
  rcldiffp = 6.0e-6,         ! Turbulent erosion coefficient (1/s) of the ice
                             ! part of the prognostic cloud (icldfrac = 8)
@@ -657,7 +651,7 @@
  elcrit_ocn = 0.0011, ! Autoconversion threshold water content (g/g) (ocean)
  elcrit_lnd = 0.0011, ! Autoconversion threshold water content (g/g) (land)
  tlcrit = -55.0,      ! Below tlcrit auto-conversion threshold is zero
- entp = 1.50,         ! Coefficient of mixing in the entrainment formulation
+ entp = 0.50,         ! Coefficient of mixing in the entrainment formulation
  sigd = 0.05,         ! Fractional area covered by unsaturated dndraft
  sigs = 0.12,         ! Fraction of precipitation falling outside of cloud
  coeffr = 1.0,        ! Coefficient governing the rate of rain evaporation
@@ -759,8 +753,11 @@
 ! UW PBL scheme control
 !
  &uwparam
- iuwvadv = 0,   ! 0=standard T/QV/QC advection, 1=GB01-style advection
-                ! 1 is ideal for MSc simulation, but may have stability issues
+ iuwvadv = 0,   ! Vertical advection of the condensates and tracers
+                ! (not T and QV), hydrostatic and MM5 cores only:
+                ! 0 = standard, 1 = Grenier-Bretherton (2001) values at
+                ! the boundary layer top extrapolated from the layer above
+                ! the inversion; may have stability issues
  atwo = 10.0,   ! Efficiency of enhancement of entrainment by cloud evap.
                 ! see Grenier and Bretherton (2001) Mon. Wea. Rev.
                 ! and Bretherton and Park (2009) J. Clim.
@@ -780,7 +777,6 @@
                            ! fluxes climatology to be used in a subsequent run
  sst_restore_timescale = 5.0,  ! Time interval in days in building the
                                ! q-flux adjustment
- mixed_layer_depth     = 50.0, ! Depth in meters of the Ocean mixed layer.
  /
 !
 ! RRTM Radiation scheme parameters
@@ -818,10 +814,10 @@
                ! icld = 1, with clouds using random cloud overlap
                ! icld = 2, with clouds using maximum/random cloud overlap
                ! icld = 3, with clouds using maximum cloud overlap (McICA only)
- irng = 1,     ! mersenne twister random generator for McICA COH
+ irng = 0,     ! mersenne twister random generator for McICA COH
  imcica = 1,   ! Cloud optical depth (extinction) is in cloud quantity
  nradfo = 4,   ! Radiative forcing syncronization
- rrtm_extend = .false. ! Extend vertical levels above to climatological using
+ rrtm_extend = .true. ! Extend vertical levels above to climatological using
                        ! std atmosphere vertical profile up to 0.5mb
  /
 !
@@ -858,7 +854,7 @@
                  ! 1 = use the standard scheme (Alfaro et al., Zakey et al.)
                  ! 2 = use the the revised soil granulometry + Kok et al., 2011
                  ! 3 = use the the CLM4.5 dust emission module.
- ichdustparam = 0! read dust emission scheme surface parameters
+ ichdustparam = 1, ! read dust emission scheme surface parameters
  ichdiag = 0,    ! 1 = enable writing of additional diagnostics in the output
  ismoke = 0,     ! Consider emissions from fires (needs *_CHEMISS_BB.nc)
  idirect   = 0,  ! Choice to enable or not aerosol feedbacks on radiation and
@@ -882,8 +878,8 @@
 ! Coupled model parameters
 !
  &cplparam
- cpldt        = 10800., ! Coupling time step in sec. 
- zomax        = 0.005,  ! Maximum surface roughness from wave model coupling
+ cpldt        = 21600., ! Coupling time step in sec. 
+ zomax        = 0.02,   ! Maximum surface roughness from wave model coupling
  ustarmax     = 2.0,    ! Maximum friction velocity from wave model coupling
  cpldbglevel  = 1,      ! Debug level
                         ! 1 => basic output
@@ -970,9 +966,9 @@
 ! OASIS parameters
 !
  &oasisparam
- write_restart_option = 2, ! 0 => no restart file writing
+ write_restart_option = 0, ! 0 => no restart file writing
                            ! 1 => write restart files at the first time
- l_write_grids = .true.,   ! For writing grids.nc, areas.nc, masks.nc.
+ l_write_grids = .false.,  ! For writing grids.nc, areas.nc, masks.nc.
  oasis_sync_lag = 0,       ! Synchronisation lag with other components (sec)
                            ! > 0 => Regcm starts late
                            ! < 0 => Regcm starts in advance

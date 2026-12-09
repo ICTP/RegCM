@@ -28,7 +28,7 @@ module mod_atm_interface
     jdi2, jdi2ga, jdi2gb, jdi2gc, jdi2sl, jdii1, jdii2, jdot1, jdot2, jx, &
     jxsg, kz, kzp1, myid, nnsg, nsg, nspgd, nspgx, ntr, num_soil_layers
   use mod_constants, only : d_1000, d_half, d_rfour, egrav, rkx
-  use mod_runparams, only : iaerosol, ibltyp, ichem, icldfrac, icldmstrat, &
+  use mod_runparams, only : iaerosol, ibltyp, ichem, icldfrac, &
     iclimaaer, icup, idiag, idiffu, iindirect, iocncpl, ipptls, isladvec, &
     iwavcpl, lakemod, nqx, nsplit, number_of_prognostic_components
   use mod_mppparam, only : exchange, global_cross_iend, global_cross_istart, &
@@ -996,9 +996,6 @@ module mod_atm_interface
         call getmem(ax%zq,jce1,jce2,ice1,ice2,1,kzp1,'slice:zq')
         call getmem(ax%dzq,jce1,jce2,ice1,ice2,1,kz,'slice:dzq')
         call getmem(ax%rhb3d,jci1,jci2,ici1,ici2,1,kz,'slice:rhb3d')
-        if ( icldmstrat == 1 ) then
-          call getmem(ax%th700,jci1,jci2,ici1,ici2,'slice:th700')
-        end if
         if ( ibltyp == 4 .or. ibltyp == 5 ) then
           call getmem(ax%tkepbl,jci1,jci2,ici1,ici2,1,kz,'slice:tkepbl')
         end if
@@ -1011,9 +1008,6 @@ module mod_atm_interface
         call getmem(ax%qsb3d,jce1,jce2,ice1,ice2,1,kz,'slice:qsb3d')
         call getmem(ax%rhb3d,jci1,jci2,ici1,ici2,1,kz,'slice:rhb3d')
         call getmem(ax%tv3d,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'slice:tv3d')
-        if ( icldmstrat == 1 ) then
-          call getmem(ax%th700,jci1,jci2,ici1,ici2,'slice:th700')
-        end if
         call getmem(ax%ubd3d,jd1,jd2,id1,id2,1,kz,'slice:ubd3d')
         call getmem(ax%vbd3d,jd1,jd2,id1,id2,1,kz,'slice:vbd3d')
         call getmem(ax%tb3d,jx1,jx2,ix1,ix2,1,kz,'slice:tb3d')

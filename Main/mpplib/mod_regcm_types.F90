@@ -338,7 +338,6 @@ module mod_regcm_types
 
   type slice
     real(rkx), pointer, contiguous, dimension(:,:,:) :: th3d => null( )
-    real(rkx), pointer, contiguous, dimension(:,:) :: th700 => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: tb3d => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: tv3d => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: pb3d => null( )
