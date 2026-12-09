@@ -70,7 +70,6 @@ def initialize_domain(  icbc_directory,
         fout.createDimension('jx',jx)
         fout.createDimension('iy',iy)
         fout.createDimension('kz',kz+1)
-        fout.createDimension('soil_layer',3)
         fout.createDimension('ntex',17)
 
         #******************
@@ -192,20 +191,6 @@ def initialize_domain(  icbc_directory,
                             "21 => Urban\n", \
                             "22 => Sub-Urban" ]
 
-        vsnowam = fout.createVariable("snowam",'f8',("iy", "jx"), fill_value = 1.e20)
-        vsnowam.long_name = "Snow initial LWE in mm"
-        vsnowam.standard_name = "snowfall_amount"
-        vsnowam.units = "mm"
-        vsnowam.coordinates = "xlat xlon"
-        vsnowam.grid_mapping = "crs"
-
-        vsmoist = fout.createVariable("smoist",'f8',("iy", "jx"), fill_value = 1.e20)
-        vsmoist.long_name = "Soil Moisture"
-        vsmoist.standard_name = "volume_fraction_of_water_in_soil"
-        vsmoist.units = "1"
-        vsmoist.coordinates = "xlat xlon"
-        vsmoist.grid_mapping = "crs"
-
         vtexture = fout.createVariable("texture",'f8',("iy", "jx"))
         vtexture.long_name = "Texture dominant category"
         vtexture.standard_name = "soil_type"
@@ -229,13 +214,6 @@ def initialize_domain(  icbc_directory,
                             "15 => Bedrock\n", \
                             "16 => Other\n", \
                             "17 => No data" )
-
-        vrmoist = fout.createVariable("rmoist",'f8',("soil_layer", "iy", "jx"), fill_value = 1.e20)
-        vrmoist.long_name = "Soil Moisture"
-        vrmoist.standard_name = "volume_fraction_of_water_in_soil"
-        vrmoist.units = "kg m-2"
-        vrmoist.coordinates = "xlat xlon"
-        vrmoist.grid_mapping = "crs"
 
         vtexture_fraction = fout.createVariable("texture_fraction",'f8',("ntex", "iy", "jx"), fill_value = 1.e20)
         vtexture_fraction.long_name = "Texture category fraction"
@@ -293,10 +271,6 @@ def initialize_domain(  icbc_directory,
         vcrs._CoordinateTransformType = "Projection"
         vcrs._CoordinateAxisTypes = "GeoX GeoY"
 
-        vsoil_layer = fout.createVariable("soil_layer",'f8',("soil_layer",))
-        vsoil_layer.long_name = "Soil layer levels"
-        vsoil_layer.standard_name = "root_depth"
-        vsoil_layer.units = "m"
 
         fout.title = "ICTP Regional Climatic model V5"
         fout.institution = "ICTP"
@@ -318,7 +292,6 @@ def initialize_domain(  icbc_directory,
         fout.intermediate_resolution = 0
         fout.landuse_fudging = "No"
         fout.texture_fudging = "No"
-        fout.initialized_soil_moisture = "No"
         if not do_hydrostatic:
             fout.base_state_surface_temperature = ts0
         
@@ -335,12 +308,8 @@ def initialize_domain(  icbc_directory,
         vmask[:] = 0.0
         vtopo[:] = 0.0
         vlanduse[:] = 15
-        vsnowam[:] = 0
-        vsmoist[:] = 1e20
         vtexture[:] = 14
-        vrmoist[:] = -1
         vtexture_fraction[:] = 0.0
-        vsoil_layer[:] = 0.0
 
         return domain_file_path
 

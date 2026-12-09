@@ -68,24 +68,22 @@ program terrain
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
   use mod_dynparam, only : base_state_pressure, clat, clon, debug_level, &
-    dirter, domname, ds, dsmax, dsmin, globidate1, h2ohgt, h2opct, i_band, &
-    idynamic, initparam, inpter, iproj, ismthlev, iy, iysg, jx, jxsg, kz, &
-    kzp1, lakedpth, lclm45lake, logp_lrate, lresamp, lsmoist, mo_a0, mo_h, &
-    mo_ztop, moist_filename, nsg, nsmthbdy, ntex, num_soil_layers, plat, &
-    plon, pthsep, ptop, roidem, smsrc, smthbdy, tersrc, texsrc, truelath, &
-    truelatl, xcone
-  use mod_date, only : split_idate, assignment(=), operator(+), operator(-), &
+    dirter, domname, ds, dsmax, dsmin, h2ohgt, h2opct, i_band, idynamic, &
+    initparam, inpter, iproj, ismthlev, iy, iysg, jx, jxsg, kz, kzp1, &
+    lakedpth, lclm45lake, logp_lrate, lresamp, mo_a0, mo_h, mo_ztop, nsg, &
+    nsmthbdy, ntex, plat, plon, pthsep, ptop, roidem, smthbdy, tersrc, &
+    texsrc, truelath, truelatl, xcone
+  use mod_date, only : assignment(=), operator(+), operator(-), &
     operator(/=), operator(<), operator(<=), operator(==), operator(>), &
     operator(>=)
   use mod_constants, only : d_10, d_half, d_one, d_r100, d_zero, degrad, &
-    egrav, lrate, rk8, rkx, rovg, smissval, stdp, stdpmb, stdt, tzero
+    egrav, lrate, rk8, rkx, rovg, stdp, stdpmb, stdt, tzero
   use mod_maps, only : ak, bk, coriol, coriol_s, dlat, dlat_bnds, &
     dlat_bnds_s, dlat_s, dlon, dlon_bnds, dlon_bnds_s, dlon_s, dmap, dmap_s, &
     dpth, dpth_s, fmz, fmz_s, frac_tex, frac_tex_s, htgrid, htgrid_s, ik4, &
     lndout, lndout_s, mask, mask_s, memory_destroy, memory_init, pr0, pr0_s, &
     prepare_grid, prepare_subgrid, ps0, ps0_s, relmem, rho0, rho0_s, rk8, &
-    rkx, rmoist, rmoist_s, rts, rts_s, sigma, slope, slope_s, smoist, &
-    smoist_s, snowam, snowam_s, t0, t0_s, texout, texout_s, topostd, &
+    rkx, sigma, slope, slope_s, t0, t0_s, texout, texout_s, topostd, &
     topostd_s, topou, topou_s, topov, topov_s, ulat, ulat_bnds, ulat_bnds_s, &
     ulat_s, ulnd, ulnd_s, ulon, ulon_bnds, ulon_bnds_s, ulon_s, umap, umap_s, &
     vlat, vlat_bnds, vlat_bnds_s, vlat_s, vlnd, vlnd_s, vlon, vlon_bnds, &
@@ -98,13 +96,11 @@ program terrain
   use mod_intldtr, only : grdlnma, grdlnmn, grdltma, grdltmn, interp, mxmnll, &
     nlatin, nlonin, puddlefilter, topostats
   use mod_rdldtr, only : read_ncglob
-  use mod_write, only : domain_datafile, lrmoist, lrts, setup_outvars, &
-    write_domain
+  use mod_write, only : domain_datafile, setup_outvars, write_domain
   use mod_header, only : header
   use mod_stdio, only : stderr, stdout
   use mod_message, only : die, viz_clear, viz_done, viz_init, viz_plot
   use mod_memutil, only : memory_destroy, memory_init, relmem
-  use mod_moist, only : read_moist
   use mod_sigma, only : init_sigma, sigma_coordinate
   use mod_nhinterp, only : base_state_temperature, nhbase, nhsetup
   use mod_stdatm, only : istdatm_tempk, stdatm_val
@@ -116,15 +112,13 @@ program terrain
 
   implicit none
   character(len=256) :: namelistfile, prgname
-  integer(ik4) :: i, j, k, ierr, ism, mmx
-  integer(ik4) :: year, month, day, hour
+  integer(ik4) :: i, j, k, ierr, ism
   real(rkx) :: clong, dsnsg
   integer(ik4) :: ntypec, ntypec_s
   real(rkx), pointer, contiguous, dimension(:,:) :: values
   real(rkx) :: psig, psig1, zsig, pstar, tsig
   real(rkx) :: ts0, ptrop
   !type(globalfile) :: gfile
-  logical :: laround0 = .true.
   type(domain_datafile) :: df
 
 
@@ -139,7 +133,6 @@ program terrain
 
   integer(ik4), parameter :: topo_resamp_method = 4
   integer(ik4), parameter :: class_resamp_method = 3
-  integer(ik4), parameter :: moisture_resamp_method = 1
 
   ! INTERPOLATION METHODS
   ! 1 : bilinear interpolation
@@ -152,7 +145,6 @@ program terrain
   integer(ik4), parameter :: topo_interp_method = 6
   integer(ik4), parameter :: class_interp_method = 4
   integer(ik4), parameter :: percent_interp_method = 5
-  integer(ik4), parameter :: moist_interp_method = 1
 
   type(regcm_projection) :: pjx, pjd, pju, pjv
   type(anyprojparams) :: pjpara
@@ -178,11 +170,10 @@ program terrain
   end if
 
   call memory_init
-  call split_idate(globidate1,year,month,day,hour)
 
-  call prepare_grid(jx,iy,kz,ntex,num_soil_layers,idynamic)
+  call prepare_grid(jx,iy,kz,ntex,idynamic)
   if ( nsg>1 ) then
-    call prepare_subgrid(jxsg,iysg,kz,ntex,num_soil_layers,idynamic)
+    call prepare_subgrid(jxsg,iysg,kz,ntex,idynamic)
   end if
   call setup_outvars
 
@@ -353,52 +344,6 @@ program terrain
     call relmem(values)
     write(stdout,*)'Interpolated landcover on SUBGRID'
 
-    if ( lsmoist ) then
-      write(stdout, *) 'Reading ', trim(smsrc)//'-SOILMOISTURE.nc'
-      if ( smsrc(1:3) == 'CPC' ) then
-        call read_ncglob(trim(inpter)//pthsep//'SURFACE'//              &
-                         pthsep//trim(smsrc)//'-SOILMOISTURE.nc',       &
-                         'soilw',30,moisture_resamp_method,i_band,      &
-                         xlat_s,xlon_s,grdlnma,grdlnmn,grdltma,grdltmn, &
-                         nlatin,nlonin,values,month)
-        where ( values > d_zero )
-          ! The data are mm content in a column of 1.6 m
-          values = values * 0.000625_rkx
-        end where
-      else if ( smsrc(1:6) == 'ERA20C' ) then
-        call read_ncglob(trim(inpter)//pthsep//'SURFACE'//              &
-                         pthsep//trim(smsrc)//'-SOILMOISTURE.nc',       &
-                         'swvl1',30,moisture_resamp_method,i_band,      &
-                         xlat_s,xlon_s,grdlnma,grdlnmn,grdltma,grdltmn, &
-                         nlatin,nlonin,values,month)
-      else
-        call read_ncglob(trim(inpter)//pthsep//'SURFACE'//              &
-                         pthsep//trim(smsrc)//'-SOILMOISTURE.nc',       &
-                         'sm',15,moisture_resamp_method,i_band,         &
-                         xlat_s,xlon_s,grdlnma,grdlnmn,grdltma,grdltmn, &
-                         nlatin,nlonin,values,month)
-        if ( smsrc(1:6) == 'ESACCI' ) then
-          where ( values > d_zero )
-            ! This is the scale factor from original data in the file
-            values = values * 0.0001_rkx
-          end where
-        end if
-      end if
-      write(stdout,*)'Satellite soil moisture data successfully read in'
-      mmx = (2*minval(shape(values))/2+1)**2
-      laround0 = .true.
-      do i = 1, nlatin
-        do j = 1, nlonin
-          if ( values(j,i) < d_zero ) then
-            call findaround(values,i,j,nlatin,nlonin,mmx)
-          end if
-        end do
-      end do
-      call interp(dsnsg,jxsg,iysg,xlat_s,xlon_s,smoist_s,values, &
-                  moist_interp_method)
-      call relmem(values)
-      write(stdout,*)'Interpolated soil moisture on SUBGRID'
-    end if
     call read_ncglob(trim(inpter)//pthsep//'SURFACE'//                &
                      pthsep//trim(texsrc)//'_SOIL_30s.nc','soiltype', &
                      ntypec_s,class_resamp_method,i_band,             &
@@ -428,13 +373,6 @@ program terrain
       call relmem(values)
       write(stdout,*)'Interpolated bathymetry on SUBGRID'
     end if
-
-    do i = 1, iysg
-      do j = 1, jxsg
-        snowam_s(j,i) = 0.0
-        rmoist_s(j,i,:) = -1.0
-      end do
-    end do
 
   end if
   !
@@ -573,52 +511,6 @@ program terrain
   end if
   call relmem(values)
   write(stdout,*)'Interpolated landcover on model GRID'
-
-  if ( lsmoist ) then
-    write(stdout, *) 'Reading ', trim(smsrc)//'-SOILMOISTURE.nc'
-    if ( smsrc(1:3) == 'CPC' ) then
-      call read_ncglob(trim(inpter)//pthsep//'SURFACE'//          &
-                       pthsep//trim(smsrc)//'-SOILMOISTURE.nc',   &
-                       'soilw',30,moisture_resamp_method,i_band,  &
-                       xlat,xlon,grdlnma,grdlnmn,grdltma,grdltmn, &
-                       nlatin,nlonin,values,month)
-      where ( values > d_zero )
-        ! The data are mm content in a column of 1.6 m
-        values = values * 0.000625_rkx
-      end where
-    else if ( smsrc(1:6) == 'ERA20C' ) then
-      call read_ncglob(trim(inpter)//pthsep//'SURFACE'//          &
-                       pthsep//trim(smsrc)//'-SOILMOISTURE.nc',   &
-                       'swvl1',30,moisture_resamp_method,i_band,  &
-                       xlat,xlon,grdlnma,grdlnmn,grdltma,grdltmn, &
-                       nlatin,nlonin,values,month)
-    else
-      call read_ncglob(trim(inpter)//pthsep//'SURFACE'//          &
-                       pthsep//trim(smsrc)//'-SOILMOISTURE.nc',   &
-                       'sm',15,moisture_resamp_method,i_band,     &
-                       xlat,xlon,grdlnma,grdlnmn,grdltma,grdltmn, &
-                       nlatin,nlonin,values,month)
-      if ( smsrc(1:6) == 'ESACCI' ) then
-        where ( values > d_zero )
-          ! This is the scale factor from original data in the file
-          values = values * 0.0001_rkx
-        end where
-      end if
-    end if
-    write(stdout,*)'Satellite soil moisture data successfully read in'
-    mmx = (2*minval(shape(values))/2+1)**2
-    laround0 = .true.
-    do i = 1, nlatin
-      do j = 1, nlonin
-        if ( values(j,i) < d_zero ) then
-          call findaround(values,i,j,nlatin,nlonin,mmx)
-        end if
-      end do
-    end do
-    call interp(ds,jx,iy,xlat,xlon,smoist,values,moist_interp_method)
-    call relmem(values)
-    write(stdout,*)'Interpolated soil moisture on model GRID'
-  end if
   call read_ncglob(trim(inpter)//pthsep//'SURFACE'//          &
                    pthsep//trim(texsrc)//'_SOIL_30s.nc',      &
                    'soiltype',ntypec,class_resamp_method,     &
@@ -648,13 +540,6 @@ program terrain
     call relmem(values)
     write(stdout,*)'Interpolated bathymetry on model GRID'
   end if
-
-  do i = 1, iy
-    do j = 1, jx
-      snowam(j,i) = 0.0
-      rmoist(j,i,:) = -1.0
-    end do
-  end do
 
 #ifdef CLM45
   if ( lclm45lake ) then
@@ -694,13 +579,6 @@ program terrain
     where (mask < 1.0_rkx .and. dpth < 2.0_rkx)
       dpth = 2.0_rkx
     end where
-  end if
-  if ( lsmoist ) then
-    where ( mask < 1.0_rkx )
-      smoist = smissval
-    end where
-  else
-    smoist = smissval
   end if
 
   ! Preliminary heavy smoothing of boundaries
@@ -828,14 +706,6 @@ program terrain
       end if
     end if
 
-    if ( lsmoist ) then
-      where ( mask_s < 1.0_rkx )
-        smoist_s = smissval
-      end where
-    else
-      smoist_s = smissval
-    end if
-
     if ( idynamic == 3 ) then
     end if
 
@@ -882,12 +752,8 @@ program terrain
     df%slope => slope_s
     df%topostd => topostd_s
     df%lndout => lndout_s
-    df%snowam => snowam_s
-    df%smoist => smoist_s
     df%dpth => dpth_s
     df%texout => texout_s
-    df%rmoist => rmoist_s
-    df%rts => rts_s
     df%frac_tex => frac_tex_s
     if ( idynamic == 3 ) then
       df%ulat => ulat_s
@@ -918,9 +784,6 @@ program terrain
     call write_domain(df)
     write(stdout,*) 'Subgrid data written to output file'
   end if
-
-  call read_moist(moist_filename,rmoist,rts,snowam, &
-                  jx,iy,num_soil_layers,lrmoist,lrts)
 
   if ( idynamic == 1 ) then
     ! Write the levels out to the screen
@@ -1016,12 +879,8 @@ program terrain
   df%slope => slope
   df%topostd => topostd
   df%lndout => lndout
-  df%snowam => snowam
-  df%smoist => smoist
   df%dpth => dpth
   df%texout => texout
-  df%rmoist => rmoist
-  df%rts => rts
   df%frac_tex => frac_tex
   if ( idynamic == 3 ) then
     df%ulat => ulat
@@ -1089,72 +948,6 @@ program terrain
       ptop_stdatm = d_zero
     end if
   end function ptop_stdatm
-
-  subroutine findaround(xx,i,j,imax,jmax,mmx)
-    implicit none
-    integer(ik4), intent(in) :: i, j, imax, jmax, mmx
-    real(rkx), dimension(:,:), intent(inout) :: xx
-    real(rk8), dimension (mmx) :: vals
-    integer(ik4) :: ii, jj, js, is, ip, il, maxil
-    real(rk8) :: countcc
-    real(rk8), save :: mincc, maxcc
-    if ( laround0 ) then
-      countcc = 0.0_rk8
-      maxcc = -huge(0.0_rk8)
-      mincc = huge(0.0_rk8)
-      do ii = 1, imax
-        do jj = 1, jmax
-          if ( xx(jj,ii) > 0.0_rkx ) then
-            countcc = countcc + 1.0_rk8
-            if ( maxcc < xx(jj,ii) ) maxcc = xx(jj,ii)
-            if ( mincc > xx(jj,ii) ) mincc = xx(jj,ii)
-          end if
-        end do
-      end do
-      if ( countcc < 1.0_rk8 ) then
-        mincc = 0.0_rk8
-        maxcc = 0.0_rk8
-      end if
-      laround0 = .false.
-    end if
-    maxil = minval(shape(xx))/2
-    il = 1
-    do
-      ip = 0
-      vals(:) = d_zero
-      do ii = i - il, i + il
-        do jj = j - il, j + il
-          is = ii
-          js = jj
-          if ( js < 1 ) js = 1-js
-          if ( js > jmax ) js = 2*jmax - js
-          if ( is < 1 ) is = 1-is
-          if ( is > imax ) is = 2*imax - is
-          if ( xx(js,is) > d_zero ) then
-            ip = ip + 1
-            vals(ip) = vals(ip) + xx(js,is)
-          end if
-        end do
-      end do
-      if ( ip > 0 ) then
-        xx(j,i) = real(sum(vals(1:ip))/real(ip,rk8),rkx)
-        exit
-      else
-        il = il + 1
-        if ( il == maxil ) then
-          ! Source grid coordinates of the point
-          write(stderr,*) 'At point lat = ', grdltmn + (i-1) * &
-                    (grdltma-grdltmn)/real(max(imax-1,1),rk8)
-          write(stderr,*) '         lon = ', grdlnmn + (j-1) * &
-                    (grdlnma-grdlnmn)/real(max(jmax-1,1),rk8)
-          write(stderr,*) 'Setting to default value '
-          ! Middle of the range of the valid values
-          xx(j,i) = real((maxcc+mincc) * 0.5_rk8,rkx)
-          exit
-        end if
-      end if
-    end do
-  end subroutine findaround
 
 end program terrain
 ! vim: tabstop=8 expandtab shiftwidth=2 softtabstop=2

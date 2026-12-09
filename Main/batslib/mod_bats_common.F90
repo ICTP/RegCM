@@ -19,18 +19,17 @@ module mod_bats_common
 !
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
-  use mod_dynparam, only : ici1, ici2, jci1, jci2, lsmoist, myid, nnsg, nsg
-  use mod_runparams, only : ichem, iemiss, syncro_srf, replacemoist
+  use mod_dynparam, only : ici1, ici2, jci1, jci2, nnsg, nsg
+  use mod_runparams, only : ichem, iemiss, syncro_srf
   use mod_runparams, only : rhmax, rhmin
   use mod_runparams, only : rcmtimer
-  use mod_mppparam, only : c2l_gs, c2l_ss, italk, l2c_ss, lndcomm
+  use mod_mppparam, only : c2l_gs, c2l_ss, l2c_ss, lndcomm
   use mod_constants, only : d_half, d_one, d_r10, d_r100, d_rfour, d_zero, &
     egrav, ep2, lnd_sfcemiss, lrate, regrav, rgas, rtice, rtwat, &
     rtwat_rtice_r, rwat, tzero, vonkar, wlhs, wlhv, zlnd, zsno
 #ifdef DEBUG
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
-  use mod_stdio, only : stdout
   use mod_bats_param, only : deprv, deptv, depuv, displa, lndemiss, mfcv, &
     rough, seasemi, seasf, slmo, xmopor
   use mod_bats_internal, only : abswveg, allocate_mod_bats_internal, aseas, &
@@ -90,10 +89,8 @@ module mod_bats_common
       call c2l_ss(lndcomm,lm%itex1,ltex)
       call c2l_ss(lndcomm,lm%xlat1,lat)
       call c2l_gs(lndcomm,lm%tg,tgrd)
-      call c2l_gs(lndcomm,lm%snowam,sncv)
       call c2l_gs(lndcomm,lm%zencos,czenith)
-      ! Reset if invalid
-      where ( sncv > 1.0e+10_rkx ) sncv = d_zero
+      sncv = d_zero
       ! Remove water -> no-data
       where( ltex == 14 )
         ltex = 17
@@ -107,63 +104,13 @@ module mod_bats_common
                  (min(1.0_rkx,max((tgrd-253.0_rkx)/20.0_rkx,0.0_rkx))))
         end where
       end if
-      if ( lsmoist ) then
-        call c2l_gs(lndcomm,lm%smoist,ssw)
-        do i = ilndbeg, ilndend
-          ! Initialize surface soil moisture
-          ssw(i) = depuv(lveg(i))*xmopor(ltex(i))*ssw(i)
-          rsw(i) = deprv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
-          tsw(i) = deptv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
-          gwet(i) = d_half
-        end do
-      else
-        do i = ilndbeg, ilndend
-          ! Initialize soil moisture in the 3 layers
-          ssw(i) = depuv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
-          rsw(i) = deprv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
-          tsw(i) = deptv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
-          gwet(i) = d_half
-        end do
-      end if
-      if ( replacemoist ) then
-        if ( myid == italk ) then
-          write(stdout,*) 'Initializing moisture from DOMAIN file'
-        end if
-        ! Replace surface and root soil moisture
-        call l2c_ss(lndcomm,ssw,lms%ssw)
-        do i = ici1, ici2
-          do j = jci1, jci2
-            if (lm%rmoist(j,i,1) < 1.0e+10_rkx ) then
-              do n = 1, nsg
-                lms%ssw(n,j,i) = lm%rmoist(j,i,1)
-              end do
-            end if
-          end do
-        end do
-        call c2l_ss(lndcomm,lms%ssw,ssw)
-        call l2c_ss(lndcomm,rsw,lms%rsw)
-        do i = ici1, ici2
-          do j = jci1, jci2
-            if (lm%rmoist(j,i,2) < 1.0e+10_rkx ) then
-              do n = 1, nsg
-                lms%rsw(n,j,i) = lm%rmoist(j,i,2)
-              end do
-            end if
-          end do
-        end do
-        call c2l_ss(lndcomm,lms%rsw,rsw)
-        call l2c_ss(lndcomm,tsw,lms%tsw)
-        do i = ici1, ici2
-          do j = jci1, jci2
-            if (lm%rmoist(j,i,3) < 1.0e+10_rkx ) then
-              do n = 1, nsg
-                lms%tsw(n,j,i) = lm%rmoist(j,i,3)
-              end do
-            end if
-          end do
-        end do
-        call c2l_ss(lndcomm,lms%tsw,tsw)
-      end if
+      do i = ilndbeg, ilndend
+        ! Initialize soil moisture in the 3 layers
+        ssw(i) = depuv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
+        rsw(i) = deprv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
+        tsw(i) = deptv(lveg(i))*xmopor(ltex(i))*slmo(lveg(i))
+        gwet(i) = d_half
+      end do
       !
       ! Calculate emission coefficients
       !

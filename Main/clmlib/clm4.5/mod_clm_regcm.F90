@@ -8,7 +8,7 @@ module mod_clm_regcm
   use mod_realkinds, only : rk8, rkx
   use mod_dynparam, only : debug_level, ici1, ici2, icross1, icross2, &
     inpglob, iy, iym1, jci1, jci2, jcross1, jcross2, myid, nnsg, &
-    num_soil_layers, pthsep, savfrq
+    pthsep, savfrq
 #ifdef CLM45
   use mod_dynparam, only : enable_megan_emission
 #endif
@@ -17,9 +17,9 @@ module mod_clm_regcm
   use mod_runparams, only : alarm_out_sav, declin, dtsec, dtsrf, eccen, &
     ibchb, ibchl, ich4, ichbion, ichdustemd, ichem, ichsursrc, iisop, ino, &
     iochb, iochl, isnowdark, lambm0, mvelpp, nbchl, nochl, obliqr, rcmtimer, &
-    replacemoist, replacetemp, rhmax, rhmin, syncro_rad, syncro_srf
+    rhmax, rhmin, syncro_rad, syncro_srf
   use mod_ipcc_scenario, only : ghgval, igh_co2, igh_ch4
-  use mod_memutil, only : assignpnt, getmem
+  use mod_memutil, only : getmem
   use mod_mppparam, only : bcast, glb_c2l_gs, glb_c2l_ss, glb_l2c_ss, &
     glb_l2c_ss2, glb_l2c_ss4, grid_collect, grid_distribute, iocpu, italk, &
     lndcomm
@@ -33,7 +33,7 @@ module mod_clm_regcm
   use mod_clm_driver, only : clm_drv
   use mod_clm_varctl, only : use_c13, co2_ppmv, tcrit, nextdate
   use mod_clm_varctl, only : ndep_nochem, luse_cru, crufile, lcru_rand
-  use mod_clm_varpar, only : nlevsoi, nlevgrnd
+  use mod_clm_varpar, only : nlevsoi
   use mod_clm_varcon, only : o2_molar_const, c13ratio, tfrz, sb
   use mod_clm_atmlnd, only : clm_a2l, clm_l2a, adomain
   use mod_clm_decomp, only : procinfo, get_proc_bounds
@@ -64,10 +64,8 @@ module mod_clm_regcm
   subroutine initsaclm45(lm)
     implicit none
     type(lm_exchange), intent(inout) :: lm
-    integer(ik4) :: begg, endg, ilev
+    integer(ik4) :: begg, endg
     character(len=64) :: rdate
-    real(rkx), pointer, contiguous, dimension(:,:) :: p2
-    real(rk8), pointer, contiguous, dimension(:) :: p1
 
     call getmem(temps,jci1,jci2,ici1,ici2,'initclm45:temps')
     if ( ichem == 1 ) then
@@ -95,18 +93,12 @@ module mod_clm_regcm
     deallocate(adomain%area)
     deallocate(adomain%xlon)
     deallocate(adomain%xlat)
-    allocate(adomain%snow(begg:endg))
-    allocate(adomain%smoist(begg:endg))
     allocate(adomain%tgrd(begg:endg))
     allocate(adomain%itex(begg:endg))
     allocate(adomain%topo(begg:endg))
     allocate(adomain%area(begg:endg))
     allocate(adomain%xlon(begg:endg))
     allocate(adomain%xlat(begg:endg))
-    allocate(adomain%rmoist(begg:endg,num_soil_layers))
-    allocate(adomain%rts(begg:endg,nlevgrnd))
-    call glb_c2l_gs(lndcomm,lm%snowam,adomain%snow)
-    call glb_c2l_gs(lndcomm,lm%smoist,adomain%smoist)
     call glb_c2l_gs(lndcomm,lm%tg,adomain%tgrd)
     call glb_c2l_ss(lndcomm,lm%ht1,adomain%topo)
     call glb_c2l_ss(lndcomm,lm%area1,adomain%area)
@@ -117,25 +109,6 @@ module mod_clm_regcm
     where ( adomain%itex == 14 )
       adomain%itex = 17
     end where
-    if ( replacemoist ) then
-      do ilev = 1, num_soil_layers
-        call assignpnt(lm%rmoist,p2,ilev)
-        call assignpnt(adomain%rmoist,p1,ilev)
-        call glb_c2l_gs(lndcomm,p2,p1)
-      end do
-    end if
-    if ( replacetemp ) then
-      do ilev = 1, num_soil_layers
-        call assignpnt(lm%rts,p2,ilev)
-        call assignpnt(adomain%rts,p1,ilev)
-        call glb_c2l_gs(lndcomm,p2,p1)
-      end do
-      if ( num_soil_layers < nlevgrnd ) then
-        do ilev = num_soil_layers+1, nlevgrnd
-          adomain%rts(:,ilev) = adomain%rts(:,num_soil_layers)
-        end do
-      end if
-    end if
 
     write(rdate,'(a)') tochar10(rcmtimer%idate)
     call initialize2(rdate)
@@ -146,10 +119,8 @@ module mod_clm_regcm
     implicit none
     type(lm_exchange), intent(inout) :: lm
     type(lm_state), intent(inout) :: lms
-    integer(ik4) :: i, j, n, begg, endg, ilev
+    integer(ik4) :: i, j, n, begg, endg
     character(len=64) :: rdate
-    real(rkx), pointer, contiguous, dimension(:,:) :: p2
-    real(rk8), pointer, contiguous, dimension(:) :: p1
 
     call getmem(temps,jci1,jci2,ici1,ici2,'initclm45:temps')
     if ( ichem == 1 ) then
@@ -177,18 +148,12 @@ module mod_clm_regcm
     deallocate(adomain%area)
     deallocate(adomain%xlon)
     deallocate(adomain%xlat)
-    allocate(adomain%snow(begg:endg))
-    allocate(adomain%smoist(begg:endg))
     allocate(adomain%tgrd(begg:endg))
     allocate(adomain%itex(begg:endg))
     allocate(adomain%topo(begg:endg))
     allocate(adomain%area(begg:endg))
     allocate(adomain%xlon(begg:endg))
     allocate(adomain%xlat(begg:endg))
-    allocate(adomain%rmoist(begg:endg,num_soil_layers))
-    allocate(adomain%rts(begg:endg,nlevgrnd))
-    call glb_c2l_gs(lndcomm,lm%snowam,adomain%snow)
-    call glb_c2l_gs(lndcomm,lm%smoist,adomain%smoist)
     call glb_c2l_gs(lndcomm,lm%tg,adomain%tgrd)
     call glb_c2l_ss(lndcomm,lm%ht1,adomain%topo)
     call glb_c2l_ss(lndcomm,lm%area1,adomain%area)
@@ -199,25 +164,6 @@ module mod_clm_regcm
     where ( adomain%itex == 14 )
       adomain%itex = 17
     end where
-    if ( replacemoist ) then
-      do ilev = 1, num_soil_layers
-        call assignpnt(lm%rmoist,p2,ilev)
-        call assignpnt(adomain%rmoist,p1,ilev)
-        call glb_c2l_gs(lndcomm,p2,p1)
-      end do
-    end if
-    if ( replacetemp ) then
-      do ilev = 1, num_soil_layers
-        call assignpnt(lm%rts,p2,ilev)
-        call assignpnt(adomain%rts,p1,ilev)
-        call glb_c2l_gs(lndcomm,p2,p1)
-      end do
-      if ( num_soil_layers < nlevgrnd ) then
-        do ilev = num_soil_layers+1, nlevgrnd
-          adomain%rts(:,ilev) = adomain%rts(:,num_soil_layers)
-        end do
-      end if
-    end if
 
     write(rdate,'(a)') tochar10(rcmtimer%idate)
     call initialize2(rdate)

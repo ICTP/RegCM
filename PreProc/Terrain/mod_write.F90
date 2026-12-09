@@ -18,7 +18,7 @@ module mod_write
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rkx
   use mod_dynparam, only : ds, h2ohgt, h2opct, idynamic, iproj, ismthlev, &
-    lakedpth, lresamp, lsmoist, nsg, nsmthbdy, roidem, smthbdy
+    lakedpth, lresamp, nsg, nsmthbdy, roidem, smthbdy
   use mod_ncstream_types, only : nc_output_stream, ncattribute_integer, &
     ncattribute_logical, ncattribute_real8, ncattribute_string, &
     ncoutstream_params, ncvariable2d_double, ncvariable2d_real, &
@@ -30,9 +30,7 @@ module mod_write
 
   private
 
-  public :: setup_outvars, write_domain, lrmoist, lrts, domain_datafile
-
-  logical :: lrmoist, lrts
+  public :: setup_outvars, write_domain, domain_datafile
 
   integer(ik4) :: nvar2d
   integer(ik4) :: nvar3d
@@ -91,12 +89,8 @@ module mod_write
     real(rkx), dimension(:,:), pointer, contiguous :: topou
     real(rkx), dimension(:,:), pointer, contiguous :: topov
     real(rkx), dimension(:,:), pointer, contiguous :: lndout
-    real(rkx), dimension(:,:), pointer, contiguous :: snowam
-    real(rkx), dimension(:,:), pointer, contiguous :: smoist
     real(rkx), dimension(:,:), pointer, contiguous :: dpth
     real(rkx), dimension(:,:), pointer, contiguous :: texout
-    real(rkx), dimension(:,:,:), pointer, contiguous :: rmoist
-    real(rkx), dimension(:,:,:), pointer, contiguous :: rts
     real(rkx), dimension(:,:,:), pointer, contiguous :: frac_tex
     real(rkx), dimension(:,:), pointer, contiguous :: ps0
     real(rkx), dimension(:,:,:), pointer, contiguous :: pr0
@@ -157,23 +151,20 @@ module mod_write
   subroutine setup_outvars
     implicit none
 
-    lrmoist = .false.
-    lrts = .false.
-
     ! Cross-grid bounds (xlat_bnds, xlon_bnds) and dot/B-grid bounds
     ! (dlat_bnds, dlon_bnds) are always present.  For idynamic==3 we also
     ! have u- and v-grid bounds, giving 8 bound variables total.
     if ( idynamic == 1 ) then
-      nvar2d = 16
-      nvar3d = 3
+      nvar2d = 14
+      nvar3d = 1
       nvar_bnds = 4    ! xlat_bnds, xlon_bnds, dlat_bnds, dlon_bnds
     else if ( idynamic == 2 ) then
-      nvar2d = 17
-      nvar3d = 7
+      nvar2d = 15
+      nvar3d = 5
       nvar_bnds = 4
     else if ( idynamic == 3 ) then
-      nvar2d = 23
-      nvar3d = 7
+      nvar2d = 21
+      nvar3d = 5
       nvar_bnds = 8    ! + ulat_bnds, ulon_bnds, vlat_bnds, vlon_bnds
     end if
     allocate(v2dvar_base(nvar2d))
@@ -220,25 +211,15 @@ module mod_write
     v2dvar_base(8)%long_name = 'Landuse category as defined in BATS1E'
     v2dvar_base(8)%standard_name = 'land_type'
     idlnd = 8
-    v2dvar_base(9)%vname = 'snowam'
-    v2dvar_base(9)%vunit = 'mm'
-    v2dvar_base(9)%long_name = 'Snow initial LWE in mm'
-    v2dvar_base(9)%standard_name = 'snowfall_amount'
-    v2dvar_base(9)%lfillvalue = .true.
-    v2dvar_base(10)%vname = 'smoist'
-    v2dvar_base(10)%vunit = '1'
-    v2dvar_base(10)%long_name = 'Soil Moisture'
-    v2dvar_base(10)%standard_name = 'volume_fraction_of_water_in_soil'
-    v2dvar_base(10)%lfillvalue = .true.
-    v2dvar_base(11)%vname = 'texture'
-    v2dvar_base(11)%vunit = '1'
-    v2dvar_base(11)%long_name = 'Texture dominant category'
-    v2dvar_base(11)%standard_name = 'soil_type'
-    idtxt = 11
-    v2dvar_base(12)%vname = 'areacella'
-    v2dvar_base(12)%vunit = 'm2'
-    v2dvar_base(12)%long_name = 'Atmosphere >Grid-Cell Area'
-    v2dvar_base(12)%standard_name = 'cell_area'
+    v2dvar_base(9)%vname = 'texture'
+    v2dvar_base(9)%vunit = '1'
+    v2dvar_base(9)%long_name = 'Texture dominant category'
+    v2dvar_base(9)%standard_name = 'soil_type'
+    idtxt = 9
+    v2dvar_base(10)%vname = 'areacella'
+    v2dvar_base(10)%vunit = 'm2'
+    v2dvar_base(10)%long_name = 'Atmosphere >Grid-Cell Area'
+    v2dvar_base(10)%standard_name = 'cell_area'
 
     ! Sub-grid statistics of the DEM, the last two 2D variables
     v2dvar_base(nvar2d-1)%vname = 'slope'
@@ -257,121 +238,109 @@ module mod_write
     v2dvar_lake%long_name = 'Depth below MSL'
     v2dvar_lake%standard_name = 'depth'
 
-    v3dvar_base(1)%vname = 'rmoist'
-    v3dvar_base(1)%vunit = 'kg m-2'
-    v3dvar_base(1)%long_name = 'Soil Moisture'
-    v3dvar_base(1)%standard_name = 'mass_content_of_water_in_soil_layer'
+    v3dvar_base(1)%vname = 'texture_fraction'
+    v3dvar_base(1)%vunit = '1'
+    v3dvar_base(1)%long_name = 'Texture category fraction'
+    v3dvar_base(1)%standard_name = 'soil_type_fraction'
+    v3dvar_base(1)%axis = 'xyT'
     v3dvar_base(1)%lfillvalue = .true.
-    v3dvar_base(1)%axis = 'xys'
-    v3dvar_base(2)%vname = 'rts'
-    v3dvar_base(2)%vunit = 'K'
-    v3dvar_base(2)%long_name = 'Soil Temperature'
-    v3dvar_base(2)%standard_name = 'soil_temperature'
-    v3dvar_base(2)%lfillvalue = .true.
-    v3dvar_base(2)%axis = 'xys'
-    v3dvar_base(3)%vname = 'texture_fraction'
-    v3dvar_base(3)%vunit = '1'
-    v3dvar_base(3)%long_name = 'Texture category fraction'
-    v3dvar_base(3)%standard_name = 'soil_type_fraction'
-    v3dvar_base(3)%axis = 'xyT'
-    v3dvar_base(3)%lfillvalue = .true.
 
     if ( idynamic == 3 ) then
-      v2dvar_base(13)%vname = 'ulon'
+      v2dvar_base(11)%vname = 'ulon'
+      v2dvar_base(11)%vunit = 'degrees_east'
+      v2dvar_base(11)%long_name = 'Longitude on U Points'
+      v2dvar_base(11)%standard_name = 'longitude'
+      v2dvar_base(12)%vname = 'ulat'
+      v2dvar_base(12)%vunit = 'degrees_north'
+      v2dvar_base(12)%standard_name = 'latitude'
+      v2dvar_base(12)%long_name = 'Latitude on U Points'
+      v2dvar_base(13)%vname = 'vlon'
       v2dvar_base(13)%vunit = 'degrees_east'
-      v2dvar_base(13)%long_name = 'Longitude on U Points'
       v2dvar_base(13)%standard_name = 'longitude'
-      v2dvar_base(14)%vname = 'ulat'
+      v2dvar_base(13)%long_name = 'Longitude on V Points'
+      v2dvar_base(14)%vname = 'vlat'
       v2dvar_base(14)%vunit = 'degrees_north'
       v2dvar_base(14)%standard_name = 'latitude'
-      v2dvar_base(14)%long_name = 'Latitude on U Points'
-      v2dvar_base(15)%vname = 'vlon'
-      v2dvar_base(15)%vunit = 'degrees_east'
-      v2dvar_base(15)%standard_name = 'longitude'
-      v2dvar_base(15)%long_name = 'Longitude on V Points'
-      v2dvar_base(16)%vname = 'vlat'
-      v2dvar_base(16)%vunit = 'degrees_north'
-      v2dvar_base(16)%standard_name = 'latitude'
-      v2dvar_base(16)%long_name = 'Latitude on V Points'
-      v2dvar_base(17)%vname = 'xmap'
+      v2dvar_base(14)%long_name = 'Latitude on V Points'
+      v2dvar_base(15)%vname = 'xmap'
+      v2dvar_base(15)%vunit = '1'
+      v2dvar_base(15)%long_name = 'Map Factor on Cross Points'
+      v2dvar_base(15)%standard_name = 'map_factor'
+      v2dvar_base(16)%vname = 'umap'
+      v2dvar_base(16)%vunit = '1'
+      v2dvar_base(16)%long_name = 'Map Factor on U Points'
+      v2dvar_base(16)%standard_name = 'map_factor'
+      v2dvar_base(17)%vname = 'vmap'
       v2dvar_base(17)%vunit = '1'
-      v2dvar_base(17)%long_name = 'Map Factor on Cross Points'
+      v2dvar_base(17)%long_name = 'Map Factor on V Points'
       v2dvar_base(17)%standard_name = 'map_factor'
-      v2dvar_base(18)%vname = 'umap'
-      v2dvar_base(18)%vunit = '1'
-      v2dvar_base(18)%long_name = 'Map Factor on U Points'
-      v2dvar_base(18)%standard_name = 'map_factor'
-      v2dvar_base(19)%vname = 'vmap'
-      v2dvar_base(19)%vunit = '1'
-      v2dvar_base(19)%long_name = 'Map Factor on V Points'
-      v2dvar_base(19)%standard_name = 'map_factor'
-      v2dvar_base(20)%vname = 'topou'
-      v2dvar_base(20)%vunit = 'm'
-      v2dvar_base(20)%long_name = 'Surface Model Elevation'
-      v2dvar_base(20)%standard_name = 'surface_altitude'
-      v2dvar_base(21)%vname = 'topov'
-      v2dvar_base(21)%vunit = 'm'
-      v2dvar_base(21)%long_name = 'Surface Model Elevation'
-      v2dvar_base(21)%standard_name = 'surface_altitude'
+      v2dvar_base(18)%vname = 'topou'
+      v2dvar_base(18)%vunit = 'm'
+      v2dvar_base(18)%long_name = 'Surface Model Elevation'
+      v2dvar_base(18)%standard_name = 'surface_altitude'
+      v2dvar_base(19)%vname = 'topov'
+      v2dvar_base(19)%vunit = 'm'
+      v2dvar_base(19)%long_name = 'Surface Model Elevation'
+      v2dvar_base(19)%standard_name = 'surface_altitude'
     else
-      v2dvar_base(13)%vname = 'xmap'
-      v2dvar_base(13)%vunit = '1'
-      v2dvar_base(13)%long_name = 'Map Factor on Cross Points'
-      v2dvar_base(13)%standard_name = 'map_factor'
-      v2dvar_base(14)%vname = 'dmap'
-      v2dvar_base(14)%vunit = '1'
-      v2dvar_base(14)%long_name = 'Map Factor on Dot Points'
-      v2dvar_base(14)%standard_name = 'map_factor'
+      v2dvar_base(11)%vname = 'xmap'
+      v2dvar_base(11)%vunit = '1'
+      v2dvar_base(11)%long_name = 'Map Factor on Cross Points'
+      v2dvar_base(11)%standard_name = 'map_factor'
+      v2dvar_base(12)%vname = 'dmap'
+      v2dvar_base(12)%vunit = '1'
+      v2dvar_base(12)%long_name = 'Map Factor on Dot Points'
+      v2dvar_base(12)%standard_name = 'map_factor'
       if ( idynamic == 2 ) then
-        v2dvar_base(15)%vname = 'ps0'
-        v2dvar_base(15)%vunit = 'Pa'
-        v2dvar_base(15)%long_name = 'Reference State Surface Pressure'
-        v2dvar_base(15)%standard_name = 'air_pressure'
+        v2dvar_base(13)%vname = 'ps0'
+        v2dvar_base(13)%vunit = 'Pa'
+        v2dvar_base(13)%long_name = 'Reference State Surface Pressure'
+        v2dvar_base(13)%standard_name = 'air_pressure'
       end if
     end if
 
     if ( idynamic == 3 ) then
-      v3dvar_base(4)%vname = 'zeta'
+      v3dvar_base(2)%vname = 'zeta'
+      v3dvar_base(2)%vunit = 'm'
+      v3dvar_base(2)%long_name = 'Elevation above ground'
+      v3dvar_base(2)%standard_name = 'heigth'
+      v3dvar_base(2)%axis = 'xyz'
+      v3dvar_base(3)%vname = 'fmz'
+      v3dvar_base(3)%vunit = ''
+      v3dvar_base(3)%long_name = 'Vertical factor'
+      v3dvar_base(3)%standard_name = ''
+      v3dvar_base(3)%axis = 'xyz'
+      v3dvar_base(4)%vname = 'zetau'
       v3dvar_base(4)%vunit = 'm'
       v3dvar_base(4)%long_name = 'Elevation above ground'
       v3dvar_base(4)%standard_name = 'heigth'
       v3dvar_base(4)%axis = 'xyz'
-      v3dvar_base(5)%vname = 'fmz'
-      v3dvar_base(5)%vunit = ''
-      v3dvar_base(5)%long_name = 'Vertical factor'
-      v3dvar_base(5)%standard_name = ''
+      v3dvar_base(5)%vname = 'zetav'
+      v3dvar_base(5)%vunit = 'm'
+      v3dvar_base(5)%long_name = 'Elevation above ground'
+      v3dvar_base(5)%standard_name = 'heigth'
       v3dvar_base(5)%axis = 'xyz'
-      v3dvar_base(6)%vname = 'zetau'
-      v3dvar_base(6)%vunit = 'm'
-      v3dvar_base(6)%long_name = 'Elevation above ground'
-      v3dvar_base(6)%standard_name = 'heigth'
-      v3dvar_base(6)%axis = 'xyz'
-      v3dvar_base(7)%vname = 'zetav'
-      v3dvar_base(7)%vunit = 'm'
-      v3dvar_base(7)%long_name = 'Elevation above ground'
-      v3dvar_base(7)%standard_name = 'heigth'
-      v3dvar_base(7)%axis = 'xyz'
     else if ( idynamic == 2 ) then
-      v3dvar_base(4)%vname = 'pr0'
-      v3dvar_base(4)%vunit = 'Pa'
-      v3dvar_base(4)%long_name = 'Reference State Pressure'
-      v3dvar_base(4)%standard_name = 'air_pressure'
+      v3dvar_base(2)%vname = 'pr0'
+      v3dvar_base(2)%vunit = 'Pa'
+      v3dvar_base(2)%long_name = 'Reference State Pressure'
+      v3dvar_base(2)%standard_name = 'air_pressure'
+      v3dvar_base(2)%axis = 'xyz'
+      v3dvar_base(3)%vname = 't0'
+      v3dvar_base(3)%vunit = 'K'
+      v3dvar_base(3)%long_name = 'Reference State Temperature'
+      v3dvar_base(3)%standard_name = 'air_temperature'
+      v3dvar_base(3)%axis = 'xyz'
+      v3dvar_base(4)%vname = 'rho0'
+      v3dvar_base(4)%vunit = 'kg m-3'
+      v3dvar_base(4)%long_name = 'Reference State Density'
+      v3dvar_base(4)%standard_name = 'air_density'
       v3dvar_base(4)%axis = 'xyz'
-      v3dvar_base(5)%vname = 't0'
-      v3dvar_base(5)%vunit = 'K'
-      v3dvar_base(5)%long_name = 'Reference State Temperature'
-      v3dvar_base(5)%standard_name = 'air_temperature'
+      v3dvar_base(5)%vname = 'z0'
+      v3dvar_base(5)%vunit = 'm'
+      v3dvar_base(5)%long_name = 'Reference State elevation'
+      v3dvar_base(5)%standard_name = 'heigth'
       v3dvar_base(5)%axis = 'xyz'
-      v3dvar_base(6)%vname = 'rho0'
-      v3dvar_base(6)%vunit = 'kg m-3'
-      v3dvar_base(6)%long_name = 'Reference State Density'
-      v3dvar_base(6)%standard_name = 'air_density'
-      v3dvar_base(6)%axis = 'xyz'
-      v3dvar_base(7)%vname = 'z0'
-      v3dvar_base(7)%vunit = 'm'
-      v3dvar_base(7)%long_name = 'Reference State elevation'
-      v3dvar_base(7)%standard_name = 'heigth'
-      v3dvar_base(7)%axis = 'xyz'
     end if
 
     ! ----------------------------------------------------------------
@@ -400,11 +369,11 @@ module mod_write
     v3dvar_bnds(4)%axis = 'nxy'
 
     if ( idynamic == 3 ) then
-      ! For idynamic==3 the u/v coords live at positions 13/14 and 15/16
-      idulon = 13
-      idulat = 14
-      idvlon = 15
-      idvlat = 16
+      ! For idynamic==3 the u/v coords live at positions 11/12 and 13/14
+      idulon = 11
+      idulat = 12
+      idvlon = 13
+      idvlat = 14
       v3dvar_bnds(5)%vname = 'ulon_bnds'
       v3dvar_bnds(5)%vunit = 'degrees_east'
       v3dvar_bnds(5)%long_name = 'Cell corner longitudes on U Points'
@@ -442,7 +411,7 @@ module mod_write
     real(rkx) :: dx
     integer(ik4) :: ivar
 
-    allocate(v2dvar_base(12)%rval(size(df%xlat,1), size(df%xlat,2)))
+    allocate(v2dvar_base(10)%rval(size(df%xlat,1), size(df%xlat,2)))
 
     opar%fname = df%fname
     opar%pname = 'terrain'
@@ -476,15 +445,6 @@ module mod_write
       call outstream_addatt(ncout, &
         ncattribute_real8('top_pressure_stdatm',df%ptopstd))
     end if
-
-    call outstream_addatt(ncout, &
-       ncattribute_logical('initialized_soil_moisture',lrmoist))
-
-    call outstream_addatt(ncout, &
-       ncattribute_logical('initialized_soil_temperature',lrts))
-
-    call outstream_addatt(ncout, &
-       ncattribute_logical('initialized_surface_moisture',lsmoist))
 
     ! ---- Define all 2D centre-point variables ----
     do ivar = 1, nvar2d
@@ -550,16 +510,12 @@ module mod_write
     v2dvar_base(6)%rval => df%mask
     v2dvar_base(7)%rval => df%htgrid
     v2dvar_base(8)%rval => df%lndout
-    v2dvar_base(9)%rval => df%snowam
-    v2dvar_base(10)%rval => df%smoist
-    v2dvar_base(11)%rval => df%texout
+    v2dvar_base(9)%rval => df%texout
     v2dvar_base(nvar2d-1)%rval => df%slope
     v2dvar_base(nvar2d)%rval => df%topostd
 
     ! ---- Assign data pointers for 3D atmospheric variables ----
-    v3dvar_base(1)%rval => df%rmoist
-    v3dvar_base(2)%rval => df%rts
-    v3dvar_base(3)%rval => df%frac_tex
+    v3dvar_base(1)%rval => df%frac_tex
 
     if ( lakedpth ) then
       v2dvar_lake%j1 = -1
@@ -571,31 +527,31 @@ module mod_write
     end if
 
     if ( idynamic == 2 ) then
-      v3dvar_base(4)%rval => df%pr0
-      v3dvar_base(5)%rval => df%t0
-      v3dvar_base(6)%rval => df%rho0
-      v3dvar_base(7)%rval => df%z0
+      v3dvar_base(2)%rval => df%pr0
+      v3dvar_base(3)%rval => df%t0
+      v3dvar_base(4)%rval => df%rho0
+      v3dvar_base(5)%rval => df%z0
     end if
 
     if ( idynamic == 3 ) then
-      v2dvar_base(13)%rval => df%ulon
-      v2dvar_base(14)%rval => df%ulat
-      v2dvar_base(15)%rval => df%vlon
-      v2dvar_base(16)%rval => df%vlat
-      v2dvar_base(17)%rval => df%xmap
-      v2dvar_base(18)%rval => df%umap
-      v2dvar_base(19)%rval => df%vmap
-      v2dvar_base(20)%rval => df%topou
-      v2dvar_base(21)%rval => df%topov
-      v3dvar_base(4)%rval => df%zeta
-      v3dvar_base(5)%rval => df%fmz
-      v3dvar_base(6)%rval => df%zetau
-      v3dvar_base(7)%rval => df%zetav
+      v2dvar_base(11)%rval => df%ulon
+      v2dvar_base(12)%rval => df%ulat
+      v2dvar_base(13)%rval => df%vlon
+      v2dvar_base(14)%rval => df%vlat
+      v2dvar_base(15)%rval => df%xmap
+      v2dvar_base(16)%rval => df%umap
+      v2dvar_base(17)%rval => df%vmap
+      v2dvar_base(18)%rval => df%topou
+      v2dvar_base(19)%rval => df%topov
+      v3dvar_base(2)%rval => df%zeta
+      v3dvar_base(3)%rval => df%fmz
+      v3dvar_base(4)%rval => df%zetau
+      v3dvar_base(5)%rval => df%zetav
     else
-      v2dvar_base(13)%rval => df%xmap
-      v2dvar_base(14)%rval => df%dmap
+      v2dvar_base(11)%rval => df%xmap
+      v2dvar_base(12)%rval => df%dmap
       if ( idynamic == 2 ) then
-        v2dvar_base(15)%rval => df%ps0
+        v2dvar_base(13)%rval => df%ps0
       end if
     end if
 
@@ -618,9 +574,9 @@ module mod_write
       dx = ds * 1000.0
     end if
     if ( iproj == 'ROTLLR' ) then
-      v2dvar_base(12)%rval = (dx*dx)/df%xmap
+      v2dvar_base(10)%rval = (dx*dx)/df%xmap
     else
-      v2dvar_base(12)%rval = (dx/df%xmap)**2
+      v2dvar_base(10)%rval = (dx/df%xmap)**2
     end if
 
     call outstream_enable(ncout,df%sigma)
@@ -642,7 +598,7 @@ module mod_write
       call outstream_writevar(ncout,v2dvar_lake)
     end if
     call outstream_dispose(ncout)
-    deallocate(v2dvar_base(12)%rval)
+    deallocate(v2dvar_base(10)%rval)
   end subroutine write_domain
 
 end module mod_write

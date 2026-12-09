@@ -77,15 +77,10 @@
  h2opct = 50.0,               ! Surface min H2O percent to be considered water
  lakedpth    = .false.,       ! If using lakemod (see below), produce from
                               ! terrain program the domain bathymetry
- lsmoist     = .false.,       ! Use Satellite Soil Moisture Dataset for
-                              ! initialization of soil moisture.
  dirter = 'input/',           ! Output directory for terrain files
  inpter = 'globdata/',        ! Input directory for SURFACE dataset
  tersrc = 'GMTED',            ! Select GMTED or GTOPO DEM data
  texsrc = 'GLZB',             ! Select GLZB or HWSD as texture dataset
- smsrc  = 'ESACCI',           ! Select ESACCI or CPC surface soil moisture
-                              ! when lsmoist option is True
- moist_filename = 'moist.nc', ! Read initial moisture and snow from this file
  /
 !
 ! ICBC Global data input control

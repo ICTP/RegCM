@@ -3150,7 +3150,6 @@ Read from the \code{molochparam} namelist only when \code{idynamic}~=~3.
     \texttt{CAMSR} (CAMS global reanalysis EAC4, 6-hourly). \\
   \code{tersrc}  & \texttt{GMTED}& Terrain data source. \\
   \code{texsrc}  & \texttt{GLZB} & Soil texture data source. \\
-  \code{smsrc}   & \texttt{ESACCI}& Soil moisture data source. \\
 \end{longtable}
 
 \subsubsection{CMIP6, CMIP7, and PMIP4 Identifiers}
@@ -3273,7 +3272,6 @@ gzip, code 1), \code{ncfilter\_nparams}, and \code{ncfilter\_params}
   \code{dirglob}    & \texttt{../../Input} & Global analysis input directory. \\
   \code{inpglob}    & \texttt{../DATA}     & Global auxiliary data directory. \\
   \code{dirout}     & ---          & Model output directory. \\
-  \code{moist\_filename} & \texttt{moist.nc} & Initial soil moisture file name. \\
   \code{smthbdy}    & \code{.false.} & Apply extra smoothing at lateral boundaries. \\
   \code{nsmthbdy}   & 5 (min)      & Number of boundary smoothing passes ($\geq5$
     when \code{smthbdy} is true). \\
@@ -3287,7 +3285,6 @@ gzip, code 1), \code{ncfilter\_nparams}, and \code{ncfilter\_params}
     for terrain resampling. \\
   \code{lakedpth}   & \code{.false.} & Create lake bathymetry for the Hostetler
     lake model. \\
-  \code{lsmoist}    & \code{.false.} & Generate initial soil moisture dataset. \\
   \code{nveg}       & 22 & Number of land-use vegetation categories. \\
 \end{longtable}
 

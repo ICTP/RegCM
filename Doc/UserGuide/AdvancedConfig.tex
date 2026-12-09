@@ -263,14 +263,9 @@ later when the model calculates climatic parameters.
  h2opct = 50.0,               ! Surface min H2O percent to be considered water
  lakedpth    = .false.,       ! If using lakemod (see below), produce from
                               ! terrain program the domain bathymetry
- lsmoist     = .false.,       ! Use Satellite Soil Moisture Dataset for
-                              ! initialization of soil moisture.
  dirter = 'input/',           ! Output directory for terrain files
  inpter = 'globdata/',        ! Input directory for SURFACE dataset
  tersrc = 'GMTED',            ! Select GMTED or GTOPO DEM data
- smsrc  = 'ESACCI',           ! Select ESACCI or CPC surface soil moisture
-                              ! when lsmoist option is True
- moist_filename = 'moist.nc', ! Read initial moisture and snow from this file
  /
 \end{Verbatim}
 }
@@ -301,14 +296,6 @@ path is limited to $256$ characters.
 \item If the netCDF library is compiled with OpenDAP support, an URL
 can be used as a path in the \verb=dirter= and \verb=inpter= variables.
 Note that the $256$ character limit for paths holds in the whole program.
-\item The \verb=lsmoist= namelist entry triggers the interpolation on the
-domain area of a global dataset of satellite measured surface soil moisture
-to estimate the initial model soil moisture. A simple algorithm extend the
-surface soil moisture to all the soil layers.
-\item The \verb=moist_filename= if present triggers reading from the
-specified file the soil moisture on all model vertical layers and use it to
-initialize the soil moisture content in an initial run. Note that for this
-a \verb=DOMAIN= file created for a CLM45 run cannot be used for a BATS run.
 \end{enumerate}
 
 \subsection{globdatparam namelist}
@@ -1762,8 +1749,7 @@ mountains is not spread on the valleys and plains of the same CESM2 cell.
 The surface dataset then belongs to that start date. On snow free columns the
 model adds the difference between the initial ground temperature and the
 climatological top layer value, decaying with depth with an e-folding
-scale of 0.5~m. Soil moisture, temperature and snow from a previous run
-(\verb=lsmoist= in \verb=terrain=) take precedence.
+scale of 0.5~m.
 \end{enumerate}
 
 In the case of \verb=CLM 4.5= run, the user needs to run, after the

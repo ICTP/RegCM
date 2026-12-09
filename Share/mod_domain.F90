@@ -56,7 +56,6 @@ module mod_domain
     real(rkx), pointer, contiguous, dimension(:,:) :: msfx => null()
     real(rkx), pointer, contiguous, dimension(:,:) :: msfd => null()
     real(rkx), pointer, contiguous, dimension(:,:) :: coriol => null()
-    real(rkx), pointer, contiguous, dimension(:,:) :: snowam => null()
     real(rkx), pointer, contiguous, dimension(:,:) :: hlake => null()
   end type domain_io
 
@@ -76,8 +75,7 @@ module mod_domain
   subroutine read_domain_type(ncid)
     implicit none
     integer(ik4), intent(in) :: ncid
-    logical :: has_snow, has_dhlake, has_kz
-    has_snow = .true.
+    logical :: has_dhlake, has_kz
     has_dhlake = .true.
     has_kz = .true.
     call check_domain(ncid)
@@ -111,13 +109,12 @@ module mod_domain
     call read_var2d_static(ncid,'mask',mddom_io%mask)
     call read_var2d_static(ncid,'landuse',mddom_io%lndcat)
     call read_var2d_static(ncid,'coriol',mddom_io%coriol)
-    call read_var2d_static(ncid,'snowam',mddom_io%snowam,has_snow)
     call read_var2d_static(ncid,'dhlake',mddom_io%hlake,has_dhlake)
   end subroutine read_domain_type
 
   subroutine read_domain_array_double(ncid,sigma,xlat,xlon,dlat,dlon, &
-          ulat,ulon,vlat,vlon,ht,mask,lndcat,msfx,msfd,coriol,snowam, &
-          hlake,topou,topov,xlat_bnds,xlon_bnds,dlat_bnds,dlon_bnds,  &
+          ulat,ulon,vlat,vlon,ht,mask,lndcat,msfx,msfd,coriol,hlake, &
+          topou,topov,xlat_bnds,xlon_bnds,dlat_bnds,dlon_bnds,  &
           ulat_bnds,ulon_bnds,vlat_bnds,vlon_bnds,lsubgrid,  &
           slope,topostd)
     implicit none
@@ -152,8 +149,6 @@ module mod_domain
     real(rk8), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: coriol
     real(rk8), pointer, contiguous, dimension(:,:), &
-                       intent(inout), optional :: snowam
-    real(rk8), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: hlake
     real(rk8), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: topou
@@ -181,8 +176,7 @@ module mod_domain
     real(rk8), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: topostd
     logical :: has_stats
-    logical :: has_snow, has_dhlake, has_kz
-    has_snow = .true.
+    logical :: has_dhlake, has_kz
     has_dhlake = .true.
     has_kz = .true.
     if ( present(lsubgrid) ) then
@@ -211,7 +205,6 @@ module mod_domain
     if ( present(mask) ) call read_var2d_static(ncid,'mask',mask)
     if ( present(lndcat) ) call read_var2d_static(ncid,'landuse',lndcat)
     if ( present(coriol) ) call read_var2d_static(ncid,'coriol',coriol)
-    if ( present(snowam) ) call read_var2d_static(ncid,'snowam',snowam,has_snow)
     if ( present(hlake) ) call read_var2d_static(ncid,'dhlake',hlake,has_dhlake)
     if ( present(topou) ) call read_var2d_static(ncid,'topou',topou)
     if ( present(topov) ) call read_var2d_static(ncid,'topov',topov)
@@ -237,8 +230,8 @@ module mod_domain
   end subroutine read_domain_array_double
 
   subroutine read_domain_array_single(ncid,sigma,xlat,xlon,dlat,dlon, &
-          ulat,ulon,vlat,vlon,ht,mask,lndcat,msfx,msfd,coriol,snowam, &
-          hlake,topou,topov,xlat_bnds,xlon_bnds,dlat_bnds,dlon_bnds,  &
+          ulat,ulon,vlat,vlon,ht,mask,lndcat,msfx,msfd,coriol,hlake, &
+          topou,topov,xlat_bnds,xlon_bnds,dlat_bnds,dlon_bnds,  &
           ulat_bnds,ulon_bnds,vlat_bnds,vlon_bnds,lsubgrid,  &
           slope,topostd)
     implicit none
@@ -273,8 +266,6 @@ module mod_domain
     real(rk4), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: coriol
     real(rk4), pointer, contiguous, dimension(:,:), &
-                       intent(inout), optional :: snowam
-    real(rk4), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: hlake
     real(rk4), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: topou
@@ -302,8 +293,7 @@ module mod_domain
     real(rk4), pointer, contiguous, dimension(:,:), &
                        intent(inout), optional :: topostd
     logical :: has_stats
-    logical :: has_snow, has_dhlake, has_kz
-    has_snow = .true.
+    logical :: has_dhlake, has_kz
     has_dhlake = .true.
     has_kz = .true.
     if ( present(lsubgrid) ) then
@@ -332,7 +322,6 @@ module mod_domain
     if ( present(mask) ) call read_var2d_static(ncid,'mask',mask)
     if ( present(lndcat) ) call read_var2d_static(ncid,'landuse',lndcat)
     if ( present(coriol) ) call read_var2d_static(ncid,'coriol',coriol)
-    if ( present(snowam) ) call read_var2d_static(ncid,'snowam',snowam,has_snow)
     if ( present(hlake) ) call read_var2d_static(ncid,'dhlake',hlake,has_dhlake)
     if ( present(topou) ) call read_var2d_static(ncid,'topou',topou)
     if ( present(topov) ) call read_var2d_static(ncid,'topov',topov)
@@ -393,7 +382,6 @@ module mod_domain
     call getmem(mddom_io%mask,1,jx,1,iy,'domain:mask')
     call getmem(mddom_io%lndcat,1,jx,1,iy,'domain:lndcat')
     call getmem(mddom_io%coriol,1,jx,1,iy,'domain:coriol')
-    call getmem(mddom_io%snowam,1,jx,1,iy,'domain:snowam')
     call getmem(mddom_io%hlake,1,jx,1,iy,'domain:hlake')
   end subroutine allocate_domain
 

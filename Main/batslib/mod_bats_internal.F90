@@ -24,7 +24,7 @@ module mod_bats_internal
     sigm, trsmx0, twopi, twot, tzero, vonkar, wlhf, wlhs, wlhv, wtur, zlnd, &
     zsno
   use mod_memutil, only : getmem
-  use mod_dynparam, only : dayspy, ici1, ici2, jci1, jci2, lsmoist, myid, &
+  use mod_dynparam, only : dayspy, ici1, ici2, jci1, jci2, myid, &
     nnsg, nsg
   use mod_regcm_types, only : lm_exchange, lm_state, masked_comm
 

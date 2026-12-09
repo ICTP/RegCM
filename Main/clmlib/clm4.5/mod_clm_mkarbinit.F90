@@ -18,8 +18,7 @@ module mod_clm_mkarbinit
   use mod_realkinds, only : rk8
   use mod_stdio, only : stdout
   use mod_mppparam, only : italk
-  use mod_dynparam, only : lsmoist, myid
-  use mod_runparams, only : replacemoist, replacetemp
+  use mod_dynparam, only : myid
   use mod_clm_atmlnd, only : adomain, atm_domain
   use mod_clm_type, only : clm3, landunit_type
   use mod_clm_varpar, only : nlevsoi, nlevgrnd, nlevsno, nlevlak, nlevurb
@@ -850,7 +849,6 @@ module mod_clm_mkarbinit
     !fractional area with water table at surface
     real(rk8), pointer, contiguous, dimension(:) :: fsat
     ! dz soil
-    real(rk8), pointer, contiguous, dimension(:,:) :: dzsoi
     ! number of time steps for which we still need to irrigate today
     ! (if 0, ignore irrig_rate)
     integer(ik4),  pointer, contiguous, dimension(:) :: n_irrig_steps_left
@@ -861,7 +859,7 @@ module mod_clm_mkarbinit
     integer(ik4) :: begc, endc ! per-proc beginning and ending column indices
     integer(ik4) :: begl, endl ! per-proc beginning and ending landunit indices
     integer(ik4) :: begg, endg ! per-proc gridcell ending gridcell indices
-    real(rk8) :: w1, sfcsat
+    real(rk8) :: w1
 #if (defined CN)
     real(rk8) :: vwc, psi      ! for calculating soilpsi
 #endif
@@ -879,7 +877,7 @@ module mod_clm_mkarbinit
         write(stdout,*) 'Initial ground temperature from the '// &
                         'surface dataset climatology'
       end if
-      if ( lsnow_ini .and. .not. lsmoist ) then
+      if ( lsnow_ini ) then
         write(stdout,*) 'Initial snow from the surface dataset climatology'
       end if
     end if
@@ -956,7 +954,6 @@ module mod_clm_mkarbinit
     mss_cnc_dst4     => clm3%g%l%c%cps%mss_cnc_dst4
     n_irrig_steps_left => clm3%g%l%c%cps%n_irrig_steps_left
     irrig_rate       => clm3%g%l%c%cps%irrig_rate
-    dzsoi            => clm3%g%l%c%cps%dz
 
     ! Assign local pointers to derived subtypes components (pft-level)
 
@@ -1010,10 +1007,8 @@ module mod_clm_mkarbinit
         if ( ltype(l) == istice ) then
           h2osno(c) = 0.0_rk8
         else if ( ltype(l) /= isturb ) then
-          if ( lsnow_ini .and. .not. lsmoist ) then
+          if ( lsnow_ini ) then
             h2osno(c) = min(snw_ini(g),h2osno_max)
-          else if ( adomain%snow(g) < 1.0e+10_rk8 ) then
-            h2osno(c) = adomain%snow(g)
           else
             h2osno(c) = 0.0_rk8
           end if
@@ -1216,13 +1211,7 @@ module mod_clm_mkarbinit
             if ( j > nlevsoi ) then
               h2osoi_vol(c,j) = 0.0_rk8
             else
-              ! h2osoi_vol(c,j) = 0.15_rk8
-              ! h2osoi_vol(c,j) = watsat(c,j)*0.10_rk8
-              w1 = real(j,rk8)/real(nlevs,rk8)
-              if ( lsmoist ) then
-                sfcsat = adomain%smoist(g)
-                h2osoi_vol(c,j) = sfcsat + w1*(0.9_rk8*watsat(c,j)-sfcsat)
-              else if ( DoSurfaceSaturate ) then
+              if ( DoSurfaceSaturate ) then
                 h2osoi_vol(c,j) = watsat(c,j)
               else if ( lwater_ini ) then
                 ! Spun up soil water from the surface dataset
@@ -1273,55 +1262,6 @@ module mod_clm_mkarbinit
       end if
     end do
 
-    if ( replacemoist ) then
-      if ( myid == italk ) then
-         write(stdout,*) 'Initializing SOIL moisture from DOMAIN file'
-      end if
-      do c = begc, endc
-        g = cgridcell(c)
-        l = clandunit(c)
-        if ( .not. lakpoi(l) ) then  !not lake
-          if ( ltype(l) == istsoil .or. &
-               ltype(l) == istcrop .or. &
-               ltype(l) == isturb ) then
-            nlevs = nlevgrnd
-            do j = 1, nlevs
-              if ( j > nlevsoi ) then
-                h2osoi_vol(c,j) = 0.0_rk8
-              else
-                if ( adomain%rmoist(g,j) < 1.0e+10_rk8 ) then
-                  h2osoi_vol(c,j) = adomain%rmoist(g,j) / &
-                    (max(dzsoi(c,j),0.0_rk8)*denh2o)
-                end if
-              end if
-            end do
-          end if
-        end if
-      end do
-    end if
-
-    if ( replacetemp ) then
-      if ( myid == italk ) then
-         write(stdout,*) 'Initializing SOIL temperature from DOMAIN file'
-      end if
-      do c = begc, endc
-        g = cgridcell(c)
-        l = clandunit(c)
-        if ( .not. lakpoi(l) ) then  !not lake
-          if ( ltype(l) == istsoil .or. &
-               ltype(l) == istcrop .or. &
-               ltype(l) == isturb ) then
-            nlevs = nlevgrnd
-            do j = 1, nlevs
-              if ( adomain%rts(g,j) < 1.0e+10_rk8 ) then
-                t_soisno(c,j) = adomain%rts(g,j)
-              end if
-            end do
-          end if
-        end if
-      end do
-    end if
-
     do c = begc, endc
       g = cgridcell(c)
       l = clandunit(c)
@@ -1335,7 +1275,7 @@ module mod_clm_mkarbinit
           else
             h2osoi_vol(c,j) = min(h2osoi_vol(c,j),watsat(c,j))
             ! soil layers
-            if ( replacetemp .or. ltemp_ini ) then
+            if ( ltemp_ini ) then
               ! Soil temperature is correct
               if ( t_soisno(c,j) <= tfrz ) then
                 h2osoi_ice(c,j) = dz(c,j)*denice*h2osoi_vol(c,j)

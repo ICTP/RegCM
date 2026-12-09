@@ -111,10 +111,6 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:) :: dmdx => null( )
     real(rkx), pointer, contiguous, dimension(:,:) :: xmsf => null( )
     real(rkx), pointer, contiguous, dimension(:,:) :: dmsf => null( )
-    real(rkx), pointer, contiguous, dimension(:,:) :: snowam => null( )
-    real(rkx), pointer, contiguous, dimension(:,:) :: smoist => null( )
-    real(rkx), pointer, contiguous, dimension(:,:,:) :: rmoist => null( )
-    real(rkx), pointer, contiguous, dimension(:,:,:) :: rts => null( )
     real(rkx), pointer, contiguous, dimension(:,:) :: dhlake => null( )
     integer(ik4), pointer, contiguous, dimension(:,:) :: ldmsk => null( )
     integer(ik4), pointer, contiguous, dimension(:,:) :: iveg => null( )
@@ -531,14 +527,6 @@ module mod_regcm_types
         lndcat => null( )   ! mddom%lndcat
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         ht => null( )       ! mddom%ht
-    real(rkx), pointer, contiguous, dimension(:,:) :: &
-        snowam => null( )   ! mddom%snowam
-    real(rkx), pointer, contiguous, dimension(:,:) :: &
-        smoist => null( )   ! mddom%smoist
-    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
-        rmoist => null( ) ! mddom%rmoist
-    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
-        rts => null( )    ! mddom%rts
     integer(ik4), pointer, contiguous, dimension(:,:) :: &
         iveg => null( )  ! mddom%iveg
     integer(ik4), pointer, contiguous, dimension(:,:) :: &

@@ -102,10 +102,6 @@ module mod_dynparam
 
   logical, public :: lakedpth = .false.
 
-  ! Control flag for crating initial soil moisture dataset
-
-  logical, public :: lsmoist = .false.
-
   ! Grid point horizontal resolution in km
 
   real(rkx), public :: ds
@@ -447,8 +443,7 @@ module mod_dynparam
   character(len=256), public :: dirter, inpter
   character(len=256), public :: dirglob, inpglob
   character(len=256), public :: dirout
-  character(len=256), public :: moist_filename
-  character(len=8)  , public :: tersrc, texsrc, smsrc
+  character(len=8)  , public :: tersrc, texsrc
 #ifdef NETCDF4_HDF5
   integer(ik4), public :: iomode = ior(nf90_clobber, nf90_netcdf4)
 #else
@@ -546,8 +541,8 @@ module mod_dynparam
     namelist /geoparam/ iproj, ds, ptop, clat, clon, plat,    &
       plon, cntri, cntrj, truelatl, truelath, i_band, i_crm
     namelist /terrainparam/ domname, lresamp, smthbdy, nsmthbdy, &
-      lakedpth, lsmoist, h2opct, h2ohgt, ismthlev, dirter,       &
-      inpter, moist_filename, tersrc, smsrc, texsrc, roidem,     &
+      lakedpth, h2opct, h2ohgt, ismthlev, dirter, inpter,        &
+      tersrc, texsrc, roidem,                                    &
       lclm45lake
     namelist /debugparam/ debug_level, dbgfrq
     namelist /boundaryparam/ bdy_use_lehmann, nspgx, nspgd, &
@@ -780,10 +775,8 @@ module mod_dynparam
     inpglob = '../DATA'
     dirter  = '../../Input'
     dirglob = '../../Input'
-    moist_filename = 'moist.nc'
     tersrc = 'GMTED'
     texsrc = 'GLZB'
-    smsrc = 'ESACCI'
 
     lresamp = .false.
     smthbdy = .false.

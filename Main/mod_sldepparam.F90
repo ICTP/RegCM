@@ -26,7 +26,7 @@ module mod_sldepparam
     ici2, ide1, ide2, idi1, idi2, idynamic, ifatm, ifchem, ifcordex, iflak, &
     ifopt, ifrad, ifsave, ifshf, ifsrf, ifsts, ifsub, iproj, iy, iyp, jce1, &
     jce2, jci1, jci2, jde1, jde2, jdi1, jdi2, jx, jxp, kz, kzp1, lakfrq, &
-    logp_lrate, low_nudge, lsmoist, medium_nudge, mo_a0, mo_h, mo_lcap, &
+    logp_lrate, low_nudge, medium_nudge, mo_a0, mo_h, mo_lcap, &
     mo_nadv, mo_nsound, mo_ztop, myid, ncfilter, ncfilter_params, nnsg, nsg, &
     nspgd, nspgx, ntr, optfrq, outnwf, plat, plon, prestr, ptop, radfrq, &
     savfrq, srffrq, ssttyp, subfrq, truelath, truelatl, xcone

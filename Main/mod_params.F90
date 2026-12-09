@@ -123,7 +123,7 @@ module mod_params
     ifatm, ifchem, ifcordex, iflak, ifopt, ifrad, ifsave, ifshf, ifsrf, &
     ifsts, ifsub, ik4, ik8, iproj, iy, iyp, jce1, jce2, jci1, jci2, jde1, &
     jde2, jdi1, jdi2, jx, jxp, kz, kzp1, lakfrq, logp_lrate, low_nudge, &
-    lsmoist, medium_nudge, mo_a0, mo_h, mo_lcap, mo_nadv, mo_nsound, mo_ztop, &
+    medium_nudge, mo_a0, mo_h, mo_lcap, mo_nadv, mo_nsound, mo_ztop, &
     myid, ncfilter, ncfilter_params, nnsg, nsg, nspgd, nspgx, ntr, optfrq, &
     outnwf, plat, plon, prestr, ptop, radfrq, savfrq, srffrq, ssttyp, subfrq, &
     truelath, truelatl, xcone
@@ -1338,7 +1338,6 @@ module mod_params
     !
     ! communicate to all processors
     !
-    call bcast(lsmoist)
     call bcast(ifrest)
     call bcast(hspan)
     call bcast(idate0)
@@ -2193,8 +2192,7 @@ module mod_params
                             mddom%xlat,mddom%xlon,mddom%dlat,mddom%dlon,   &
                             mddom%ulat,mddom%ulon,mddom%vlat,mddom%vlon,   &
                             mddom%msfx,mddom%msfd,mddom%msfu,mddom%msfv,   &
-                            mddom%coriol,mddom%snowam,mddom%smoist,        &
-                            mddom%rmoist,mddom%rts,mddom%dhlake,           &
+                            mddom%coriol,mddom%dhlake,                     &
                             base_state_ts0,mddom%htu,mddom%htv,mddom%rlat, &
                             mddom%rlon,mddom%xlat_bnds,mddom%xlon_bnds)
     end if

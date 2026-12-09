@@ -229,11 +229,6 @@ module mod_runparams
   ! (cu_cfmax)
   real(rkx), public :: clfrcv
 
-  ! Moisture from previous run
-
-  logical, public :: replacemoist = .false.
-  logical, public :: replacetemp = .false.
-
   ! Number od split exp modes
 
   integer(ik4), public :: nsplit

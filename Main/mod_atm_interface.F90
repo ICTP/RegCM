@@ -901,12 +901,6 @@ module mod_atm_interface
         call getmem(dom%msfd,jd1,jd2,id1,id2,'storage:msfd')
       end if
       call getmem(dom%coriol,jde1,jde2,ide1,ide2,'storage:f')
-      call getmem(dom%snowam,jde1,jde2,ide1,ide2,'storage:snowam')
-      call getmem(dom%smoist,jde1,jde2,ide1,ide2,'storage:smoist')
-      call getmem(dom%rmoist,jde1,jde2,ide1,ide2, &
-                    1,num_soil_layers,'storage:rmoist')
-      call getmem(dom%rts,jde1,jde2,ide1,ide2, &
-                    1,num_soil_layers,'storage:rts')
       call getmem(dom%ldmsk,jci1,jci2,ici1,ici2,'storage:ldmsk')
       call getmem(dom%iveg,jci1,jci2,ici1,ici2,'storage:iveg')
       call getmem(dom%itex,jci1,jci2,ici1,ici2,'storage:itex')

@@ -187,11 +187,11 @@ program test_domain
     if ( idynamic == 3 ) then
       names = [character(len=8) :: 'xlat', 'xlon', 'ulat', 'ulon', &
                'vlat', 'vlon', 'topo', 'mask', 'landuse', 'coriol', &
-               'xmap', 'snowam']
+               'xmap', 'texture']
     else
       names = [character(len=8) :: 'xlat', 'xlon', 'dlat', 'dlon', &
                'xmap', 'dmap', 'topo', 'mask', 'landuse', 'coriol', &
-               'snowam', 'areacella']
+               'texture', 'areacella']
     end if
     nv = 12
     if ( lsub ) nv = 4

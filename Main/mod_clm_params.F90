@@ -23,7 +23,7 @@ module mod_clm_params
   use mod_dynparam, only : clat, clon, dbgfrq, debug_level, dirglob, dirout, &
     dirter, domname, ds, globidate1, globidate2, ibdyfrq, ical, ice1, ice2, &
     ici1, ici2, ide1, ide2, idynamic, ifcordex, ifshf, iproj, iy, jce1, jce2, &
-    jci1, jci2, jde1, jde2, jx, kz, kzp1, lsmoist, mo_a0, mo_h, mo_ztop, &
+    jci1, jci2, jde1, jde2, jx, kz, kzp1, mo_a0, mo_h, mo_ztop, &
     myid, nnsg, nsg, ntr, plat, plon, prestr, ptop, ssttyp, truelath, &
     truelatl, xcone
   use mod_date, only : i8wcal, rcm_time_interval, tochar, tohours, uhrs, &
@@ -305,7 +305,6 @@ module mod_clm_params
     !
     ! communicate to all processors
     !
-    call bcast(lsmoist)
     call bcast(ifrest)
     call bcast(hspan)
     call bcast(idate0)
@@ -400,8 +399,7 @@ module mod_clm_params
                           mddom%mask,mddom%area,mddom%xlat,mddom%xlon,     &
                           mddom%dlat,mddom%dlon,mddom%ulat,mddom%ulon,     &
                           mddom%vlat,mddom%vlon,mddom%msfx,mddom%msfd,     &
-                          mddom%msfu,mddom%msfv,mddom%coriol,mddom%snowam, &
-                          mddom%smoist,mddom%rmoist,mddom%rts,mddom%dhlake,&
+                          mddom%msfu,mddom%msfv,mddom%coriol,mddom%dhlake, &
                           base_state_ts0,mddom%htu,mddom%htv,mddom%rlat,   &
                           mddom%rlon,mddom%xlat_bnds,mddom%xlon_bnds)
     call bcast(ptop)

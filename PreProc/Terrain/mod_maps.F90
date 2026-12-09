@@ -23,8 +23,8 @@ module mod_maps
   public
 
   real(rkx), pointer, contiguous, dimension(:,:) :: coriol, dlat, dlon,  &
-        dmap, htgrid, lndout, mask, dpth, snowam, smoist, texout, xlat,  &
-        xlon, xmap, ps0, ulat, ulon, vlat, vlon, umap, vmap, topou, topov
+        dmap, htgrid, lndout, mask, dpth, texout, xlat, xlon, xmap, ps0, &
+        ulat, ulon, vlat, vlon, umap, vmap, topou, topov
   real(rkx), pointer, contiguous, dimension(:,:) :: ulnd, vlnd
   ! Mean slope (degrees) and elevation standard deviation (m) of the DEM
   real(rkx), pointer, contiguous, dimension(:,:) :: slope, topostd
@@ -33,14 +33,14 @@ module mod_maps
   real(rkx), pointer, contiguous, dimension(:,:,:) :: dlat_bnds, dlon_bnds
   real(rkx), pointer, contiguous, dimension(:,:,:) :: ulat_bnds, ulon_bnds
   real(rkx), pointer, contiguous, dimension(:,:,:) :: vlat_bnds, vlon_bnds
-  real(rkx), pointer, contiguous, dimension(:,:,:) :: frac_tex, rmoist, rts
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: frac_tex
   real(rkx), pointer, contiguous, dimension(:,:,:) :: pr0, t0, rho0, z0
   real(rkx), pointer, contiguous, dimension(:,:,:) :: zeta, zetau, zetav, fmz
 
   real(rkx), pointer, contiguous, dimension(:,:) :: coriol_s, dlat_s, &
-        dlon_s, dmap_s, htgrid_s, lndout_s, mask_s, dpth_s, snowam_s, &
-        smoist_s, texout_s, xlat_s, xlon_s, xmap_s, ulat_s, ulon_s,   &
-        vlat_s, vlon_s, umap_s, vmap_s, ps0_s, topou_s, topov_s
+        dlon_s, dmap_s, htgrid_s, lndout_s, mask_s, dpth_s, texout_s, &
+        xlat_s, xlon_s, xmap_s, ulat_s, ulon_s, vlat_s, vlon_s,       &
+        umap_s, vmap_s, ps0_s, topou_s, topov_s
   real(rkx), pointer, contiguous, dimension(:,:) :: ulnd_s, vlnd_s
   real(rkx), pointer, contiguous, dimension(:,:) :: slope_s, topostd_s
   ! CF cell boundary coordinates for subgrid (nv=4 corners)
@@ -48,8 +48,8 @@ module mod_maps
   real(rkx), pointer, contiguous, dimension(:,:,:) :: dlat_bnds_s, dlon_bnds_s
   real(rkx), pointer, contiguous, dimension(:,:,:) :: ulat_bnds_s, ulon_bnds_s
   real(rkx), pointer, contiguous, dimension(:,:,:) :: vlat_bnds_s, vlon_bnds_s
-  real(rkx), pointer, contiguous, dimension(:,:,:) :: frac_tex_s, rmoist_s
-  real(rkx), pointer, contiguous, dimension(:,:,:) :: rts_s, z0_s, t0_s
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: frac_tex_s
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: z0_s, t0_s
   real(rkx), pointer, contiguous, dimension(:,:,:) :: pr0_s, rho0_s
   real(rkx), pointer, contiguous, dimension(:,:,:) :: zeta_s
   real(rkx), pointer, contiguous, dimension(:,:,:) :: zetau_s
@@ -63,9 +63,9 @@ module mod_maps
 
   contains
 
-  subroutine prepare_grid(jx,iy,kz,ntex,nsoil,idyn)
+  subroutine prepare_grid(jx,iy,kz,ntex,idyn)
     implicit none
-    integer(ik4), intent(in) :: jx, iy, kz, ntex, nsoil, idyn
+    integer(ik4), intent(in) :: jx, iy, kz, ntex, idyn
     call getmem(sigma,1,kz+1,'maps:sigma')
     call getmem(coriol,1,jx,1,iy,'maps:coriol')
     call getmem(xlat,1,jx,1,iy,'maps:xlat')
@@ -82,12 +82,8 @@ module mod_maps
     call getmem(dpth,1,jx,1,iy,'maps:dpth')
     call getmem(lndout,1,jx,1,iy,'maps:lndout')
     call getmem(mask,1,jx,1,iy,'maps:mask')
-    call getmem(snowam,1,jx,1,iy,'maps:snowam')
-    call getmem(smoist,1,jx,1,iy,'maps:smoist')
     call getmem(texout,1,jx,1,iy,'maps:texout')
     call getmem(frac_tex,1,jx,1,iy,1,ntex,'maps:frac_tex')
-    call getmem(rmoist,1,jx,1,iy,1,nsoil,'maps:rmoist')
-    call getmem(rts,1,jx,1,iy,1,nsoil,'maps:rts')
     if ( idyn == 2 ) then
       call getmem(ps0,1,jx,1,iy,'maps:ps0')
       call getmem(pr0,1,jx,1,iy,1,kz+1,'maps:pr0')
@@ -124,9 +120,9 @@ module mod_maps
     end if
   end subroutine prepare_grid
 
-  subroutine prepare_subgrid(jxsg,iysg,kz,ntex,nsoil,idyn)
+  subroutine prepare_subgrid(jxsg,iysg,kz,ntex,idyn)
     implicit none
-    integer(ik4), intent(in) :: jxsg, iysg, kz, ntex, nsoil, idyn
+    integer(ik4), intent(in) :: jxsg, iysg, kz, ntex, idyn
     call getmem(coriol_s,1,jxsg,1,iysg,'maps:coriol_s')
     call getmem(xlat_s,1,jxsg,1,iysg,'maps:xlat_s')
     call getmem(xlon_s,1,jxsg,1,iysg,'maps:xlon_s')
@@ -142,12 +138,8 @@ module mod_maps
     call getmem(dpth_s,1,jxsg,1,iysg,'maps:dpth_s')
     call getmem(lndout_s,1,jxsg,1,iysg,'maps:lndout_s')
     call getmem(mask_s,1,jxsg,1,iysg,'maps:mask_s')
-    call getmem(snowam_s,1,jxsg,1,iysg,'maps:snowam_s')
-    call getmem(smoist_s,1,jxsg,1,iysg,'maps:smoist_s')
     call getmem(texout_s,1,jxsg,1,iysg,'maps:texout_s')
     call getmem(frac_tex_s,1,jxsg,1,iysg,1,ntex,'maps:frac_tex_s')
-    call getmem(rmoist_s,1,jxsg,1,iysg,1,nsoil,'maps:rmoist_s')
-    call getmem(rts_s,1,jxsg,1,iysg,1,nsoil,'maps:rts_s')
     if ( idyn == 2 ) then
       call getmem(ps0_s,1,jxsg,1,iysg,'maps:ps0_s')
       call getmem(pr0_s,1,jxsg,1,iysg,1,kz+1,'maps:pr0_s')

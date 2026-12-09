@@ -23,10 +23,6 @@ module mod_clm_atmlnd
     real(rk8), pointer, contiguous, dimension(:) :: topo => null()
     real(rk8), pointer, contiguous, dimension(:) :: area => null()
     integer(ik4), pointer, contiguous, dimension(:) :: itex => null()
-    real(rk8), pointer, contiguous, dimension(:) :: snow => null()
-    real(rk8), pointer, contiguous, dimension(:) :: smoist => null()
-    real(rk8), pointer, contiguous, dimension(:,:) :: rmoist => null()
-    real(rk8), pointer, contiguous, dimension(:,:) :: rts => null()
     real(rk8), pointer, contiguous, dimension(:) :: tgrd => null()
   end type atm_domain
 
