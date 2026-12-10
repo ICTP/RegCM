@@ -55,7 +55,7 @@ module mod_ncout
     iindirect, imcica, inflglw, inflgsw, iocncpl, iocnflux, ipgf, ipptls, &
     iqmsl, irceideal, irng, irrtm, iseaice, islab_ocean, isladvec, ismoke, &
     isnowdark, isolconst, istochastic, itweak, itweak_greenhouse_gases, &
-    itweak_solar_irradiance, itweak_sst, itweak_temperature, iuwvadv, &
+    itweak_solar_irradiance, itweak_sst, itweak_temperature, &
     iwavcpl, iwhitecap, izengrough, k2_const, kf_convrate, kf_dpp, &
     kf_entrate, kf_max_dtcape, kf_rad_max, kf_rad_min, kf_rhtrig, &
     kf_tkemax, kf_trigger, kf_wthreshold, kfac_deep, kfac_shal, lakemod, &
@@ -4079,8 +4079,6 @@ module mod_ncout
             ncattribute_logical('holtslag_cloud_top_mixing',lsctop))
         end if
         if ( ibltyp == 2 ) then
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_integer('uwpbl_advection_scheme',iuwvadv))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('uwpbl_cloud_evap_entr_incr_efficiency',atwo))
           call outstream_addatt(outstream(i)%ncout(j), &

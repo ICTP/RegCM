@@ -20,8 +20,8 @@ module mod_advection
   use mod_regcm_types, only : ik4, rkx
   use mod_dynparam, only : ici1, ici2, idi1, idi2, idynamic, jci1, jci2, &
     jdi1, jdi2, kz, kzp1, ntr
-  use mod_runparams, only : dsigma, dt, dx, hsigma, q_rel_extrema, qcon, &
-    sigma, stability_enhance, t_extrema, twt, uoffc, upstream_mode
+  use mod_runparams, only : dsigma, dt, dx, q_rel_extrema, qcon, &
+    stability_enhance, t_extrema, twt, uoffc, upstream_mode
   use mod_memutil, only : assignpnt, getmem
   use mod_mpmessage, only : fatal
   use mod_constants, only : c287, d_half, d_one, d_rfour, d_two, d_zero, &
@@ -73,7 +73,6 @@ module mod_advection
   ! Mass divergence
   real(rkx), pointer, contiguous, dimension(:,:,:) :: divx  => null( )
   ! Top of PBL
-  integer(ik4), pointer, contiguous, dimension(:,:) :: kpb  => null( )
 
   ! working space used to store the interlated values in vadv.
 
@@ -89,7 +88,7 @@ module mod_advection
 
     subroutine init_advection
       use mod_atm_interface, only : mddom, sfs, atms, atmx
-      use mod_atm_interface, only : mdv, qdot, kpbl
+      use mod_atm_interface, only : mdv, qdot
       implicit none
       integer(ik4) :: k
       call assignpnt(atmx%umc,ua)
@@ -102,7 +101,6 @@ module mod_advection
       call assignpnt(atms%pb3d,phs)
       call assignpnt(mdv%cr,divx)
       call assignpnt(qdot,svv)
-      call assignpnt(kpbl,kpb)
       call getmem(dds,1,kzp1,'mod_advection:dds')
       call getmem(xds,1,kz,'mod_advection:xds')
       call getmem(fg,jci1,jci2,ici1,ici2,1,kz,'advection:fg')
@@ -860,17 +858,15 @@ module mod_advection
     !     This subroutine computes the vertical flux-divergence terms.
     !     ften   : is the tendency of variable 'f'.
     !     f      : is p*f.
-    !     ind = 1 : for qv
+    !     ind = 0 : upstream
+    !           1 : for water species
     !           2 : for chemical tracers
-    !           3 : for hydometeors
-    !           4 : use pbl information
     !
     subroutine vadv4d(ften,f,n1,n2,ind)
       implicit none
       integer(ik4), intent(in) :: ind, n1, n2
       real(rkx), pointer, contiguous, intent(in), dimension(:,:,:,:) :: f
       real(rkx), pointer, contiguous, intent(inout), dimension(:,:,:,:) :: ften
-      real(rkx) :: slope
       integer(ik4) :: i, j, k, n
 #ifdef DEBUG
       character(len=dbgslen) :: subroutine_name = 'vadv4d'
@@ -936,48 +932,6 @@ module mod_advection
                 end if
               end do
             end do
-          end do
-        else if ( ind == 3 ) then
-          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 2:kz )
-            fg(j,i,k) = twt(k,1)*f(j,i,k,n) + twt(k,2)*f(j,i,k-1,n)
-          end do
-          do i = ici1, ici2
-            do j = jci1, jci2
-              if ( kpb(j,i) > kz ) then
-                call fatal(__FILE__,__LINE__,'kpbl is greater than kz')
-              end if
-              if ( kpb(j,i) >= 4 ) then
-                ! Calculate slope of scalar in layer above ambiguous layer
-                k = kpb(j,i)-2
-                if ( (f(j,i,k+1,n)-f(j,i,k,n)) > d_zero .and. &
-                     (f(j,i,k,n)-f(j,i,k-1,n)) > d_zero ) then
-                  slope = min((f(j,i,k+1,n)-f(j,i,k,n)) / &
-                          (hsigma(k+1)-hsigma(k)), &
-                          (f(j,i,k,n)-f(j,i,k-1,n))/(hsigma(k)-hsigma(k-1)))
-                else if ( (f(j,i,k+1,n)-f(j,i,k,n)) < d_zero .and. &
-                          (f(j,i,k,n)-f(j,i,k-1,n)) < d_zero ) then
-                  slope = max((f(j,i,k+1,n)-f(j,i,k,n)) / &
-                          (hsigma(k+1)-hsigma(k)), &
-                          (f(j,i,k,n)-f(j,i,k-1,n))/(hsigma(k)-hsigma(k-1)))
-                else
-                  slope = d_zero
-                end if
-                ! Replace the values of scalar at top and bottom of ambiguous
-                ! layer as long as inversion is actually in the ambiguous layer
-                k = kpb(j,i)
-                fg(j,i,k-1) = f(j,i,k-2,n) + slope*(sigma(k-1)-hsigma(k-2))
-                if (abs(f(j,i,k-2,n) + &
-                        slope*(hsigma(k-1)-hsigma(k-2))-f(j,i,k,n)) > &
-                    abs(f(j,i,k-1,n)-f(j,i,k,n)) ) then
-                  fg(j,i,k) = f(j,i,k,n)
-                else
-                  fg(j,i,k) = f(j,i,k-2,n) + slope*(sigma(k)-hsigma(k-2))
-                end if
-              end if
-            end do
-          end do
-          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 2:kz )
-            fg(j,i,k) = fg(j,i,k) * svv(j,i,k)
           end do
         end if
         do concurrent ( j = jci1:jci2, i = ici1:ici2 )

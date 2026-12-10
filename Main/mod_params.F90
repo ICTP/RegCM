@@ -46,7 +46,7 @@ module mod_params
     ipptls, iqc, iqfrst, iqh, iqlst, iqmsl, iqs, irceideal, irng, irrtm, &
     iseaice, islab_ocean, isladvec, ismoke, isnowdark, isocean, isolconst, &
     istochastic, itweak, itweak_greenhouse_gases, itweak_solar_irradiance, &
-    itweak_sst, itweak_temperature, iuwvadv, iwavcpl, iwhitecap, izengrough, &
+    itweak_sst, itweak_temperature, iwavcpl, iwhitecap, izengrough, &
     k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, kf_rad_max, &
     kf_rad_min, kf_rhtrig, kf_tkemax, kf_trigger, kf_wthreshold, kfac_deep, &
     kfac_shal, lakemod, larcticcorr, lconst2050, lepcld, liqflglw, liqflgsw, &
@@ -255,7 +255,7 @@ module mod_params
       ismoke, rocemfac, ichlinox, isnowdark, ichdustparam, ichecold,   &
       carb_aging_control
 
-    namelist /uwparam/ iuwvadv, atwo, rstbl, czero, nuk
+    namelist /uwparam/ atwo, rstbl, czero, nuk
 
     namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
       lmoistn2, lsctop
@@ -576,7 +576,6 @@ module mod_params
     ! uwparam ;
     ! Original settings from Travis O'Brian
     !
-    iuwvadv = 0
     atwo  = 10.0_rkx
     rstbl = 1.5_rkx
     czero = 5.869_rkx
@@ -1903,7 +1902,6 @@ module mod_params
       call bcast(lsctop)
     end if
     if ( ibltyp == 2 ) then
-      call bcast(iuwvadv)
       call bcast(atwo)
       call bcast(rstbl)
       call bcast(czero)
@@ -2798,7 +2796,6 @@ module mod_params
         write(stdout,'(a,f11.6)') '  atwo      = ', atwo
         write(stdout,'(a,f11.6)') '  czero     = ', czero
         write(stdout,'(a,f11.6)') '  nuk       = ', nuk
-        write(stdout,'(a,i3)')    '  iuwvadv   = ', iuwvadv
       else if ( ibltyp == 3 ) then
         write(stdout,*) 'GFS PBL Scheme'
       else if ( ibltyp == 4 ) then

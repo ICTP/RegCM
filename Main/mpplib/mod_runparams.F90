@@ -415,7 +415,6 @@ module mod_runparams
 
   ! UW PBL parameters
 
-  integer(ik4), public :: iuwvadv
   real(rkx), public :: rstbl
   real(rkx), public :: atwo
   real(rkx), public  :: czero

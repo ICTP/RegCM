@@ -28,7 +28,7 @@ module mod_tendency
     dt2, dtcb, dtrad, dtsec, dtsq, dtsrf, dx, dx2, dx8, gnu1, gnu2, hsigma, &
     ibltyp, iboudy, ichcumtra, ichdiag, ichem, icldfrac, iclimaaer, iclimao3, &
     icup, idiag, idif, ifrayd, ipgf, ipptls, iqc, iqfrst, iqi, iqlst, iqv, &
-    islab_ocean, isladvec, iuwvadv, nqx, nuk, pc_dynamic, pc_physic, &
+    islab_ocean, isladvec, nqx, nuk, pc_dynamic, pc_physic, &
     pc_total, rcmtimer, rdt, scenario, sigma, syncro_cum, syncro_emi, &
     syncro_rad, syncro_rep, syncro_srf, temp_tend_maxval, twt, &
     wind_tend_maxval, xslabtime
@@ -122,7 +122,6 @@ module mod_tendency
 
   integer(ik4) :: idgq
   integer(ik4) :: ithadv = 1
-  integer(ik4) :: iqxvadv, itrvadv
 
   real(rkx) :: rptn ! Total number of internal points
 
@@ -169,13 +168,7 @@ module mod_tendency
     ! Set number of ghost points for advection for the two schemes
     ! Select advection scheme
     !
-    iqxvadv = 1
-    itrvadv = 2
     if ( ibltyp == 2 ) then
-      if ( iuwvadv == 1 ) then
-        iqxvadv = 3
-        itrvadv = 3
-      end if
       call getmem(tkeps,jce1,jce2,ice1,ice2,1,kzp1,'tendency:tkeps')
     end if
 
@@ -1293,7 +1286,7 @@ module mod_tendency
           call ten2diag(aten%qx,qdiag%adh,pc_dynamic)
           qen0 = qxdyn(:,:,:,idgq)
         end if
-        call vadv(qxdyn,atm1%qx,iqfrst,nqx,iqxvadv)
+        call vadv(qxdyn,atm1%qx,iqfrst,nqx,1)
         if ( idiag > 0 .and. idgq /= iqv ) then
           call ten2diag(aten%qx,qdiag%adv,pc_dynamic,qen0)
         end if
@@ -1312,7 +1305,7 @@ module mod_tendency
           call ten2diag(aten%chi,cadvhdiag,pc_dynamic)
           chiten0 = chidyn
         end if
-        call vadv(chidyn,atm1%chi,1,ntr,itrvadv)
+        call vadv(chidyn,atm1%chi,1,ntr,2)
         if ( ichdiag > 0 ) then
           call ten2diag(aten%chi,cadvvdiag,pc_dynamic,chiten0)
         end if
