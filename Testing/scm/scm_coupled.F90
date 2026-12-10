@@ -160,8 +160,8 @@ program scm_coupled
     ifopt, ifrad, jce1, jce1ga, jce1gb, jce2, jce2ga, jce2gb, jci1, jci1ga, &
     jci2, jci2ga, jdi1, jdi2, kz, kzm1, kzm2, kzp1, kzp2, kzp3, kzp4, ntr, &
     sixteenth_dayspy, vernal_equinox
-  use mod_runparams, only : auto_rate_kessl, auto_rate_khair, &
-    auto_rate_klepi, budget_compute, cldinhom, cldinhom_ice, clfrcv, &
+  use mod_runparams, only : auto_rate_kessl, &
+    budget_compute, cldinhom, cldinhom_ice, clfrcv, &
     cu_cfmax, declin, &
     detrpen_lnd, &
     detrpen_ocn, dt, dtabem, dtcum, dtrad, dtsec, dx, dxsq, eccen, eccf, &
@@ -178,7 +178,7 @@ program scm_coupled
     iceflglw, iceflgsw, icld, imcica, inflglw, inflgsw, irng, liqflglw, &
     liqflgsw, rrtm_extend, syncro_radfor, &
     izengrough, k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, &
-    kf_rad_max, kf_rad_min, kf_rhtrig, kf_tkemax, kf_trigger, kf_wthreshold, &
+    kf_rad_max, kf_rad_min, kf_rhtrig, kf_trigger, &
     kfac_deep, kfac_shal, lambm0, larcticcorr, lepcld, lmfcapebl, &
     lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, &
@@ -322,12 +322,12 @@ program scm_coupled
     lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
     lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
     rtaufac, rcapqadv
-  namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, kf_tkemax, &
-    kf_convrate, kf_wthreshold, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max
+  namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, &
+    kf_convrate, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
     rh0oce, rh0land, larcticcorr
-  namelist /microparam/ iautoconv, auto_rate_khair, &
-    auto_rate_kessl, auto_rate_klepi, rkconv, skconv, rcovpmin,   &
+  namelist /microparam/ iautoconv, &
+    auto_rate_kessl, rkconv, skconv, rcovpmin,   &
     rpecons, rcldiff, rcldiffp
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
     lmoistn2, lsctop
@@ -414,10 +414,8 @@ program scm_coupled
   rh0land = 0.85_rkx
   rh0oce = 0.80_rkx
   larcticcorr = .true.
-  iautoconv = 4
-  auto_rate_khair = 0.355_rkx
+  iautoconv = 2
   auto_rate_kessl = 1.e-3_rkx
-  auto_rate_klepi = 0.5e-3_rkx
   rkconv = 0.5e-4_rkx
   skconv = 1.0e-3_rkx
   rcldiff = 1.0e-6_rkx
@@ -449,8 +447,8 @@ program scm_coupled
   epmax_ocn = 0.999_rkx
   epmax_lnd = 0.999_rkx
   grell_closure = 0
-  grell_shallow = .false.
-  grell_clwdet = 0.1_rkx
+  grell_shallow = .true.
+  grell_clwdet = 0.02_rkx
   grell_c0_ocn = 0.004_rkx
   grell_c0_lnd = 0.002_rkx
   grell_entr = 7.0e-5_rkx
@@ -460,18 +458,16 @@ program scm_coupled
   grell_evfact = 0.25_rkx
   grell_tcrit = 258.0_rkx
   grell_c0_shal = 0.001_rkx
-  grell_clwdet_shal = 0.02_rkx
+  grell_clwdet_shal = 0.001_rkx
   grell_entr_shal = 1.0e-3_rkx
   pbl_scheme = 'holtslag'
   atwo = 10.0_rkx
   rstbl = 1.5_rkx
   czero = 5.869_rkx
   nuk = 5.0_rkx
-  kf_wthreshold = 0.02_rkx
   kf_entrate = 0.03_rkx
   kf_convrate = 0.03_rkx
   kf_dpp = 150.0_rkx
-  kf_tkemax = 5.0_rkx
   kf_trigger = 3
   kf_rhtrig = 0.75_rkx
   kf_rad_min = 1000.0_rkx

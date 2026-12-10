@@ -34,14 +34,16 @@ module mod_init
     ibltyp, ichdrdepo, ichecold, ichem, icldfrac, iclimao3, icup, idcsst, &
     idif, ifrest, ifupr, iindirect, ioasiscpl, iocncpl, ipptls, iqc, iqi, &
     iqr, iqs, iqv, &
-    irceideal, irrtm, iseaice, islab_ocean, iwavcpl, lakemod, mo_dzita, nqx, &
+    irceideal, irrtm, iseaice, islab_ocean, iwavcpl, lakemod, lcuforcing, &
+    mo_dzita, nqx, &
     nsplit, rayzd, rcmtimer, rdt, scenario, solcon, stepcount
   use mod_memutil, only : assignpnt
   use mod_mppparam, only : bcast, exchange, grid_collect, grid_distribute, &
     iocpu, italk, ma, psc2psd, reproducible_sumall, subgrid_distribute
   use mod_lm_interface, only : dtbat, initialize_surface_model, lms
   use mod_atm_interface, only : albvl, albvs, aldifl, aldifs, aldirl, aldirs, &
-    atm0, atm1, atm2, atms, ccn, coszrs, drydepflx, dstor, dub, dvb, flw, &
+    atm0, atm1, atm2, atms, ccn, coszrs, cuqpbl, cutpbl, &
+    drydepflx, dstor, dub, dvb, flw, &
     flwd, fsw, heatrt, hstor, kpbl, mddom, mdsub, mo_atm, ptrop, sfracb2d, &
     sfracs2d, sfracv2d, sfs, sinc, solvl, solvld, solvs, solvsd, ssw2da, &
     svegfrac2d, sxlai2d, tmask, wetdepflx, xib, xlb, xpaib, xppb, xpsb, xqb, &
@@ -72,7 +74,8 @@ module mod_init
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
     atm_qx_io, atm_t_io, atm_tke_io, atm_u_io, atm_v_io, atm_w_io, br_io, &
     atm_cfp_io, &
-    cbmf2d_io, cu_avg_ww_io, deltas_io, dstor_io, dtrnof_io, &
+    cbmf2d_io, cu_avg_ww_io, cuqpbl_io, cutpbl_io, deltas_io, dstor_io, &
+    dtrnof_io, &
     emisv_io, eta_io, flw_io, flwd_io, fsw_io, gwet_io, heatrt_io, hfx_io, &
     hi_io, hstor_io, kpbl_io, ldew_io, ldmsk1_io, ldmsk_io, lwdifalb_io, &
     lwdiralb_io, o3prof_io, ps_io, psa_io, psb_io, q2m_io, &
@@ -571,6 +574,10 @@ module mod_init
         if ( any(icup == 4) ) then
           cbmf2d = cbmf2d_io
         end if
+        if ( lcuforcing ) then
+          cutpbl = cutpbl_io
+          cuqpbl = cuqpbl_io
+        end if
         if ( any(icup == 6) .or. any(icup == 5) ) then
           avg_ww = cu_avg_ww_io
         end if
@@ -757,6 +764,10 @@ module mod_init
         call grid_distribute(zpbl_io,zpbl,jci1,jci2,ici1,ici2)
         if ( any(icup == 4) ) then
           call grid_distribute(cbmf2d_io,cbmf2d,jci1,jci2,ici1,ici2)
+        end if
+        if ( lcuforcing ) then
+          call grid_distribute(cutpbl_io,cutpbl,jci1,jci2,ici1,ici2,1,kz)
+          call grid_distribute(cuqpbl_io,cuqpbl,jci1,jci2,ici1,ici2,1,kz)
         end if
         if ( any(icup == 6) .or. any(icup == 5 ) ) then
           call grid_distribute(cu_avg_ww_io,avg_ww,jci1,jci2,ici1,ici2,1,kz)

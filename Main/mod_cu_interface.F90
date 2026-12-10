@@ -25,6 +25,7 @@ module mod_cu_interface
     jout1, jout2, kz, myid, ntr
   use mod_runparams, only : clfrcv, dt, dtcum, dtsec, ichem, icup, icup_lnd, &
     icup_ocn, ipptls, iqc, iqi, iqv, isocean, nqx, pc_physic, icldfrac, &
+    lcuforcing, &
     pc_total, rcmtimer, syncro_cum
   use mod_memutil, only : assignpnt, getmem
   use mod_regcm_types, only : cum_2_mod, mod_2_cum
@@ -60,6 +61,12 @@ module mod_cu_interface
   public :: total_precip_points
   public :: cu_cldfrc
 
+  ! In-cloud water (kg/kg) of the cover of the detrained condensate of
+  ! Grell and Emanuel for the prognostic cloud fraction (Grell: 4 g/kg,
+  ! thinner trade cumulus deck than 1 g/kg in the 3D months)
+  real(rkx), parameter :: qcov_grell = 4.0e-3_rkx
+  real(rkx), parameter :: qcov_emanuel = 1.0e-3_rkx
+
   type(mod_2_cum) :: m2c
   type(cum_2_mod) :: c2m
 
@@ -86,7 +93,8 @@ module mod_cu_interface
   subroutine init_cumulus
     use mod_atm_interface, only : aten, atm1, atm2, atms, ccn, cldfra, &
       cldlwc, convpr, crrate, heatrt, icumbot, icumtop, ktrop, mddom, mo_atm, &
-      pptc, q_detr, qdot, rain_cc, sfs, sptc, zpbl, a_detr, mfcon, cfero
+      pptc, q_detr, qdot, rain_cc, sfs, sptc, zpbl, a_detr, mfcon, cfero, &
+      cutdyn, cuqdyn, cutpbl, cuqpbl
     implicit none
     integer(ik4) :: i, j
     ! Scheme of each point, from the land categories of the domain: the
@@ -147,6 +155,12 @@ module mod_cu_interface
     call assignpnt(ktrop,m2c%ktrop)
     call assignpnt(ccn,m2c%ccn)
     call assignpnt(heatrt,m2c%heatrt)
+    if ( lcuforcing ) then
+      call assignpnt(cutdyn,m2c%tdyn)
+      call assignpnt(cuqdyn,m2c%qdyn)
+      call assignpnt(cutpbl,m2c%tpbl)
+      call assignpnt(cuqpbl,m2c%qpbl)
+    end if
     ! Pass dynamic tendencies as input.
     if ( idynamic == 3 ) then
       call assignpnt(mo_atm%tten,m2c%tten)
@@ -439,8 +453,8 @@ module mod_cu_interface
       ! Prognostic cloud fraction: cover detrained over the step and net
       ! convective mass flux. Tiedtke gives the updraft condensate and
       ! Kain-Fritsch the detrained mass; for Emanuel and Grell the detrained
-      ! condensate is spread on a cover with an assumed in-cloud water of
-      ! 1 g/kg. No source from the other schemes.
+      ! condensate is spread on a cover with an assumed in-cloud water
+      ! (qcov_grell, qcov_emanuel). No source from the other schemes.
       if ( icldfrac == 8 ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           if ( cuscheme(j,i) == 5 ) then
@@ -451,8 +465,12 @@ module mod_cu_interface
             c2m%a_detr(j,i,k) = cu_adetr(j,i,k) * dt
             c2m%mfcon(j,i,k) = d_zero
             c2m%cfero(j,i) = d_one
-          else if ( cuscheme(j,i) == 4 .or. cuscheme(j,i) == 2 ) then
-            c2m%a_detr(j,i,k) = cu_qdetr(j,i,k) * dt / 1.0e-3_rkx
+          else if ( cuscheme(j,i) == 2 ) then
+            c2m%a_detr(j,i,k) = cu_qdetr(j,i,k) * dt / qcov_grell
+            c2m%mfcon(j,i,k) = d_zero
+            c2m%cfero(j,i) = d_one
+          else if ( cuscheme(j,i) == 4 ) then
+            c2m%a_detr(j,i,k) = cu_qdetr(j,i,k) * dt / qcov_emanuel
             c2m%mfcon(j,i,k) = d_zero
             c2m%cfero(j,i) = d_one
           else

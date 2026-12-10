@@ -788,6 +788,10 @@ module mod_regcm_types
     integer(ik4), pointer, contiguous, dimension(:,:) :: ktrop => null( )
     integer(ik4), pointer, contiguous, dimension(:,:) :: &
         ldmsk => null( )   ! mddom
+    ! Forcing tendencies (lcuforcing): dynamics of the step and PBL of the
+    ! previous step
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
+        tdyn => null( ), qdyn => null( ), tpbl => null( ), qpbl => null( )
   end type mod_2_cum
 
   type cum_2_mod

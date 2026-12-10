@@ -75,8 +75,7 @@ module mod_micro_nogtom
   use mod_runparams, only : dt, rdt, dtsec
   use mod_runparams, only : ichem, iaerosol, iindirect, rcrit
   use mod_runparams, only : budget_compute, iautoconv
-  use mod_runparams, only : auto_rate_khair, auto_rate_kessl, &
-                             auto_rate_klepi, rcldiff, rcldiffp
+  use mod_runparams, only : auto_rate_kessl, rcldiff, rcldiffp
   use mod_runparams, only : rkconv, skconv, rcovpmin, rpecons
   use mod_runparams, only : icldfrac
 
@@ -94,7 +93,6 @@ module mod_micro_nogtom
   ! critical autoconversion
   real(rkx), parameter :: rlcritsnow = 4.e-5_rkx
 
-  real(rkx), parameter :: auto_expon_khair = 1.47_rkx
   real(rkx), parameter :: rldcp = d_one/wlhfocp  ! Cp/Lf
   ! 1/autoconversion time scale (s)
   real(rkx), parameter :: autocrit_kessl = 5.e-4_rkx
@@ -1492,23 +1490,13 @@ module mod_micro_nogtom
           rainaut = 0.0_rkx ! Make compiler happy
           if ( ql_incld > d_zero ) then
             select case (iautoconv)
-              case (1) ! Klein & Pincus (2000)
-                ! rate = k*ql**2.3, implicit coefficient k*ql**1.3
-                rainaut = dt*auto_rate_klepi*(ql_incld**(1.3_rkx))
-                qsimp(iqql,iqqv) = d_zero
-                qsimp(iqqr,iqql) = qsimp(iqqr,iqql) + rainaut
-                qsexp(iqqr,iqql) = d_zero
-              case (2) ! Khairoutdinov and Kogan (2000)
-                rainaut = dt*auto_rate_khair*(ql_incld**(auto_expon_khair))
-                qsimp(iqql,iqqv) = d_zero
-                qsimp(iqqr,iqql) = qsimp(iqqr,iqql) + rainaut
-              case (3) ! Kessler(1969)
+              case (1) ! Kessler(1969)
                 ! rate = k*max(ql-qcrit,0), implicit coefficient rate/ql
                 rainaut = dt*auto_rate_kessl * &
                   max(ql_incld-autocrit_kessl,d_zero)/ql_incld
                 qsimp(iqql,iqqv) = d_zero
                 qsimp(iqqr,iqql) = qsimp(iqqr,iqql) + rainaut
-              case (4) ! Sundqvist
+              case (2) ! Sundqvist
                 !alpha1 = min(rkconv*dt,ql_incld)
                 alpha1 = rkconv*dt
                 acrit = xlcrit(j,i)

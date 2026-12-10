@@ -19,9 +19,9 @@ module mod_params
     alarm_in_bdy, alarm_out_atm, alarm_out_che, alarm_out_lak, alarm_out_nwf, &
     alarm_out_opt, alarm_out_rad, alarm_out_sav, alarm_out_shf, &
     alarm_out_srf, alarm_out_sts, alarm_out_sub, allocate_mod_runparams, &
-    alphae, atwo, auto_rate_kessl, auto_rate_khair, auto_rate_klepi, &
+    alphae, atwo, auto_rate_kessl, &
     base_state_ts0, bdydate1, betae, bk, budget_compute, carb_aging_control, &
-    ccm_h2otab, &
+    ccm_h2otab, lcuforcing, &
     chechgact, chemsimtype, chtrname, ckh, cldinhom, cldinhom_ice, clfrcv, &
     coef_ccn, coeffr, coeffs, cpldt, cu, cu_cfmax, czero, damp, detrpen_lnd, &
     detrpen_ocn, diaghf, diaghfs, diffu_hgtf, do_parallel_netcdf_in, &
@@ -48,7 +48,7 @@ module mod_params
     istochastic, itweak, itweak_greenhouse_gases, itweak_solar_irradiance, &
     itweak_sst, itweak_temperature, iwavcpl, iwhitecap, izengrough, &
     k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, kf_rad_max, &
-    kf_rad_min, kf_rhtrig, kf_tkemax, kf_trigger, kf_wthreshold, kfac_deep, &
+    kf_rad_min, kf_rhtrig, kf_trigger, kfac_deep, &
     kfac_shal, lakemod, larcticcorr, lconst2050, lepcld, liqflglw, liqflgsw, &
     lmfcapebl, lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lstand, lsync, minorig, &
@@ -189,7 +189,7 @@ module mod_params
       do_parallel_netcdf_in, do_parallel_netcdf_out
 
     namelist /physicsparam/ pbl_scheme, iboudy, isladvec, iqmsl,    &
-      cumulus_land, cumulus_ocean, ipgf, iemiss, lakemod,           &
+      cumulus_land, cumulus_ocean, lcuforcing, ipgf, iemiss, lakemod, &
       microphysics, idiffu,                                         &
       iocnflux, iocncpl, iwavcpl, icopcpl, izengrough,              &
       ichem, scenario, idcsst, iwhitecap, iseaice,                  &
@@ -218,8 +218,7 @@ module mod_params
       coef_ccn
 
     namelist /microparam/ stats, budget_compute, &
-      iautoconv, auto_rate_khair,                        &
-      auto_rate_kessl, auto_rate_klepi, rkconv, skconv,  &
+      iautoconv, auto_rate_kessl, rkconv, skconv,        &
       rcovpmin, rpecons, rcldiff, rcldiffp
 
     namelist /grellparam/ grell_closure, grell_shallow, grell_clwdet, &
@@ -243,8 +242,8 @@ module mod_params
       lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
       rtaufac, rcapqadv
 
-    namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, kf_tkemax, &
-      kf_convrate, kf_wthreshold, kf_trigger, kf_rhtrig, kf_rad_min,  &
+    namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, &
+      kf_convrate, kf_trigger, kf_rhtrig, kf_rad_min,  &
       kf_rad_max, istochastic
 
     namelist /kfstochastic/ rad_sigma
@@ -378,6 +377,7 @@ module mod_params
     iqmsl = 1
     cumulus_land = 'emanuel'
     cumulus_ocean = 'emanuel'
+    lcuforcing = .true.
     microphysics = 'noto'
     idiffu = 1
     ipgf = 0
@@ -471,14 +471,10 @@ module mod_params
                ! 1 => Tompkins
                ! 2 => Lohmann and Karcher
                ! 3 => Gierens
-    iautoconv = 4 !  Choose the autoconversion paramaterization
-                  ! => 1 Klein & Pincus (2000)
-                  ! => 2 Khairoutdinov and Kogan (2000)
-                  ! => 3 Kessler (1969)
-                  ! => 4 Sundqvist
-    auto_rate_khair = 0.355_rkx
+    iautoconv = 2 !  Choose the autoconversion paramaterization
+                  ! => 1 Kessler (1969)
+                  ! => 2 Sundqvist
     auto_rate_kessl = 1.e-3_rkx
-    auto_rate_klepi = 0.5e-3_rkx
     rkconv = 0.5e-4_rkx ! 1.0/20000.0
     skconv = 1.0e-3_rkx
     rcldiff = 1.0e-6_rkx
@@ -490,8 +486,8 @@ module mod_params
     ! Grell-Freitas-Li scheme, WRF 4.8.1
     !
     grell_closure = 0        ! Deep closure: 0 ensemble mean of the 16
-    grell_shallow = .false.  ! Grell-Freitas-Li shallow convection
-    grell_clwdet = 0.1_rkx   ! Condensate detrainment / mass detrainment
+    grell_shallow = .true.   ! Grell-Freitas-Li shallow convection
+    grell_clwdet = 0.02_rkx  ! Condensate detrainment / mass detrainment
     grell_c0_ocn = 0.004_rkx ! Autoconversion rate (1/m), ocean
     grell_c0_lnd = 0.002_rkx ! Autoconversion rate (1/m), land
     grell_entr = 7.0e-5_rkx  ! Updraft entrainment rate (1/m)
@@ -501,7 +497,7 @@ module mod_params
     grell_evfact = 0.25_rkx  ! Rain evaporation factor
     grell_tcrit = 258.0_rkx  ! Detrained condensate is ice below (K)
     grell_c0_shal = 0.001_rkx      ! Shallow autoconversion rate (1/m)
-    grell_clwdet_shal = 0.02_rkx   ! Shallow condensate detrainment
+    grell_clwdet_shal = 0.001_rkx  ! Shallow condensate detrainment
     grell_entr_shal = 1.0e-3_rkx   ! Shallow entrainment rate (1/m)
     !
     ! emanparam ;
@@ -560,11 +556,9 @@ module mod_params
     ! kfparam ;
     ! Taken from WRF KFeta parametrization
     !
-    kf_wthreshold = 0.02_rkx ! Kain Fritsch vertical velocity threshold
     kf_entrate = 0.03_rkx    ! Kain Fritsch entrainment rate
     kf_convrate = 0.03_rkx   ! Kain Fritsch condensate to rain conversion rate
     kf_dpp = 150.0_rkx    ! Starting height of downdraft above updraft (mb)
-    kf_tkemax = 5.0_rkx   ! Sub-cloud TKE (m2/s2): cap of the TKE of the PBL
                           ! scheme, or value for PBL schemes without TKE
     kf_max_dtcape = 3600.0_rkx ! Consumption time of CAPE high limit
     kf_trigger = 3        ! 1 Kain (2004), 3 plus RH perturbation
@@ -916,6 +910,8 @@ module mod_params
 
       icup(1) = icup_lnd
       icup(2) = icup_ocn
+      ! Only Tiedtke with the MOLOCH core uses the forcing tendencies
+      if ( idynamic /= 3 .or. .not. any(icup == 5) ) lcuforcing = .false.
 
       rewind(ipunit)
       read (ipunit, nml=cldparam, iostat=iretval, err=107)
@@ -939,6 +935,11 @@ module mod_params
         end if
         if ( budget_compute ) then
           write(stdout,*) 'Will check the total enthalpy and moisture'
+        end if
+        if ( iautoconv /= 1 .and. iautoconv /= 2 ) then
+          write(stderr,*) 'iautoconv must be 1 (Kessler) or 2 (Sundqvist): ', &
+            iautoconv
+          call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
         end if
       end if
 
@@ -1005,14 +1006,6 @@ module mod_params
         if ( kf_max_dtcape > 7200.0_rkx ) then
           write(stdout,*) 'Resetting kf_max_dtcape to 7200 s'
           kf_max_dtcape = 7200.0_rkx
-        end if
-        if ( kf_tkemax > 12.0_rkx ) then
-          write(stdout,*) 'Resetting kf_tkemax to 12 m2 s-2'
-          kf_tkemax = 12.0_rkx
-        end if
-        if ( kf_tkemax < 0.5_rkx ) then
-          write(stdout,*) 'Resetting kf_tkemax to 0.5 m2 s-2'
-          kf_tkemax = 0.5_rkx
         end if
         if ( kf_trigger /= 1 .and. kf_trigger /= 3 ) then
           write(stderr,*) 'kf_trigger must be 1 or 3: ', kf_trigger
@@ -1441,6 +1434,7 @@ module mod_params
     call bcast(ibltyp)
     call bcast(icup_lnd)
     call bcast(icup_ocn)
+    call bcast(lcuforcing)
     call bcast(icup)
     call bcast(ipptls)
     call bcast(idiffu)
@@ -1751,9 +1745,7 @@ module mod_params
       call bcast(stats)
       call bcast(budget_compute)
       call bcast(iautoconv)
-      call bcast(auto_rate_khair)
       call bcast(auto_rate_kessl)
-      call bcast(auto_rate_klepi)
       call bcast(rcovpmin)
       call bcast(rpecons)
       call bcast(rkconv)
@@ -1878,12 +1870,10 @@ module mod_params
     end if
 
     if ( any(icup == 6) ) then
-      call bcast(kf_wthreshold)
       call bcast(kf_entrate)
       call bcast(kf_convrate)
       call bcast(kf_dpp)
       call bcast(kf_max_dtcape)
-      call bcast(kf_tkemax)
       call bcast(kf_trigger)
       call bcast(kf_rhtrig)
       call bcast(kf_rad_min)
@@ -2360,6 +2350,8 @@ module mod_params
           trim(scheme_name('cumulus',icup_lnd))
         write(stdout,'(a,a)') '  Ocean cumulus conv. scheme  : ', &
           trim(scheme_name('cumulus',icup_ocn))
+        write(stdout,'(a,l2)') '  Cumulus forcing tendencies  : ', &
+          lcuforcing
       end if
       write(stdout,'(a,a)') '  Microphysics scheme         : ', &
         trim(scheme_name('microphysics',ipptls))
@@ -2835,12 +2827,8 @@ module mod_params
           '  Budget check                      : ', budget_compute
         write(stdout,'(a,i11)') &
           '  Autoconversion scheme             : ', iautoconv
-        write(stdout,'(a,f11.6)') &
-          '  Autoconversion rate Khairoutdinov : ', auto_rate_khair
         write(stdout,'(a,es11.4)') &
           '  Autoconversion rate Kessler       : ', auto_rate_kessl
-        write(stdout,'(a,es11.4)') &
-          '  Autoconversion rate Klepi         : ', auto_rate_klepi
         write(stdout,'(a,es11.4)') &
           '  Liquid autoconversion (rkconv)    : ', rkconv
         write(stdout,'(a,es11.4)') &
@@ -3027,8 +3015,6 @@ module mod_params
       if ( myid == italk ) then
         write(stdout,*) 'Kain Fritsch scheme used.'
         write(stdout,'(a,f11.6)') &
-          '  Vertical velocity threshold : ', kf_wthreshold
-        write(stdout,'(a,f11.6)') &
           '  Entrainment rate            : ', kf_entrate
         write(stdout,'(a,f11.6)') &
           '  Conversion rate             : ', kf_convrate
@@ -3036,8 +3022,6 @@ module mod_params
           '  Updraft start elevation     : ', kf_dpp
         write(stdout,'(a,f11.6)') &
           '  CAPE removal time max.      : ', kf_max_dtcape
-        write(stdout,'(a,f11.6)') &
-          '  TKE in sub cloud layer      : ', kf_tkemax
         write(stdout,'(a,i11)') &
           '  Trigger function            : ', kf_trigger
         write(stdout,'(a,f11.6)') &

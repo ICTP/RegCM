@@ -32,6 +32,7 @@ module mod_output
     dsigma, dtsrf, dx, iaerosol, ibltyp, ichdrdepo, ichem, icldfrac, &
     iclimao3, icosp, &
     icup, idate2, idcsst, idiag, iindirect, ioasiscpl, iocncpl, ipptls, iqc, &
+    lcuforcing, &
     iqg, iqh, iqi, iqlst, iqr, iqs, iqv, irrtm, iseaice, islab_ocean, &
     iwavcpl, lakemod, nqx, nsplit, rcmtimer, rhmax, rhmin, rnrad_for_optfrq, &
     rnrad_for_radfrq, rnsrf_for_day, rnsrf_for_lakfrq, rnsrf_for_srffrq, &
@@ -91,7 +92,7 @@ module mod_output
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
   use mod_projections, only : anyprojparams, regcm_projection
-  use mod_atm_interface, only : atm0, atm1, atm2, atms, ccn, &
+  use mod_atm_interface, only : atm0, atm1, atm2, atms, ccn, cuqpbl, cutpbl, &
     drydepflx, dstor, flw, flwd, fsw, heatrt, hstor, kpbl, mddom, mdsub, &
     mo_atm, omega, q_detr, qdiag, rain_cc, rain_ls, sfracb2d, sfracs2d, sfs, &
     sinc, solvl, solvld, solvs, solvsd, ssw2da, svegfrac2d, sxlai2d, tdiag, &
@@ -122,7 +123,8 @@ module mod_output
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
     atm_qx_io, atm_t_io, atm_tke_io, atm_u_io, atm_v_io, atm_w_io, br_io, &
     atm_cfp_io, &
-    cbmf2d_io, cu_avg_ww_io, deltas_io, dstor_io, dtrnof_io, &
+    cbmf2d_io, cu_avg_ww_io, cuqpbl_io, cutpbl_io, deltas_io, dstor_io, &
+    dtrnof_io, &
     emisv_io, eta_io, flw_io, flwd_io, fsw_io, gwet_io, heatrt_io, hfx_io, &
     hi_io, hstor_io, kpbl_io, ldew_io, ldmsk1_io, ldmsk_io, lwdifalb_io, &
     lwdiralb_io, o3prof_io, ps_io, psa_io, psb_io, q2m_io, &
@@ -1905,6 +1907,10 @@ module mod_output
           if ( any(icup == 4) ) then
             cbmf2d_io = cbmf2d
           end if
+          if ( lcuforcing ) then
+            cutpbl_io = cutpbl
+            cuqpbl_io = cuqpbl
+          end if
           if ( any(icup == 6) .or. any(icup == 5) ) then
             cu_avg_ww_io = avg_ww
           end if
@@ -2085,6 +2091,10 @@ module mod_output
           call grid_collect(zpbl,zpbl_io,jci1,jci2,ici1,ici2)
           if ( any(icup == 4) ) then
             call grid_collect(cbmf2d,cbmf2d_io,jci1,jci2,ici1,ici2)
+          end if
+          if ( lcuforcing ) then
+            call grid_collect(cutpbl,cutpbl_io,jci1,jci2,ici1,ici2,1,kz)
+            call grid_collect(cuqpbl,cuqpbl_io,jci1,jci2,ici1,ici2,1,kz)
           end if
           if ( any(icup == 6) .or. any(icup == 5) ) then
             call grid_collect(avg_ww,cu_avg_ww_io,jci1,jci2,ici1,ici2,1,kz)

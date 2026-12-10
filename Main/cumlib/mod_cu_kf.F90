@@ -34,7 +34,7 @@ module mod_cu_kf
   use mod_runparams, only : dx, dxsq, ipptls, ibltyp, dt
   use mod_runparams, only : iqv, iqr, iqi, iqs, iqc
   use mod_runparams, only : kf_entrate, kf_convrate, kf_dpp, kf_max_dtcape
-  use mod_runparams, only : kf_tkemax, kf_wthreshold, kf_rhtrig
+  use mod_runparams, only : kf_rhtrig
   use mod_runparams, only : kf_rad_min, kf_rad_max, kf_trigger
   use mod_runparams, only : k2_const, kfac_shal, kfac_deep, iconvcf
   use mod_runparams, only : istochastic, rad_sigma
@@ -58,6 +58,13 @@ module mod_cu_kf
   !
   !             Graziano Giuliani
   !
+  !
+  ! Sub-cloud TKE (m2/s2) of the shallow closure: cap of the TKE of the
+  ! PBL, or the value with a PBL without TKE (2.5 overclouds the trades,
+  ! the response saturates above 5)
+  real(rkx), parameter :: kf_tkemax = 5.0_rkx
+  ! Vertical velocity threshold of the trigger (m/s), Kain (2004)
+  real(rkx), parameter :: kf_wthreshold = 0.02_rkx
   !
   public :: allocate_mod_cu_kf, kfdrv, kf_lutab
   !

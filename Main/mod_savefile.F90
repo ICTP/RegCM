@@ -30,7 +30,8 @@ module mod_savefile
   use mod_runparams, only : declin, do_parallel_save, do_restore_sst, &
     iaerosol, ibltyp, ichdrdepo, ichecold, ichem, icldfrac, iclimao3, &
     icup, idcsst, ifupr, iindirect, ioasiscpl, iocncpl, ipptls, irrtm, &
-    iseaice, islab_ocean, iwavcpl, lakemod, nqx, nsplit, rcmtimer, solcon, &
+    iseaice, islab_ocean, iwavcpl, lakemod, lcuforcing, nqx, nsplit, &
+    rcmtimer, solcon, &
     stepcount
   use mod_mpmessage, only : fatal
   use mod_mppparam, only : get_cartcomm, iocpu, ncout_mpi_info
@@ -207,6 +208,8 @@ module mod_savefile
   real(rkx), public, pointer, contiguous, dimension(:,:) :: zpbl_io => null( )
 
   real(rkx), public, pointer, contiguous, dimension(:,:) :: cbmf2d_io => null( )
+  real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
+      cutpbl_io => null( ), cuqpbl_io => null( )
 
 
   real(rk8), public, pointer, contiguous, dimension(:,:,:) :: &
@@ -381,6 +384,10 @@ module mod_savefile
       if ( any(icup == 4) ) then
         call getmem(cbmf2d_io,jci1,jci2,ici1,ici2,'cbmf2d_io')
       end if
+      if ( lcuforcing ) then
+        call getmem(cutpbl_io,jci1,jci2,ici1,ici2,1,kz,'cutpbl_io')
+        call getmem(cuqpbl_io,jci1,jci2,ici1,ici2,1,kz,'cuqpbl_io')
+      end if
 
       if ( idynamic == 1 ) then
         call getmem(dstor_io,jde1,jde2,ide1,ide2,1,nsplit,'dstor_io')
@@ -553,6 +560,12 @@ module mod_savefile
         if ( any(icup == 4) ) then
           call getmem(cbmf2d_io,jcross1,jcross2,icross1,icross2,'cbmf2d_io')
         end if
+        if ( lcuforcing ) then
+          call getmem(cutpbl_io,jcross1,jcross2, &
+                        icross1,icross2,1,kz,'cutpbl_io')
+          call getmem(cuqpbl_io,jcross1,jcross2, &
+                        icross1,icross2,1,kz,'cuqpbl_io')
+        end if
 
         if ( idynamic == 1 ) then
           call getmem(dstor_io,jdot1,jdot2,idot1,idot2,1,nsplit,'dstor_io')
@@ -684,6 +697,10 @@ module mod_savefile
     end if
     if ( any(icup == 4) ) then
       call mygetvar(ncid,'cbmf2d',cbmf2d_io)
+    end if
+    if ( lcuforcing ) then
+      call mygetvar(ncid,'cutpbl',cutpbl_io)
+      call mygetvar(ncid,'cuqpbl',cuqpbl_io)
     end if
     if ( any(icup == 6) .or. any(icup == 5) ) then
       call mygetvar(ncid,'cu_avg_ww',cu_avg_ww_io)
@@ -947,6 +964,10 @@ module mod_savefile
     if ( any(icup == 4) ) then
       call savedefvar(ncid,'cbmf2d',regcm_vartype,wrkdim,1,2,varids,ivcc)
     end if
+    if ( lcuforcing ) then
+      call savedefvar(ncid,'cutpbl',regcm_vartype,wrkdim,1,3,varids,ivcc)
+      call savedefvar(ncid,'cuqpbl',regcm_vartype,wrkdim,1,3,varids,ivcc)
+    end if
     if ( irrtm == 0 ) then
       ! Inputs of the last absorptivity/emissivity update, real(rk8) in
       ! every precision build: the tables are rebuilt from them.
@@ -1179,6 +1200,10 @@ module mod_savefile
     end if
     if ( any(icup == 4) ) then
       call myputvar(ncid,'cbmf2d',cbmf2d_io,varids,ivcc)
+    end if
+    if ( lcuforcing ) then
+      call myputvar(ncid,'cutpbl',cutpbl_io,varids,ivcc)
+      call myputvar(ncid,'cuqpbl',cuqpbl_io,varids,ivcc)
     end if
     if ( irrtm == 0 ) then
       call myputvar(ncid,'absemin',absemin_io,varids,ivcc)

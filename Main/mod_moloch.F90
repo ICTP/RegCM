@@ -31,6 +31,7 @@ module mod_moloch
     dx, ffilt, &
     ibltyp, ichcumtra, ichdiag, ichem, icldfrac, iclimaaer, iclimao3, icup, &
     idiag, ipptls, iqc, iqfrst, iqi, iqr, iqs, iqv, irceideal, islab_ocean, &
+    lcuforcing, &
     mo_dzita, moloch_do_test_1, moloch_do_test_2, nqx, qxcheckval, qxzeroval, &
     rcmtimer, rdt, rdx, scenario, syncro_cum, syncro_emi, syncro_rad, &
     syncro_rep, syncro_srf, xslabtime, zita, zitah
@@ -43,6 +44,7 @@ module mod_moloch
 #endif
   use mod_memutil, only : assignpnt, getmem
   use mod_atm_interface, only : ba_cr, ba_ud, ba_vd, cldfra, cldlwc, coszrs, &
+    cuqdyn, cuqpbl, cutdyn, cutpbl, &
     dub, dvb, heatrt, mddom, mo_atm, qdiag, sfs, tdiag, xib, xlb, xqb, &
     xtb, xwwb
   use mod_che_interface, only : cadvhdiag, cbdydiag, cconvdiag, convcldfra, &
@@ -1257,6 +1259,12 @@ module mod_moloch
         qen0(j,i,k) = qv(j,i,k)
       end do
     end if
+    if ( lcuforcing ) then
+      do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+        cutdyn(j,i,k) = t(j,i,k)
+        cuqdyn(j,i,k) = qv(j,i,k)
+      end do
+    end if
     if ( ichem == 1 ) then
       if ( ichdiag > 0 ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz, n = 1:ntr )
@@ -1296,6 +1304,14 @@ module mod_moloch
       do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
         tdiag%adh(j,i,k) = (t(j,i,k) - ten0(j,i,k)) * rdt
         qdiag%adh(j,i,k) = (qv(j,i,k) - qen0(j,i,k)) * rdt
+      end do
+    end if
+    if ( lcuforcing ) then
+      ! Dynamics tendency of the step for the cumulus scheme, in units of
+      ! the physics tendency (the temperature change is tten * cp/cv)
+      do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+        cutdyn(j,i,k) = (t(j,i,k) - cutdyn(j,i,k)) * rdt / cpovcv
+        cuqdyn(j,i,k) = (qv(j,i,k) - cuqdyn(j,i,k)) * rdt
       end do
     end if
     if ( ichem == 1 ) then
@@ -1526,9 +1542,22 @@ module mod_moloch
             chiten0(j,i,k,n) = chiten(j,i,k,n)
           end do
         end if
+        if ( lcuforcing ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+            cutpbl(j,i,k) = tten(j,i,k)
+            cuqpbl(j,i,k) = qvten(j,i,k)
+          end do
+        end if
         !@acc call nvtxStartRange("pblscheme")
         call pblscheme
         !@acc call nvtxEndRange
+        if ( lcuforcing ) then
+          ! PBL tendency, the cumulus forcing of the next step
+          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+            cutpbl(j,i,k) = tten(j,i,k) - cutpbl(j,i,k)
+            cuqpbl(j,i,k) = qvten(j,i,k) - cuqpbl(j,i,k)
+          end do
+        end if
         if ( idiag > 0 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
             tdiag%tbl(j,i,k) = (tten(j,i,k) - ten0(j,i,k)) * cpovcv

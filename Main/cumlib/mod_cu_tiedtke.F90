@@ -33,7 +33,7 @@ module mod_cu_tiedtke
 #endif
   use mod_runparams, only : iqc, iqv, iqi, dx, ichem, iaerosol, &
          iindirect, ipptls, ichcumtra, rcmtimer, icup, dtcum, io3
-  use mod_runparams, only : icldfrac
+  use mod_runparams, only : icldfrac, lcuforcing
   use mod_runparams, only : k2_const, kfac_deep, kfac_shal, iconvcf
   use mod_runparams, only : rcrit
   use mod_runparams, only : entrdd, entshalp, entrpen_lnd, entrpen_ocn
@@ -114,6 +114,8 @@ module mod_cu_tiedtke
         pmflxr, pccn, zcvrout
   real(rkx), pointer, contiguous, dimension(:) :: prsfc, pssfc, &
         ptopmax, xphfx, xpqfx, xpzpbl, xpust
+  ! Forcing tendencies of the other processes (lcuforcing)
+  real(rkx), pointer, contiguous, dimension(:,:) :: xtext, xqext
   real(rkx), pointer, contiguous, dimension(:,:) :: ptte, pvom, pvol, pqte, &
         pxlte, pverv, pmfu, xpg, xpgh, plu, pwu, pmfd
   integer(ik4), pointer, contiguous, dimension(:) :: kctop, kcbot
@@ -173,6 +175,8 @@ module mod_cu_tiedtke
       end do
     end do
     call getmem(ptte,1,nipoi,1,kz,'mod_cu_tiedtke:ptte')
+    call getmem(xtext,1,nipoi,1,kz,'mod_cu_tiedtke:xtext')
+    call getmem(xqext,1,nipoi,1,kz,'mod_cu_tiedtke:xqext')
     call getmem(pvom,1,nipoi,1,kz,'mod_cu_tiedtke:pvom')
     call getmem(pvol,1,nipoi,1,kz,'mod_cu_tiedtke:pvol')
     call getmem(pqte,1,nipoi,1,kz,'mod_cu_tiedtke:pqte')
@@ -310,12 +314,32 @@ module mod_cu_tiedtke
       pqtec(ii,k) = d_zero ! detrained humidity tendency
       ! pressure top limit for convection: the level above tropopause
     end do
+    ! Forcing of the other processes (MOLOCH only): the dynamics of the
+    ! step, the radiative heating and the PBL tendencies of the previous
+    ! step. The surface fluxes then enter through the PBL tendencies and
+    ! not through the sub cloud flux convergence of the shallow closure.
+    if ( lcuforcing ) then
+      do concurrent ( ii = 1:nipoi, k = 1:kz )
+        i = imap(ii)
+        j = jmap(ii)
+        xtext(ii,k) = m2c%tdyn(j,i,k) + m2c%heatrt(j,i,k) + m2c%tpbl(j,i,k)
+        xqext(ii,k) = m2c%qdyn(j,i,k) + m2c%qpbl(j,i,k)
+      end do
+    else
+      do concurrent ( ii = 1:nipoi, k = 1:kz )
+        xtext(ii,k) = d_zero
+        xqext(ii,k) = d_zero
+      end do
+    end if
     do concurrent ( ii = 1:nipoi, k = 1:kz )
       i = imap(ii)
       j = jmap(ii)
       if ( idynamic == 3 ) then
-        ptte(ii,k)  = m2c%tten(j,i,k)
-        pqte(ii,k)  = m2c%qxten(j,i,k,iqv)
+        ptte(ii,k)  = m2c%tten(j,i,k) + xtext(ii,k)
+        pqte(ii,k)  = m2c%qxten(j,i,k,iqv) + xqext(ii,k)
+        ! The state stays the current one: ztp1 = ptm1 + dtc*ptte
+        ptm1(ii,k) = ptm1(ii,k) - dtc*xtext(ii,k)
+        pqm1(ii,k) = max(1.0e-10_rkx,pqm1(ii,k) - dtc*xqext(ii,k))
         pxlte(ii,k) = m2c%qxten(j,i,k,iqc)
         pxim1(ii,k) = m2c%qxas(j,i,k,iqi)      ! cloud ice water
         pxite(ii,k) = m2c%qxten(j,i,k,iqi)
@@ -392,10 +416,10 @@ module mod_cu_tiedtke
         if ( ktype(ii) > 0 ) then
           i = imap(ii)
           j = jmap(ii)
-          cu_tten(j,i,k) = ptte(ii,k) - m2c%tten(j,i,k)
+          cu_tten(j,i,k) = ptte(ii,k) - m2c%tten(j,i,k) - xtext(ii,k)
           ! Tendency in specific humidity to mixing ratio tendency.
           cu_qten(j,i,k,iqv) = pqte(ii,k)/(d_one-pqm1(ii,k))**2 - &
-                               m2c%qxten(j,i,k,iqv)
+                               m2c%qxten(j,i,k,iqv) - xqext(ii,k)
         end if
       end do
     else
@@ -1637,11 +1661,12 @@ module mod_cu_tiedtke
             (wlhv*tenq(n,k)+cpd*tent(n,k))*(pf(n,k+1)-pf(n,k))
         end if
       end do
-      ! The input tendencies do not include the PBL: cumulus is the
-      ! first physics call. Add the convergence in the sub cloud layer
-      ! of the turbulent fluxes (positive downward) built by cucall from
-      ! the surface fluxes, i.e. the vertical diffusion term of the IFS.
-      if ( ldcum(n) ) then
+      ! Without lcuforcing the input tendencies do not include the PBL:
+      ! cumulus is the first physics call. Add the convergence in the sub
+      ! cloud layer of the turbulent fluxes (positive downward) built by
+      ! cucall from the surface fluxes, i.e. the vertical diffusion term
+      ! of the IFS. With lcuforcing the PBL tendencies are in tent, tenq.
+      if ( ldcum(n) .and. .not. lcuforcing ) then
         k = kcbot(n)
         dhpbl(n) = dhpbl(n) + egrav * &
           (wlhv*(qhfl(n,k)-qhfl(n,ksrc(n)+1)) + &

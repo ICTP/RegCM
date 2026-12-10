@@ -33,7 +33,7 @@ module mod_ncout
     pmip4_experiment, pmip4_grid, pmip4_model, pmip4_variant, prestr, pthsep, &
     ssttyp
   use mod_runparams, only : adyndif, alphae, atwo, auto_rate_kessl, &
-    auto_rate_khair, auto_rate_klepi, base_state_ts0, betae, budget_compute, &
+    base_state_ts0, betae, budget_compute, &
     carb_aging_control, chechgact, &
     chemsimtype, chtrname, ckh, clfrcv, coef_ccn, coeffr, coeffs, &
     cpldt, cu, czero, damp, detrpen_lnd, detrpen_ocn, diffu_hgtf, &
@@ -58,7 +58,7 @@ module mod_ncout
     itweak_solar_irradiance, itweak_sst, itweak_temperature, &
     iwavcpl, iwhitecap, izengrough, k2_const, kf_convrate, kf_dpp, &
     kf_entrate, kf_max_dtcape, kf_rad_max, kf_rad_min, kf_rhtrig, &
-    kf_tkemax, kf_trigger, kf_wthreshold, kfac_deep, kfac_shal, lakemod, &
+    kf_trigger, kfac_deep, kfac_shal, lakemod, lcuforcing, &
     larcticcorr, &
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, lmoistn2, &
@@ -3655,6 +3655,8 @@ module mod_ncout
         call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_real8('convection_time_step_in_seconds',dtcum))
         call outstream_addatt(outstream(i)%ncout(j), &
+          ncattribute_logical('cumulus_forcing_tendencies',lcuforcing))
+        call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_real8('radiation_scheme_time_step_in_seconds',dtrad))
         call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_real8('absorption_emission_time_step_in_seconds',dtabem))
@@ -3873,11 +3875,7 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_integer('micro_autoconversion_option',iautoconv))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('micro_autoconv_khair',auto_rate_khair))
-          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_autoconv_kessl',auto_rate_kessl))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('micro_autoconv_klepi',auto_rate_klepi))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_autoconv_timescale_sund',rkconv))
           call outstream_addatt(outstream(i)%ncout(j), &
@@ -4040,8 +4038,6 @@ module mod_ncout
         end if
         if ( any(icup == 6) ) then
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('kf_w_threshold',kf_wthreshold))
-          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('kf_entrainment_rate',kf_entrate))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('kf_conversion_rate',kf_convrate))
@@ -4049,8 +4045,6 @@ module mod_ncout
             ncattribute_real8('kf_downdraft_start_dp',kf_dpp))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('kf_CAPE_consumption_time_max',kf_max_dtcape))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('kf_TKE_subcloud',kf_tkemax))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_integer('kf_trigger',kf_trigger))
           call outstream_addatt(outstream(i)%ncout(j), &

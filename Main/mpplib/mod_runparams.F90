@@ -127,6 +127,9 @@ module mod_runparams
   real(rkx), public :: lrcemip_noise_level
   ! Cumulus scheme index
   integer(ik4), public :: icup_lnd
+  ! Tiedtke input tendencies: dynamics, radiation and the PBL tendencies
+  ! of the previous step (MOLOCH core only)
+  logical, public :: lcuforcing = .false.
   integer(ik4), public :: icup_ocn
   integer(ik4), dimension(2), public :: icup
   ! Boundary layer index
@@ -364,8 +367,6 @@ module mod_runparams
   real(rkx), public :: kf_convrate
   real(rkx), public :: kf_dpp
   real(rkx), public :: kf_max_dtcape
-  real(rkx), public :: kf_tkemax
-  real(rkx), public :: kf_wthreshold
   ! Trigger function: 1 Kain (2004), 3 plus relative humidity perturbation
   integer(ik4), public :: kf_trigger
   ! Relative humidity at the LCL above which the trigger gets a
@@ -503,9 +504,7 @@ module mod_runparams
   ! Choose the autoconversion paramaterization
   integer(ik4), public :: iautoconv
   ! autoconversion values
-  real(rkx), public :: auto_rate_khair
   real(rkx), public :: auto_rate_kessl
-  real(rkx), public :: auto_rate_klepi
   real(rkx), public :: rkconv
   real(rkx), public :: skconv
   real(rkx), public :: rcldiff

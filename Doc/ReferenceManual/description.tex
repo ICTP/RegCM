@@ -2009,9 +2009,9 @@ where $NA$ is the rate of change of $ABE$ per unit $m_b$. By default the
 mass flux is the mean of the sixteen members of the ensemble; the
 \texttt{grell\_closure} namelist parameter selects a single one. The mass
 flux is reduced as the grid spacing becomes small compared to the size
-of the convective updrafts, following \cite{Grell_14}. An optional
-shallow convection scheme (\texttt{grell\_shallow}), active also where the deep
-one is not, has its mass flux set by the convective velocity scale of
+of the convective updrafts, following \cite{Grell_14}. The shallow
+convection scheme (\texttt{grell\_shallow}, on by default), active also
+where the deep one is not, has its mass flux set by the convective velocity scale of
 the surface fluxes \citep{Grant_01} (the boundary layer forcing closure of
 the original scheme needs the boundary layer tendency of the step, which
 is computed after the cumulus scheme).\\
@@ -2181,10 +2181,12 @@ M_b = \frac{\displaystyle\int_{p_b}^{p_s}
 where the numerator is the convergence of moist static energy below cloud
 base $p_b$ and the denominator the excess of the updraft over the
 environment at cloud base. In the IFS the tendencies include those of the
-vertical diffusion, while RegCM calls the cumulus scheme before the PBL
-scheme. The convergence of the turbulent fluxes of
+vertical diffusion. RegCM calls the cumulus scheme before the PBL scheme:
+with the MOLOCH core and \verb=lcuforcing= (default) the input tendencies
+include the PBL tendencies of the previous step (see below). Otherwise the
+convergence of the turbulent fluxes of
 Eq.~\ref{eqn_model:TIEDfluxprof} between the surface and cloud base is
-therefore added to the numerator. For a parcel departing more than 60~hPa
+added to the numerator. For a parcel departing more than 60~hPa
 above the surface (a first guess deep cloud that ends shallow) the
 sub-cloud layer is its source layer, between the departure level and cloud
 base, which receives no surface flux. Where the numerator is not positive
@@ -2249,10 +2251,37 @@ if $\bar{r} \le 0.94$, otherwise $CAPE' = \max(0.05\,CAPE, CAPE -
 \max(\Delta_{bl},-2\,CAPE_w))$; $CAPE'$ is at most 5000~J/kg. $\Phi_t$,
 $\Phi_b$, $p_t$, $p_b$ are the geopotential and pressure at cloud top and
 base, $p_{60}$ the pressure of the first level below 60 hPa: the last factor takes the moisture term from the pressure units of
-the IFS to J/kg. The input tendencies are the ones computed before the
-cumulus scheme, which in the model do not include the dynamics; the single
-column test (\verb=Testing/scm=, \verb=lcuforc=) passes the large scale
-forcing.
+the IFS to J/kg.
+
+The input tendencies $(\partial T/\partial t)_{in}$, $(\partial
+q/\partial t)_{in}$ of the closures are those of the processes the scheme
+would see in the IFS, where convection follows the dynamics, the radiation
+and the vertical diffusion. In RegCM the cumulus scheme is the first
+physics call of the step, so that with the MOLOCH core and
+\verb=lcuforcing= (default) the scheme gets
+
+\begin{eqnarray}
+\left(\frac{\partial T}{\partial t}\right)_{in} &=&
+  \frac{c_v}{c_p}\frac{T^{dyn}-T^{n}}{\Delta t} + Q_{rad} +
+  \left(\frac{\partial T}{\partial t}\right)_{pbl}^{n-1} \nonumber \\
+\left(\frac{\partial q}{\partial t}\right)_{in} &=&
+  \frac{q^{dyn}-q^{n}}{\Delta t} +
+  \left(\frac{\partial q}{\partial t}\right)_{pbl}^{n-1}
+\label{eqn_model:TIEDforcing}
+\end{eqnarray}
+
+the change of the dynamical core over the step (in units of the physics
+heating, which MOLOCH applies at constant volume), the last radiative
+heating rate and the PBL tendencies of the previous step (kept in the
+restart file). The state seen by the scheme is the current one, the
+tendencies only drive the closures and are removed from the convective
+tendencies returned to the model. The surface fluxes then reach the
+shallow closure through the PBL tendencies, and the sub-cloud convergence
+of the turbulent fluxes is not added. Without \verb=lcuforcing=, and with
+the hydrostatic and MM5 non-hydrostatic cores, the input tendencies are
+zero. The single column test
+(\verb=Testing/scm=, \verb=lcuforc=) passes the large scale forcing of
+the previous step.
 
 The scheme produces temperature and moisture tendencies from the vertical
 divergence of the mass-flux profiles, and generates separate liquid and ice
@@ -2542,7 +2571,7 @@ where the term $A$ sums
 the step divided by the updraft condensate of the level below (Tiedtke), or
 the mass detrained by the updraft over the step per unit mass of the layer
 (Kain-Fritsch; for Emanuel and Grell an updraft condensate of
-1\,g\,kg$^{-1}$ is assumed), times
+1 and 4\,g\,kg$^{-1}$ is assumed), times
 $1 + (f_d-1)(1-\alpha)$ with $\alpha$ the liquid fraction of the detrained
 condensate and $f_d = 2$: the detrained ice spreads in anvils over a larger
 area than the updraft ratio gives, a value set on the MODIS ice cloud

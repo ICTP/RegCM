@@ -714,6 +714,14 @@ cumulus schemes and the SUBEX microphysics are no longer available.
                         !                     Kain (2004)
                         ! The Kuo and Betts-Miller schemes are no longer
                         ! available (source in Main/historical).
+ lcuforcing = .true.,   ! Tiedtke with the MOLOCH core: the input
+                        ! tendencies of the scheme are those of the
+                        ! dynamics of the step, of the radiation and of the
+                        ! PBL of the previous step (the closures see the
+                        ! large scale and boundary layer forcing). With
+                        ! .false. the scheme sees no forcing tendency and
+                        ! the shallow closure takes the surface fluxes.
+                        ! Ignored with the other cores and schemes.
  microphysics = 'noto', ! Microphysics scheme
                         !   'none' => No microphysics (cloud water, ice,
                         !             rain and snow carried, without
@@ -1074,15 +1082,11 @@ This namelist controls the NoTo microphysics scheme
  &microparam
  stats = .false.,           ! Produce debug variables in output files
  budget_compute = .false.,  ! Verify enthalpy and moisture conservation
- iautoconv = 4,             !  Choose the autoconversion paramaterization
-                            ! => 1 Klein & Pincus (2000)
-                            ! => 2 Khairoutdinov and Kogan (2000)
-                            ! => 3 Kessler (1969)
-                            ! => 4 Sundqvist
- auto_rate_khair = 0.355,   ! Autoconversion coefficient for kautoconv=2
- auto_rate_kessl = 1.e-3,   ! Autoconversion coefficient for kautoconv=3
- auto_rate_klepi = 0.5e-3,  ! Autoconversion coefficient for kautoconv=1
- rkconv = 0.5e-4,           ! Autoconversion coefficient for kautoconv=4
+ iautoconv = 2,             !  Choose the autoconversion paramaterization
+                            ! => 1 Kessler (1969)
+                            ! => 2 Sundqvist
+ auto_rate_kessl = 1.e-3,   ! Autoconversion coefficient for iautoconv=1
+ rkconv = 0.5e-4,           ! Autoconversion coefficient for iautoconv=2
  skconv = 1.0e-3,           ! Autoconversion coefficient for snow
  rcldiff = 1.0e-6,          ! Diffusion coefficient for evaporation
  rcldiffp = 6.0e-6,         ! Turbulent erosion coefficient (1/s) of the ice
@@ -1109,8 +1113,8 @@ to \verb='grell'=, \verb='emanuel'=, \verb='tiedtke'= or
                          !   4-6,14 => Brown: low level omega
                          !   7-9,15 => Krishnamurti: moisture convergence
                          !   10-13  => Fritsch-Chappell: CAPE removal
- grell_shallow = .false., ! Shallow convection with the Grell scheme
- grell_clwdet = 0.1,      ! Condensate detrainment of deep updrafts,
+ grell_shallow = .true.,  ! Shallow convection with the Grell scheme
+ grell_clwdet = 0.02,     ! Condensate detrainment of deep updrafts,
                           ! times the updraft mass detrainment
  grell_c0_ocn = 0.004,    ! Deep autoconversion rate (1/m), ocean
  grell_c0_lnd = 0.002,    ! Deep autoconversion rate (1/m), land
@@ -1121,7 +1125,7 @@ to \verb='grell'=, \verb='emanuel'=, \verb='tiedtke'= or
  grell_evfact = 0.25,     ! Rain evaporation factor
  grell_tcrit = 258.0,     ! Detrained condensate is ice below (K)
  grell_c0_shal = 0.001,   ! Shallow autoconversion rate (1/m)
- grell_clwdet_shal = 0.02, ! Shallow condensate detrainment
+ grell_clwdet_shal = 0.001, ! Shallow condensate detrainment
  grell_entr_shal = 1.0e-3, ! Shallow updraft entrainment rate (1/m)
  /
 
@@ -1195,10 +1199,7 @@ to \verb='grell'=, \verb='emanuel'=, \verb='tiedtke'= or
                          ! kf_entrate / updraft radius
  kf_convrate = 0.03,     ! Condensate to rain conversion rate
  kf_dpp     = 150.0,     ! Start elevation for downdraft above cloud base (mb)
- kf_tkemax = 5.0,        ! Sub-cloud TKE (m2/s2) of the shallow closure: cap
-                         ! of the PBL TKE, or value for PBL without TKE
  kf_max_dtcape = 3600.0, ! Consumption time of CAPE high limit (low 1800 s)
- kf_wthreshold = 0.02,   ! Vertical wind threshold in m/s
  kf_trigger = 3,         ! Trigger function: 1 => Kain (2004), vertical
                          ! velocity at the LCL; 3 => also a temperature
                          ! perturbation from the LCL relative humidity
@@ -1221,10 +1222,14 @@ schemes only the relevant (Ocean or Land) control values are used.
 \item The Grell scheme is the Grell-Freitas-Li scheme of WRF. By default
 its cloud base mass flux is the mean of an ensemble of sixteen closures,
 and \verb=grell_closure= selects a single one. Its shallow convection is
-off by default and is switched on with \verb=grell_shallow = .true.=.
+on by default (\verb=grell_shallow=).
 The condensate detrained by the updrafts goes to the cloud water and
-cloud ice of the microphysics; \verb=grell_clwdet= scales the condensate
-detrained along the deep updraft with its mass detrainment.
+cloud ice of the microphysics; \verb=grell_clwdet= and
+\verb=grell_clwdet_shal= scale the condensate detrained along the deep
+and shallow updrafts with their mass detrainment. A larger
+\verb=grell_clwdet_shal= thickens the trade cumulus deck: the default
+0.001 keeps it close to the observed cover, 0.02 overclouds the trades
+several times.
 \item With \verb=lmfcapebl = .true.= (the default) the Tiedtke deep
 convection closure removes from CAPE the part produced by the boundary layer heating, as in the
 ECMWF IFS \citep{Bechtold_14}. It acts only on convection starting in the

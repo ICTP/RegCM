@@ -30,7 +30,8 @@ module mod_atm_interface
   use mod_constants, only : d_1000, d_half, d_rfour, egrav, rkx
   use mod_runparams, only : iaerosol, ibltyp, ichem, icldfrac, &
     iclimaaer, icup, idiag, idiffu, iindirect, iocncpl, ipptls, isladvec, &
-    iwavcpl, lakemod, nqx, nsplit, number_of_prognostic_components
+    iwavcpl, lakemod, lcuforcing, nqx, nsplit, &
+    number_of_prognostic_components
   use mod_mppparam, only : exchange, global_cross_iend, global_cross_istart, &
     global_cross_jend, global_cross_jstart, global_dot_iend, &
     global_dot_istart, global_dot_jend, global_dot_jstart, ma
@@ -121,6 +122,12 @@ module mod_atm_interface
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cldfra => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cldlwc => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: heatrt => null( )
+  ! Forcing tendencies of the cumulus scheme (lcuforcing): dynamics of the
+  ! step and PBL of the previous step, in physics tendency units
+  real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cutdyn => null( )
+  real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cuqdyn => null( )
+  real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cutpbl => null( )
+  real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cuqpbl => null( )
 
   ! Dynamic 2
   real(rkx), pointer, contiguous, public, dimension(:,:) :: dpsdxm => null( )
@@ -1180,6 +1187,12 @@ module mod_atm_interface
       call getmem(cldfra,jci1,jci2,ici1,ici2,1,kz,'storage:cldfra')
       call getmem(cldlwc,jci1,jci2,ici1,ici2,1,kz,'storage:cldlwc')
       call getmem(heatrt,jci1,jci2,ici1,ici2,1,kz,'storage:heatrt')
+      if ( lcuforcing ) then
+        call getmem(cutdyn,jci1,jci2,ici1,ici2,1,kz,'storage:cutdyn')
+        call getmem(cuqdyn,jci1,jci2,ici1,ici2,1,kz,'storage:cuqdyn')
+        call getmem(cutpbl,jci1,jci2,ici1,ici2,1,kz,'storage:cutpbl')
+        call getmem(cuqpbl,jci1,jci2,ici1,ici2,1,kz,'storage:cuqpbl')
+      end if
       call getmem(totcf,jci1,jci2,ici1,ici2,'storage:totcf')
       call getmem(flw,jci1,jci2,ici1,ici2,'storage:flw')
       call getmem(flwd,jci1,jci2,ici1,ici2,'storage:flwd')
