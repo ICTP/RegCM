@@ -145,6 +145,7 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:,:) :: vx => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: w => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: pai => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: dens => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: t => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: p => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: rho => null( )

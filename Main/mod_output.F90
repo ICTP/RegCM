@@ -122,7 +122,7 @@ module mod_output
     atm1_tke_io, atm1_u_io, atm1_v_io, atm1_w_io, atm2_pp_io, atm2_qx_io, &
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
     atm_qx_io, atm_t_io, atm_tke_io, atm_u_io, atm_v_io, atm_w_io, br_io, &
-    atm_cfp_io, &
+    atm_cfp_io, atm_dens_io, &
     cbmf2d_io, cu_avg_ww_io, cuqpbl_io, cutpbl_io, deltas_io, dstor_io, &
     dtrnof_io, &
     emisv_io, eta_io, flw_io, flwd_io, fsw_io, gwet_io, heatrt_io, hfx_io, &
@@ -1805,6 +1805,7 @@ module mod_output
             do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
               atm_t_io(j,i,k) = mo_atm%t(j,i,k)
               atm_pai_io(j,i,k) = mo_atm%pai(j,i,k)
+              atm_dens_io(j,i,k) = mo_atm%dens(j,i,k)
             end do
             do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kzp1 )
               atm_w_io(j,i,k) = mo_atm%w(j,i,k)
@@ -2018,6 +2019,8 @@ module mod_output
             call grid_collect(mo_atm%w,atm_w_io,jce1,jce2,ice1,ice2,1,kzp1)
             call grid_collect(mo_atm%t,atm_t_io,jce1,jce2,ice1,ice2,1,kz)
             call grid_collect(mo_atm%pai,atm_pai_io,jce1,jce2,ice1,ice2,1,kz)
+            call grid_collect(mo_atm%dens,atm_dens_io, &
+                              jce1,jce2,ice1,ice2,1,kz)
             call grid_collect(mo_atm%qx,atm_qx_io, &
                               jce1,jce2,ice1,ice2,1,kz,1,nqx)
             if ( ibltyp == 2 ) then

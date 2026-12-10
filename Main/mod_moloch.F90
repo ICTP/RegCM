@@ -28,7 +28,7 @@ module mod_moloch
     d_zero, degrad, egrav, eomeg2, ep1, ep2, govcp, govr, lrate, p00, rdrcv, &
     rgas, rovcp, rtice, rtwat, rtwat_rtice_r, rwat, tzero, wlhs, wlhv
   use mod_runparams, only : alarm_day, alarm_out_rad, declin, dtrad, dtsec, &
-    dx, ffilt, &
+    dx, ffilt, ifrest, &
     ibltyp, ichcumtra, ichdiag, ichem, icldfrac, iclimaaer, iclimao3, icup, &
     idiag, ipptls, iqc, iqfrst, iqi, iqr, iqs, iqv, irceideal, islab_ocean, &
     lcuforcing, &
@@ -224,7 +224,6 @@ module mod_moloch
     call getmem(fmzd,jce1,jce2,ice1,ice2,1,kzp1,'moloch:fmzd')
     call getmem(laplacian,jci1,jci2,ici1,ici2,1,kz,'moloch:laplacian')
     call getmem(wwkw,jce1,jce2,ice1,ice2,2,kzp1,'moloch:wwkw')
-    call getmem(dens,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'moloch:dens')
     call getmem(densf,jci1,jci2,ici1,ici2,1,kzp1,'moloch:densf')
     call getmem(tetavf,jce1,jce2,ice1,ice2,2,kz,'moloch:tetavf')
     call getmem(s,jce1,jce2,ice1,ice2,1,kzp1,'moloch:s')
@@ -284,6 +283,9 @@ module mod_moloch
     call assignpnt(mo_atm%rfmzv,rfmzv)
     call assignpnt(mo_atm%fmzf,fmzf)
     call assignpnt(mo_atm%pai,pai)
+    call assignpnt(mo_atm%dens,dens)
+    ! On restart the prognostic density comes from the save file
+    dens_ready = ifrest
     call assignpnt(mo_atm%tetav,tetav)
     call assignpnt(mo_atm%u,u)
     call assignpnt(mo_atm%ux,ux)
@@ -423,7 +425,7 @@ module mod_moloch
     iconvec = 0
 
     if ( .not. dens_ready ) then
-      ! Density of the initial (or restart) state
+      ! Density of the initial state
       call temp_to_tvirt( )
       do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
         dens(j,i,k) = p00*pai(j,i,k)**cpovr/(rgas*tvirt(j,i,k))

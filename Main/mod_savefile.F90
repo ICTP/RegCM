@@ -103,6 +103,8 @@ module mod_savefile
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
       atm_pai_io => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
+      atm_dens_io => null( )
+  real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
       atm_t_io => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
       atm_tke_io => null( )
@@ -277,6 +279,7 @@ module mod_savefile
         call getmem(atm_v_io,jce1,jce2,ide1,ide2,1,kz,'atm_v_io')
         call getmem(atm_t_io,jce1,jce2,ice1,ice2,1,kz,'atm_t_io')
         call getmem(atm_pai_io,jce1,jce2,ice1,ice2,1,kz,'atm_pai_io')
+        call getmem(atm_dens_io,jce1,jce2,ice1,ice2,1,kz,'atm_dens_io')
         call getmem(atm_w_io,jce1,jce2,ice1,ice2,1,kzp1,'atm_w_io')
         call getmem(atm_qx_io,jce1,jce2,ice1,ice2,1,kz,1,nqx,'atm_qx_io')
         if ( ibltyp == 2 ) then
@@ -431,6 +434,8 @@ module mod_savefile
                                  icross1,icross2,1,kz,'atm_t_io')
           call getmem(atm_pai_io,jcross1,jcross2, &
                                    icross1,icross2,1,kz,'atm_pai_io')
+          call getmem(atm_dens_io,jcross1,jcross2, &
+                                   icross1,icross2,1,kz,'atm_dens_io')
           call getmem(atm_w_io,jcross1,jcross2, &
                                  icross1,icross2,1,kzp1,'atm_w_io')
           call getmem(atm_qx_io,jcross1,jcross2, &
@@ -642,6 +647,7 @@ module mod_savefile
       call mygetvar(ncid,'atm_w',atm_w_io)
       call mygetvar(ncid,'atm_t',atm_t_io)
       call mygetvar(ncid,'atm_pai',atm_pai_io)
+      call mygetvar(ncid,'atm_dens',atm_dens_io)
       call mygetvar(ncid,'atm_qx',atm_qx_io)
       if ( ibltyp == 2 ) then
         call mygetvar(ncid,'atm_tke',atm_tke_io)
@@ -889,6 +895,7 @@ module mod_savefile
       wrkdim(3) = dimids(idkh)
       call savedefvar(ncid,'atm_t',regcm_vartype,wrkdim,1,3,varids,ivcc)
       call savedefvar(ncid,'atm_pai',regcm_vartype,wrkdim,1,3,varids,ivcc)
+      call savedefvar(ncid,'atm_dens',regcm_vartype,wrkdim,1,3,varids,ivcc)
       wrkdim(4) = dimids(idnqx)
       call savedefvar(ncid,'atm_qx',regcm_vartype,wrkdim,1,4,varids,ivcc)
       if ( ibltyp == 2 ) then
@@ -1142,6 +1149,7 @@ module mod_savefile
       call myputvar(ncid,'atm_w',atm_w_io,varids,ivcc)
       call myputvar(ncid,'atm_t',atm_t_io,varids,ivcc)
       call myputvar(ncid,'atm_pai',atm_pai_io,varids,ivcc)
+      call myputvar(ncid,'atm_dens',atm_dens_io,varids,ivcc)
       call myputvar(ncid,'atm_qx',atm_qx_io,varids,ivcc)
       if ( ibltyp == 2 ) then
         call myputvar(ncid,'atm_tke',atm_tke_io,varids,ivcc)

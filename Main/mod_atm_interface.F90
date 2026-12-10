@@ -635,6 +635,7 @@ module mod_atm_interface
       call getmem(atm%t,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'atmstate:t')
       call getmem(atm%w,jce1,jce2,ice1,ice2,1,kzp1,'atmstate:w')
       call getmem(atm%pai,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'atmstate:pai')
+      call getmem(atm%dens,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'atmstate:dens')
       call getmem(atm%qx,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,1,nqx,'atmstate:qx')
       call getmem(atm%zeta,jce1gb,jce2gb,ice1gb,ice2gb,1,kz,'atmstate:zeta')
 
