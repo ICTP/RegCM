@@ -38,6 +38,12 @@ Files
                       profiles and forcing, geostrophic wind, LES
                       reference), built by make_dephy_case.py
   scm_les.py          runs them and compares with the LES
+  scm_toga.txt, scm_toga_forcing.txt, scm_toga_obs.txt
+                      TOGA COARE case of scm_coupled (three days of
+                      December 1992: profiles, time series forcing,
+                      observed budget), built by make_toga_case.py
+  scm_toga.py         runs it (or the whole IOP) and compares with the
+                      observed budget
   scm_ocean.F90       ocean surface flux schemes on samples of the
                       lowest level and the surface
   scm_ocean.py        evaluation of all the schemes and options
@@ -329,6 +335,52 @@ evaluation window (BOMEX hours 3-6, RICO 20-24, FIRE the whole day):
 "make check" runs the three against reference/scm_coupled_bomex.dig,
 reference/scm_coupled_rico.dig and reference/scm_coupled_fire.dig, and
 FIRE with the sequential split against reference/scm_coupled_fire_seq.dig.
+
+TOGA COARE case
+---------------
+The Intensive Flux Array (IFA, near 2S 156E) averages of the CSU
+objective analysis of TOGA COARE (Lin and Johnson 1996, Ciesielski et
+al. 2003), six hourly from 1 November 1992 to 28 February 1993 (480
+times, 41 pressure levels from the surface to 25 hPa): T, q, u, v,
+omega, the horizontal and vertical advection terms of T and q, Q1 and
+Q2, and per time the SST, the buoy sensible heat flux and evaporation,
+the budget precipitation P0 = E0 + cp/(g L) int Q2 dp and the column
+radiative heating, all in mm/day. The four files (basic_flds.ifa,
+deriv_flds.ifa, lsf_flds.ifa, misc_flds.ifa) are not in the repository;
+make_toga_case.py documents their columns (checked against the budget
+equations) and writes a window of them on the levels of scm_itcz.txt
+below 25 hPa (30 levels):
+
+  ./make_toga_case.py --ifa DIR                 whole IOP, scm_toga_iop*
+  ./make_toga_case.py --ifa DIR --start 1992121900 --end 1992122200 \
+                      --name scm_toga           the "make check" window
+
+The forcing is a time series (frcfile of &scmparam, read instead of
+tgtfile, one column): omega, horizontal advection of T and q, SST and
+the buoy fluxes (used with iocnflux = 0), and the observed T, q, u, v
+as targets of taurelax and tauwind, linear in time between the six
+hourly records. scm_toga.py runs the case with interactive radiation,
+the ocean fluxes of the model on the observed SST, the winds relaxed to
+the observed ones in 3 hours and T, q free (taurelax 1e12), and prints,
+from the second day on, the rain against P0 (mean, daily correlation
+and rmse, convective fraction), the surface fluxes against the buoys,
+Q1 (all the T tendencies of the physics, radiation included) and Q2
+(-L/cp of the humidity tendencies) against the observed ones, and the
+mean and final temperature and humidity departure from the observed
+state:
+
+  ./scm_toga.py                                 whole IOP (120 days)
+  ./scm_toga.py --sweep cumulus=tiedtke,kain-fritsch,grell,emanuel
+  ./scm_toga.py --set taurelax=86400            with T, q relaxation
+  ./scm_toga.py --case scm_toga                 the check window
+
+The rain of a free column follows the observed omega (daily correlation
+about 0.9 for all the schemes), so the mean rain, the heating profile,
+the surface fluxes and the drift of the column are the useful numbers.
+In the column only Tiedtke gets input tendencies (with lcuforc).
+"make check" runs the three day window with the four cumulus schemes
+against reference/scm_coupled_toga.dig, scm_coupled_kf_toga.dig,
+scm_coupled_em_toga.dig and scm_coupled_grell_toga.dig.
 
 Ocean flux test
 ---------------

@@ -910,8 +910,12 @@ module mod_params
 
       icup(1) = icup_lnd
       icup(2) = icup_ocn
-      ! Only Tiedtke with the MOLOCH core uses the forcing tendencies
-      if ( idynamic /= 3 .or. .not. any(icup == 5) ) lcuforcing = .false.
+      ! Only Tiedtke and Grell with the MOLOCH core use the forcing
+      ! tendencies
+      if ( idynamic /= 3 .or. &
+           .not. (any(icup == 5) .or. any(icup == 2)) ) then
+        lcuforcing = .false.
+      end if
 
       rewind(ipunit)
       read (ipunit, nml=cldparam, iostat=iretval, err=107)

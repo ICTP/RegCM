@@ -2005,7 +2005,12 @@ scale $\tau$ as in \cite{Fritsch_80},
 m_b=\frac{ABE}{NA \tau}
 \label{eqn_model:closureFC}
 \end{eqnarray}
-where $NA$ is the rate of change of $ABE$ per unit $m_b$. By default the
+where $NA$ is the rate of change of $ABE$ per unit $m_b$. The large-scale
+forcing is the temperature and humidity change of the other processes
+over the convective time step: with the MOLOCH core and
+\verb=lcuforcing= (default) the averaged dynamics and PBL tendencies and
+the radiative heating of Eq.~\ref{eqn_model:TIEDforcing}, otherwise
+none. By default the
 mass flux is the mean of the sixteen members of the ensemble; the
 \texttt{grell\_closure} namelist parameter selects a single one. The mass
 flux is reduced as the grid spacing becomes small compared to the size
@@ -2014,7 +2019,8 @@ convection scheme (\texttt{grell\_shallow}, on by default), active also
 where the deep one is not, has its mass flux set by the convective velocity scale of
 the surface fluxes \citep{Grant_01} (the boundary layer forcing closure of
 the original scheme needs the boundary layer tendency of the step, which
-is computed after the cumulus scheme).\\
+is computed after the cumulus scheme and is available only through
+\verb=lcuforcing=).\\
 
 \item {\bf MIT-Emanuel Scheme:} More detailed descriptions can be found in
 \citet{Emanuel_91} and \citet{Emanuel_99}. The scheme assumes that mixing in
@@ -2183,7 +2189,8 @@ base $p_b$ and the denominator the excess of the updraft over the
 environment at cloud base. In the IFS the tendencies include those of the
 vertical diffusion. RegCM calls the cumulus scheme before the PBL scheme:
 with the MOLOCH core and \verb=lcuforcing= (default) the input tendencies
-include the PBL tendencies of the previous step (see below). Otherwise the
+include the PBL tendencies of the previous convective interval (see
+below). Otherwise the
 convergence of the turbulent fluxes of
 Eq.~\ref{eqn_model:TIEDfluxprof} between the surface and cloud base is
 added to the numerator. For a parcel departing more than 60~hPa
@@ -2262,18 +2269,23 @@ physics call of the step, so that with the MOLOCH core and
 
 \begin{eqnarray}
 \left(\frac{\partial T}{\partial t}\right)_{in} &=&
-  \frac{c_v}{c_p}\frac{T^{dyn}-T^{n}}{\Delta t} + Q_{rad} +
-  \left(\frac{\partial T}{\partial t}\right)_{pbl}^{n-1} \nonumber \\
+  \frac{1}{N}\sum_{m=n-N+1}^{n} \left[
+  \frac{c_v}{c_p}\frac{T^{dyn,m}-T^{m}}{\Delta t} +
+  \left(\frac{\partial T}{\partial t}\right)_{pbl}^{m-1} \right]
+  + Q_{rad} \nonumber \\
 \left(\frac{\partial q}{\partial t}\right)_{in} &=&
-  \frac{q^{dyn}-q^{n}}{\Delta t} +
-  \left(\frac{\partial q}{\partial t}\right)_{pbl}^{n-1}
+  \frac{1}{N}\sum_{m=n-N+1}^{n} \left[
+  \frac{q^{dyn,m}-q^{m}}{\Delta t} +
+  \left(\frac{\partial q}{\partial t}\right)_{pbl}^{m-1} \right]
 \label{eqn_model:TIEDforcing}
 \end{eqnarray}
 
-the change of the dynamical core over the step (in units of the physics
-heating, which MOLOCH applies at constant volume), the last radiative
-heating rate and the PBL tendencies of the previous step (kept in the
-restart file). The state seen by the scheme is the current one, the
+with $N = \Delta t_{cum}/\Delta t$ the number of model steps of the
+convective interval: the changes of the dynamical core (in units of the
+physics heating, which MOLOCH applies at constant volume) and the PBL
+tendencies averaged over the steps since the last call of the scheme,
+plus the last radiative heating rate. The two sums are reset after each
+call and kept in the restart file. The state seen by the scheme is the current one, the
 tendencies only drive the closures and are removed from the convective
 tendencies returned to the model. The surface fluxes then reach the
 shallow closure through the PBL tendencies, and the sub-cloud convergence

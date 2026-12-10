@@ -129,6 +129,10 @@ module mod_moloch
   real(rkx), dimension(:,:,:), pointer, contiguous :: dens => null( )
   real(rkx), dimension(:,:,:), pointer, contiguous :: densf => null( )
   logical :: dens_ready = .false.
+  ! Temperature and humidity (or their tendencies) before the dynamics and
+  ! the PBL, to accumulate the cumulus forcing (lcuforcing)
+  real(rkx), dimension(:,:,:), pointer, contiguous :: cuft0 => null( )
+  real(rkx), dimension(:,:,:), pointer, contiguous :: cufq0 => null( )
   !
   ! Mass budget of the internal points (debug_level > 0), kg summed over
   ! the day: changes by the sound waves, the advection, the lateral
@@ -225,6 +229,10 @@ module mod_moloch
     call getmem(laplacian,jci1,jci2,ici1,ici2,1,kz,'moloch:laplacian')
     call getmem(wwkw,jce1,jce2,ice1,ice2,2,kzp1,'moloch:wwkw')
     call getmem(densf,jci1,jci2,ici1,ici2,1,kzp1,'moloch:densf')
+    if ( lcuforcing ) then
+      call getmem(cuft0,jci1,jci2,ici1,ici2,1,kz,'moloch:cuft0')
+      call getmem(cufq0,jci1,jci2,ici1,ici2,1,kz,'moloch:cufq0')
+    end if
     call getmem(tetavf,jce1,jce2,ice1,ice2,2,kz,'moloch:tetavf')
     call getmem(s,jce1,jce2,ice1,ice2,1,kzp1,'moloch:s')
     call getmem(zdiv2,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'moloch:zdiv2')
@@ -1263,8 +1271,8 @@ module mod_moloch
     end if
     if ( lcuforcing ) then
       do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-        cutdyn(j,i,k) = t(j,i,k)
-        cuqdyn(j,i,k) = qv(j,i,k)
+        cuft0(j,i,k) = t(j,i,k)
+        cufq0(j,i,k) = qv(j,i,k)
       end do
     end if
     if ( ichem == 1 ) then
@@ -1309,11 +1317,13 @@ module mod_moloch
       end do
     end if
     if ( lcuforcing ) then
-      ! Dynamics tendency of the step for the cumulus scheme, in units of
-      ! the physics tendency (the temperature change is tten * cp/cv)
+      ! Dynamics tendency of the step summed for the cumulus scheme, in
+      ! units of the physics tendency (the temperature change is
+      ! tten * cp/cv); the sum is reset after each cumulus call
       do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-        cutdyn(j,i,k) = (t(j,i,k) - cutdyn(j,i,k)) * rdt / cpovcv
-        cuqdyn(j,i,k) = (qv(j,i,k) - cuqdyn(j,i,k)) * rdt
+        cutdyn(j,i,k) = cutdyn(j,i,k) + &
+          (t(j,i,k) - cuft0(j,i,k)) * rdt / cpovcv
+        cuqdyn(j,i,k) = cuqdyn(j,i,k) + (qv(j,i,k) - cufq0(j,i,k)) * rdt
       end do
     end if
     if ( ichem == 1 ) then
@@ -1546,18 +1556,18 @@ module mod_moloch
         end if
         if ( lcuforcing ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-            cutpbl(j,i,k) = tten(j,i,k)
-            cuqpbl(j,i,k) = qvten(j,i,k)
+            cuft0(j,i,k) = tten(j,i,k)
+            cufq0(j,i,k) = qvten(j,i,k)
           end do
         end if
         !@acc call nvtxStartRange("pblscheme")
         call pblscheme
         !@acc call nvtxEndRange
         if ( lcuforcing ) then
-          ! PBL tendency, the cumulus forcing of the next step
+          ! PBL tendency summed for the next cumulus call
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-            cutpbl(j,i,k) = tten(j,i,k) - cutpbl(j,i,k)
-            cuqpbl(j,i,k) = qvten(j,i,k) - cuqpbl(j,i,k)
+            cutpbl(j,i,k) = cutpbl(j,i,k) + tten(j,i,k) - cuft0(j,i,k)
+            cuqpbl(j,i,k) = cuqpbl(j,i,k) + qvten(j,i,k) - cufq0(j,i,k)
           end do
         end if
         if ( idiag > 0 ) then

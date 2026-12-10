@@ -364,13 +364,14 @@
                         !                     Kain (2004)
                         ! The Kuo and Betts-Miller schemes are no longer
                         ! available (source in Main/historical).
- lcuforcing = .true.,   ! Tiedtke with the MOLOCH core: the input
-                        ! tendencies of the scheme are those of the
-                        ! dynamics of the step, of the radiation and of the
-                        ! PBL of the previous step (the closures see the
-                        ! large scale and boundary layer forcing). With
-                        ! .false. the scheme sees no forcing tendency and
-                        ! the shallow closure takes the surface fluxes.
+ lcuforcing = .true.,   ! Tiedtke and Grell with the MOLOCH core: the
+                        ! input tendencies of the scheme are those of the
+                        ! dynamics and of the PBL averaged since the last
+                        ! cumulus call, plus the radiation (the closures
+                        ! see the large scale and boundary layer forcing).
+                        ! With .false. the scheme sees no forcing tendency
+                        ! (Tiedtke: the shallow closure takes the surface
+                        ! fluxes).
                         ! Ignored with the other cores and schemes.
  microphysics = 'noto', ! Microphysics scheme
                         !   'none' => No microphysics (cloud water, ice,

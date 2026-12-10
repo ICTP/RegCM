@@ -78,7 +78,13 @@ EXTRA_DIST = README make_profiles.py scm_tiedtke.py scm_holtslag.py \
              reference/scm_coupled_fire_wsm5.dig \
              reference/scm_coupled_fire_wdm7.dig \
              reference/scm_coupled_wsm7_amazon.dig \
-             reference/scm_coupled_fire_rrtmg.dig
+             reference/scm_coupled_fire_rrtmg.dig \
+             make_toga_case.py scm_toga.py scm_toga.txt \
+             scm_toga_forcing.txt scm_toga_obs.txt \
+             reference/scm_coupled_toga.dig \
+             reference/scm_coupled_kf_toga.dig \
+             reference/scm_coupled_em_toga.dig \
+             reference/scm_coupled_grell_toga.dig
 
 %.o: %.F90
 	$(MPIFC) $(CPPFLAGS) $(OMPFLAGS) $(GITVER) $(FCFLAGS) -c $<

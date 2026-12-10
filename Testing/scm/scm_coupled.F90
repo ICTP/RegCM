@@ -138,6 +138,11 @@
 ! tendencies the large scale forcing (advection and relaxation) of the
 ! previous step, as the dynamics tendency of the model (default
 ! .false.: zero input tendencies).
+! With frcfile (one column, e.g. scm_toga_forcing.txt) the forcing is a
+! time series instead: omega, horizontal advection of T and q, SST,
+! prescribed surface fluxes (iocnflux = 0) and the observed T, q, u, v
+! as relaxation and wind targets, linear in time between its records;
+! tgtfile is then not read.
 !
 ! The namelist has a &scmparam group and the model groups &tiedtkeparam,
 ! &kfparam,
@@ -235,6 +240,14 @@ program scm_coupled
   implicit none
 
   character(len=256) :: nmlfile, infile, outfile, tgtfile, rrtmdir
+  character(len=256) :: frcfile
+  ! Time series forcing (frcfile): times, interval (s) and per time the
+  ! SST, surface fluxes, omega, horizontal advection and observed state
+  integer(ik4) :: nfrc
+  real(rkx) :: dtfrc
+  real(rkx), allocatable, dimension(:) :: fsst, fshf, flhf
+  real(rkx), allocatable, dimension(:,:) :: fomg, ftad, fqad, ftob, &
+    fqob, fuob, fvob
   real(rkx) :: dxkm, dtstep, ndays, taurelax, zrelax, tauwtg, zwtg, &
     tauwind, windfac, ocnsw, ocnlw, omfac, ustarfix
   logical :: lgeos, ladvt, lcuforc
@@ -303,7 +316,7 @@ program scm_coupled
 
   namelist /scmparam/ infile, outfile, dtstep, ndays, nout, dxkm, &
     taurelax, zrelax, tgtfile, tauwtg, zwtg, tauwind, windfac,    &
-    omfac, lgeos, ustarfix, ladvt, lcuforc, isplit, csplit, &
+    omfac, lgeos, ustarfix, ladvt, lcuforc, isplit, csplit, frcfile, &
     iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
     radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice
@@ -337,6 +350,8 @@ program scm_coupled
   infile = 'scm_amazon.txt'
   outfile = 'scm_coupled.out'
   tgtfile = 'scm_amazon_target.txt'
+  frcfile = ''
+  nfrc = 0
   dtstep = 300.0_rkx
   ndays = 5.0_rkx
   nout = 12
@@ -690,7 +705,11 @@ program scm_coupled
     utgt(:,:,n) = u0
     vtgt(:,:,n) = v0
   end do
-  if ( len_trim(tgtfile) > 0 ) call read_targets
+  if ( len_trim(frcfile) > 0 ) then
+    call read_forcing
+  else if ( len_trim(tgtfile) > 0 ) then
+    call read_targets
+  end if
   if ( any(col_ocn) ) call init_ocean
   allocate(mtt(ncol,nk), mqt(ncol,nk), cfr(ncol,nk), qcnd(ncol,nk,iqc:nqx))
   allocate(hrad(ncol,nk), cfrad(ncol,nk), lwcrad(ncol,nk))
@@ -767,7 +786,11 @@ program scm_coupled
   write(io,'(a)') '# RegCM '//trim(scheme_name('pbl',ipbl))//' + '// &
     trim(scheme_name('cumulus',icumulus))//' coupled single column test'
   write(io,'(a,a)') '# profiles: ', trim(infile)
-  write(io,'(a,a)') '# targets: ', trim(tgtfile)
+  if ( len_trim(frcfile) > 0 ) then
+    write(io,'(a,a)') '# forcing: ', trim(frcfile)
+  else
+    write(io,'(a,a)') '# targets: ', trim(tgtfile)
+  end if
   write(io,'(a,f8.2,a,f8.3,a,f10.1,a,f8.1,a,f8.3)') '# dt (s) ', dt, &
     '  ndays ', ndays, '  taurelax (s) ', taurelax, '  zrelax (m) ', &
     zrelax, '  dx (km) ', dxkm
@@ -1048,6 +1071,7 @@ program scm_coupled
   ! Relaxation targets and large scale omega at this time
   subroutine set_targets
     implicit none
+    if ( nfrc > 0 ) call set_forcing
     do j = 1, ncol
       utc = modulo(col_hour(j) - col_lon(j)/15.0_rkx + &
         time/3600.0_rkx,24.0_rkx)
@@ -1420,6 +1444,66 @@ program scm_coupled
     end do
     close(iut)
   end subroutine read_targets
+
+  ! Time series forcing: one column, nfrc times every dtfrc seconds from
+  ! the start. Per time a line with the SST (K), the surface sensible and
+  ! latent heat fluxes (W/m2), then nk lines top to bottom with omega
+  ! (Pa/s), the horizontal advection tendencies of T (K/s) and of the
+  ! specific humidity (kg/kg/s), and the observed T (K), specific
+  ! humidity (kg/kg), u and v (m/s), the relaxation and wind targets.
+  subroutine read_forcing
+    implicit none
+    integer(ik4) :: iuf, nkf, m, kk
+    open(newunit=iuf,file=frcfile,status='old',action='read',iostat=ios)
+    if ( ios /= 0 ) call scm_error('cannot open '//trim(frcfile))
+    do
+      read(iuf,'(a)') line
+      if ( line(1:1) /= '#' ) exit
+    end do
+    read(line,*) nfrc, nkf, dtfrc
+    if ( ncol /= 1 .or. nkf /= nk ) &
+      call scm_error('forcing file does not match the profiles')
+    allocate(fsst(nfrc), fshf(nfrc), flhf(nfrc))
+    allocate(fomg(nfrc,nk), ftad(nfrc,nk), fqad(nfrc,nk), &
+      ftob(nfrc,nk), fqob(nfrc,nk), fuob(nfrc,nk), fvob(nfrc,nk))
+    do m = 1, nfrc
+      read(iuf,*) fsst(m), fshf(m), flhf(m)
+      do kk = 1, nk
+        read(iuf,*) fomg(m,kk), ftad(m,kk), fqad(m,kk), ftob(m,kk), &
+          fqob(m,kk), fuob(m,kk), fvob(m,kk)
+        ! specific humidity to mixing ratio, as in the model
+        fqad(m,kk) = fqad(m,kk)/(d_one-fqob(m,kk))**2
+        fqob(m,kk) = fqob(m,kk)/(d_one-fqob(m,kk))
+        fomg(m,kk) = omfac*fomg(m,kk)
+      end do
+    end do
+    close(iuf)
+    if ( real(nfrc-1,rkx)*dtfrc < ndays*86400.0_rkx ) &
+      call scm_error('forcing file shorter than the run')
+  end subroutine read_forcing
+
+  ! Forcing of the time series at this time, linear in time: omega,
+  ! advection, SST and prescribed fluxes, and the targets (all the
+  ! target times hold the current value)
+  subroutine set_forcing
+    implicit none
+    integer(ik4) :: m
+    real(rkx) :: w
+    m = min(int(time/dtfrc)+1,nfrc-1)
+    w = (time - real(m-1,rkx)*dtfrc)/dtfrc
+    omega(1,:) = (d_one-w)*fomg(m,:) + w*fomg(m+1,:)
+    tadv(1,:) = (d_one-w)*ftad(m,:) + w*ftad(m+1,:)
+    fqen(1,:) = (d_one-w)*fqad(m,:) + w*fqad(m+1,:)
+    col_sst(1) = (d_one-w)*fsst(m) + w*fsst(m+1)
+    col_shf(1) = (d_one-w)*fshf(m) + w*fshf(m+1)
+    col_lhf(1) = (d_one-w)*flhf(m) + w*flhf(m+1)
+    do n = 0, 4
+      ttgt(1,:,n) = (d_one-w)*ftob(m,:) + w*ftob(m+1,:)
+      qtgt(1,:,n) = (d_one-w)*fqob(m,:) + w*fqob(m+1,:)
+      utgt(1,:,n) = (d_one-w)*fuob(m,:) + w*fuob(m+1,:)
+      vtgt(1,:,n) = (d_one-w)*fvob(m,:) + w*fvob(m+1,:)
+    end do
+  end subroutine set_forcing
 
   ! Weak temperature gradient omega: above zwtg (ramped to zero between
   ! 150 and 100 hPa) the omega whose vertical advection relaxes the

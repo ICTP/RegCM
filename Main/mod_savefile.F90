@@ -211,7 +211,8 @@ module mod_savefile
 
   real(rkx), public, pointer, contiguous, dimension(:,:) :: cbmf2d_io => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: &
-      cutpbl_io => null( ), cuqpbl_io => null( )
+      cutpbl_io => null( ), cuqpbl_io => null( ), &
+      cutdyn_io => null( ), cuqdyn_io => null( )
 
 
   real(rk8), public, pointer, contiguous, dimension(:,:,:) :: &
@@ -390,6 +391,8 @@ module mod_savefile
       if ( lcuforcing ) then
         call getmem(cutpbl_io,jci1,jci2,ici1,ici2,1,kz,'cutpbl_io')
         call getmem(cuqpbl_io,jci1,jci2,ici1,ici2,1,kz,'cuqpbl_io')
+        call getmem(cutdyn_io,jci1,jci2,ici1,ici2,1,kz,'cutdyn_io')
+        call getmem(cuqdyn_io,jci1,jci2,ici1,ici2,1,kz,'cuqdyn_io')
       end if
 
       if ( idynamic == 1 ) then
@@ -570,6 +573,10 @@ module mod_savefile
                         icross1,icross2,1,kz,'cutpbl_io')
           call getmem(cuqpbl_io,jcross1,jcross2, &
                         icross1,icross2,1,kz,'cuqpbl_io')
+          call getmem(cutdyn_io,jcross1,jcross2, &
+                        icross1,icross2,1,kz,'cutdyn_io')
+          call getmem(cuqdyn_io,jcross1,jcross2, &
+                        icross1,icross2,1,kz,'cuqdyn_io')
         end if
 
         if ( idynamic == 1 ) then
@@ -707,6 +714,8 @@ module mod_savefile
     if ( lcuforcing ) then
       call mygetvar(ncid,'cutpbl',cutpbl_io)
       call mygetvar(ncid,'cuqpbl',cuqpbl_io)
+      call mygetvar(ncid,'cutdyn',cutdyn_io)
+      call mygetvar(ncid,'cuqdyn',cuqdyn_io)
     end if
     if ( any(icup == 6) .or. any(icup == 5) ) then
       call mygetvar(ncid,'cu_avg_ww',cu_avg_ww_io)
@@ -974,6 +983,8 @@ module mod_savefile
     if ( lcuforcing ) then
       call savedefvar(ncid,'cutpbl',regcm_vartype,wrkdim,1,3,varids,ivcc)
       call savedefvar(ncid,'cuqpbl',regcm_vartype,wrkdim,1,3,varids,ivcc)
+      call savedefvar(ncid,'cutdyn',regcm_vartype,wrkdim,1,3,varids,ivcc)
+      call savedefvar(ncid,'cuqdyn',regcm_vartype,wrkdim,1,3,varids,ivcc)
     end if
     if ( irrtm == 0 ) then
       ! Inputs of the last absorptivity/emissivity update, real(rk8) in
@@ -1212,6 +1223,8 @@ module mod_savefile
     if ( lcuforcing ) then
       call myputvar(ncid,'cutpbl',cutpbl_io,varids,ivcc)
       call myputvar(ncid,'cuqpbl',cuqpbl_io,varids,ivcc)
+      call myputvar(ncid,'cutdyn',cutdyn_io,varids,ivcc)
+      call myputvar(ncid,'cuqdyn',cuqdyn_io,varids,ivcc)
     end if
     if ( irrtm == 0 ) then
       call myputvar(ncid,'absemin',absemin_io,varids,ivcc)

@@ -39,6 +39,10 @@ integration with prescribed large scale forcing.
         the FIRE stratocumulus cases (initial profiles and forcing,
         geostrophic wind, LES reference), built by
         \verb=make_dephy_case.py=; \verb=scm_les.py=: their wrapper;
+  \item \verb=scm_toga.txt=, \verb=scm_toga_forcing.txt=,
+        \verb=scm_toga_obs.txt=: three days of the TOGA COARE case
+        (profiles, time series forcing, observed budget), built by
+        \verb=make_toga_case.py=; \verb=scm_toga.py=: its wrapper;
   \item \verb=scm_ocean.F90=, \verb=scm_ocean.py=: the ocean surface flux
         schemes on samples of the lowest level and the surface, and their
         evaluation;
@@ -632,6 +636,60 @@ condensate) of the same step, or of the
 previous step if it is called before the cumulus scheme. The surface
 fluxes are computed after the forcing, the radiation clouds after the
 microphysics. The model itself keeps the parallel split.
+
+\section{TOGA COARE case}
+
+The deep convection case over the warm pool uses the Intensive Flux
+Array (IFA, near 2\textdegree S 156\textdegree E) averages of the objective
+analysis of TOGA COARE \citep{lin1996,ciesielski2003}: 480 six-hourly
+times from 1 November 1992 to 28 February 1993 on 41 pressure levels,
+from the surface to 25~hPa. The four files of the analysis, not in the
+repository, hold
+\begin{itemize}
+  \item \verb=basic_flds.ifa=: height, $T$ (\textdegree C), specific humidity
+        (g/kg), relative humidity, $u$, $v$;
+  \item \verb=deriv_flds.ifa=: divergence, $\omega$ (hPa/h), $Q_1$ and
+        $Q_2$ (K/day, missing at the surface and at the first and last
+        times);
+  \item \verb=lsf_flds.ifa=: the horizontal and vertical advection terms
+        $\mathbf{v}\cdot\nabla f$ and $\omega\,\partial f/\partial p$ of
+        $T$ and $q$ (the tendency is minus them);
+  \item \verb=misc_flds.ifa=: per time the IR brightness temperature, the
+        SST, and in mm/day of latent heat the buoy sensible heat flux and
+        evaporation $E_0$, the budget precipitation
+        $P_0 = E_0 + c_p/(g L) \int Q_2\, dp$ and the column radiative
+        heating.
+\end{itemize}
+The columns were checked against the budget: $Q_1$ is closed by the
+temperature tendency, the horizontal advection and
+$\omega(\partial T/\partial p - RT/(c_p p))$ within 0.2~K/day, $P_0-E_0$
+equals the $Q_2$ integral within 0.05~mm/day.
+\verb=make_toga_case.py= writes a window of the IOP on the levels of
+\verb=scm_itcz.txt= below the top of the data (30 levels), the profiles
+of each time interpolated in log pressure at the IOP mean pressure of
+the levels: the profile file, the time series forcing and the observed
+budget.
+
+The time series forcing is the \code{frcfile} of \code{\&scmparam} (one
+column, read instead of \code{tgtfile}): per record the SST, the buoy
+fluxes (used with \code{iocnflux} = 0) and per level $\omega$, the
+horizontal advection tendencies of $T$ and $q$ and the observed $T$, $q$,
+$u$, $v$, the targets of the relaxations \code{taurelax} and
+\code{tauwind}; the driver interpolates linearly in time between the
+records. \verb=scm_toga.py= runs the case with interactive radiation,
+the ocean fluxes of the model on the observed SST, the winds relaxed to
+the observed ones in 3 hours and $T$, $q$ free, and compares, from the
+second day on, the rain with $P_0$ (mean, daily correlation and rmse),
+the surface fluxes with the buoys, $Q_1$ (all the temperature tendencies
+of the physics) and $Q_2$ ($-L/c_p$ of the humidity tendencies) with the
+observed ones, and the drift of temperature and humidity from the
+observed state. A free column rains where the observed $\omega$ ascends
+(daily correlation near 0.9 with any scheme): the mean rain, the heating
+profile, the surface fluxes and the drift are the measures of the
+scheme. \code{make check} runs three days from 19 December 1992 with the
+four cumulus schemes (\verb=reference/scm_coupled_toga.dig=,
+\verb=scm_coupled_kf_toga.dig=, \verb=scm_coupled_em_toga.dig=,
+\verb=scm_coupled_grell_toga.dig=).
 
 \section{Ocean surface flux test}
 

@@ -42,6 +42,7 @@ module mod_cu_grell
   use mod_constants, only : d_zero, d_one, d_half, d_r100, dlowval, &
       regrav, egrav, cpd, wlhv, wlhf, rgas, rwat, ep1, ep2, tzero, mathpi
   use mod_runparams, only : iqv, iqc, iqi, ichem, dx, dtcum, ipptls
+  use mod_runparams, only : dtsec, lcuforcing
   use mod_runparams, only : grell_closure, grell_shallow, grell_clwdet
   use mod_runparams, only : grell_c0_ocn, grell_c0_lnd, grell_entr
   use mod_runparams, only : grell_edtmin, grell_edtmax, grell_capmax
@@ -257,7 +258,7 @@ module mod_cu_grell
     ! WRF) needs the boundary layer forcing of the step, which is not
     ! there yet: the cumulus scheme runs before the boundary layer.
     integer(ik4), parameter :: ichoice_shal = 2
-    real(rkx) :: dtime, dq, zh, mflx, qdet, cf
+    real(rkx) :: dtime, dq, zh, mflx, qdet, cf, xt, xq, rnstep
     logical, parameter :: do_smoke_transport = .false.
 #ifdef DEBUG
     character(len=dbgslen) :: subroutine_name = 'cuparan'
@@ -274,6 +275,7 @@ module mod_cu_grell
 
     ! The forcing is applied over the cumulus time step
     dtime = dtcum
+    rnstep = dtsec / dtcum
     ! The top layer is not used by the scheme
     ktf = kz - 1
 
@@ -347,9 +349,18 @@ module mod_cu_grell
         qi2d(n,k) = d_zero
         ! Temperature and humidity with the forcing of the other processes
         if ( idynamic == 3 ) then
-          tn(n,k) = t2d(n,k) + m2c%tten(j,i,kk) * dtime
-          qo(n,k) = q2d(n,k) + m2c%qxten(j,i,kk,iqv) * dtime
-          dhdt(n,k) = cpd * m2c%tten(j,i,kk) + wlhv * m2c%qxten(j,i,kk,iqv)
+          xt = m2c%tten(j,i,kk)
+          xq = m2c%qxten(j,i,kk,iqv)
+          if ( lcuforcing ) then
+            ! Dynamics and PBL averaged since the last cumulus call, and
+            ! the radiative heating (as for Tiedtke)
+            xt = xt + (m2c%tdyn(j,i,kk) + m2c%tpbl(j,i,kk)) * rnstep + &
+                      m2c%heatrt(j,i,kk)
+            xq = xq + (m2c%qdyn(j,i,kk) + m2c%qpbl(j,i,kk)) * rnstep
+          end if
+          tn(n,k) = t2d(n,k) + xt * dtime
+          qo(n,k) = q2d(n,k) + xq * dtime
+          dhdt(n,k) = cpd * xt + wlhv * xq
         else
           tn(n,k) = t2d(n,k) + m2c%tten(j,i,kk) / m2c%psb(j,i) * dtime
           qo(n,k) = q2d(n,k) + m2c%qxten(j,i,kk,iqv) / m2c%psb(j,i) * dtime

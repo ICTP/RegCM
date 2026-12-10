@@ -353,6 +353,16 @@ module mod_cu_interface
           end if
         end if
 
+        ! Restart the sums of the forcing tendencies for the next call
+        if ( lcuforcing ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+            m2c%tdyn(j,i,k) = d_zero
+            m2c%qdyn(j,i,k) = d_zero
+            m2c%tpbl(j,i,k) = d_zero
+            m2c%qpbl(j,i,k) = d_zero
+          end do
+        end if
+
         if ( ipptls == 2 ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
             if ( cuscheme(j,i) == 5 .or. cuscheme(j,i) == 2 ) then

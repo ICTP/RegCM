@@ -93,6 +93,7 @@ module mod_output
 #endif
   use mod_projections, only : anyprojparams, regcm_projection
   use mod_atm_interface, only : atm0, atm1, atm2, atms, ccn, cuqpbl, cutpbl, &
+    cuqdyn, cutdyn, &
     drydepflx, dstor, flw, flwd, fsw, heatrt, hstor, kpbl, mddom, mdsub, &
     mo_atm, omega, q_detr, qdiag, rain_cc, rain_ls, sfracb2d, sfracs2d, sfs, &
     sinc, solvl, solvld, solvs, solvsd, ssw2da, svegfrac2d, sxlai2d, tdiag, &
@@ -123,7 +124,8 @@ module mod_output
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
     atm_qx_io, atm_t_io, atm_tke_io, atm_u_io, atm_v_io, atm_w_io, br_io, &
     atm_cfp_io, atm_dens_io, &
-    cbmf2d_io, cu_avg_ww_io, cuqpbl_io, cutpbl_io, deltas_io, dstor_io, &
+    cbmf2d_io, cu_avg_ww_io, cuqpbl_io, cutpbl_io, cuqdyn_io, cutdyn_io, &
+    deltas_io, dstor_io, &
     dtrnof_io, &
     emisv_io, eta_io, flw_io, flwd_io, fsw_io, gwet_io, heatrt_io, hfx_io, &
     hi_io, hstor_io, kpbl_io, ldew_io, ldmsk1_io, ldmsk_io, lwdifalb_io, &
@@ -1911,6 +1913,8 @@ module mod_output
           if ( lcuforcing ) then
             cutpbl_io = cutpbl
             cuqpbl_io = cuqpbl
+            cutdyn_io = cutdyn
+            cuqdyn_io = cuqdyn
           end if
           if ( any(icup == 6) .or. any(icup == 5) ) then
             cu_avg_ww_io = avg_ww
@@ -2098,6 +2102,8 @@ module mod_output
           if ( lcuforcing ) then
             call grid_collect(cutpbl,cutpbl_io,jci1,jci2,ici1,ici2,1,kz)
             call grid_collect(cuqpbl,cuqpbl_io,jci1,jci2,ici1,ici2,1,kz)
+            call grid_collect(cutdyn,cutdyn_io,jci1,jci2,ici1,ici2,1,kz)
+            call grid_collect(cuqdyn,cuqdyn_io,jci1,jci2,ici1,ici2,1,kz)
           end if
           if ( any(icup == 6) .or. any(icup == 5) ) then
             call grid_collect(avg_ww,cu_avg_ww_io,jci1,jci2,ici1,ici2,1,kz)

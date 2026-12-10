@@ -122,8 +122,9 @@ module mod_atm_interface
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cldfra => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cldlwc => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: heatrt => null( )
-  ! Forcing tendencies of the cumulus scheme (lcuforcing): dynamics of the
-  ! step and PBL of the previous step, in physics tendency units
+  ! Forcing tendencies of the cumulus scheme (lcuforcing): dynamics and PBL
+  ! tendencies summed over the steps since the last cumulus call, in
+  ! physics tendency units
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cutdyn => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cuqdyn => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cutpbl => null( )

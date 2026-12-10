@@ -32,7 +32,7 @@ module mod_cu_tiedtke
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
   use mod_runparams, only : iqc, iqv, iqi, dx, ichem, iaerosol, &
-         iindirect, ipptls, ichcumtra, rcmtimer, icup, dtcum, io3
+         iindirect, ipptls, ichcumtra, rcmtimer, icup, dtcum, dtsec, io3
   use mod_runparams, only : icldfrac, lcuforcing
   use mod_runparams, only : k2_const, kfac_deep, kfac_shal, iconvcf
   use mod_runparams, only : rcrit
@@ -226,6 +226,7 @@ module mod_cu_tiedtke
     implicit none
     type(mod_2_cum), intent(in) :: m2c
     integer(ik4) :: i, j, k, n, ii
+    real(rkx) :: rnstep
 #ifdef DEBUG
     character(len=dbgslen) :: subroutine_name = 'tiedtkedrv'
     integer(ik4), save :: idindx = 0
@@ -314,16 +315,19 @@ module mod_cu_tiedtke
       pqtec(ii,k) = d_zero ! detrained humidity tendency
       ! pressure top limit for convection: the level above tropopause
     end do
-    ! Forcing of the other processes (MOLOCH only): the dynamics of the
-    ! step, the radiative heating and the PBL tendencies of the previous
-    ! step. The surface fluxes then enter through the PBL tendencies and
-    ! not through the sub cloud flux convergence of the shallow closure.
+    ! Forcing of the other processes (MOLOCH only): the dynamics and PBL
+    ! tendencies averaged over the model steps since the last cumulus
+    ! call (summed in the core) and the radiative heating. The surface
+    ! fluxes then enter through the PBL tendencies and not through the
+    ! sub cloud flux convergence of the shallow closure.
     if ( lcuforcing ) then
+      rnstep = dtsec / dtcum
       do concurrent ( ii = 1:nipoi, k = 1:kz )
         i = imap(ii)
         j = jmap(ii)
-        xtext(ii,k) = m2c%tdyn(j,i,k) + m2c%heatrt(j,i,k) + m2c%tpbl(j,i,k)
-        xqext(ii,k) = m2c%qdyn(j,i,k) + m2c%qpbl(j,i,k)
+        xtext(ii,k) = (m2c%tdyn(j,i,k) + m2c%tpbl(j,i,k)) * rnstep + &
+                      m2c%heatrt(j,i,k)
+        xqext(ii,k) = (m2c%qdyn(j,i,k) + m2c%qpbl(j,i,k)) * rnstep
       end do
     else
       do concurrent ( ii = 1:nipoi, k = 1:kz )

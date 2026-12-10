@@ -38,7 +38,10 @@ status=0
 # hours) and RICO (one day) shallow cumulus cases and the FIRE (one day)
 # stratocumulus case run with the settings of scm_les.py: DEPHY forcing,
 # geostrophic wind of the target file, no relaxation; interactive
-# radiation only in FIRE. FIRE also runs with the sequential split
+# radiation only in FIRE. The TOGA COARE cases (three days of December
+# 1992, each cumulus scheme) run with the time series forcing of the
+# Intensive Flux Array (scm_toga_forcing.txt) and the settings of
+# scm_toga.py. FIRE also runs with the sequential split
 # (isplit = 1, IFS order). BOMEX also runs with the UW, MYJ and Shin-Hong
 # boundary layer schemes, FIRE with the WSM5 and WDM7 microphysics and the
 # Amazon with WSM7; FIRE with RRTMG if SCM_RRTMDIR gives its tables.
@@ -53,6 +56,10 @@ cases="tiedtke:scm_profiles.txt:scm_tiedtke
        coupled:scm_itcz.txt:scm_coupled_em_itcz
        coupled:scm_amazon.txt:scm_coupled_grell_amazon
        coupled:scm_itcz.txt:scm_coupled_grell_itcz
+       coupled:scm_toga.txt:scm_coupled_toga
+       coupled:scm_toga.txt:scm_coupled_kf_toga
+       coupled:scm_toga.txt:scm_coupled_em_toga
+       coupled:scm_toga.txt:scm_coupled_grell_toga
        coupled:scm_bomex.txt:scm_coupled_bomex
        coupled:scm_rico.txt:scm_coupled_rico
        coupled:scm_fire.txt:scm_coupled_fire
@@ -88,6 +95,9 @@ for case in $cases; do
     # the ITCZ case also runs the WTG omega and the wind relaxation
     case $name in
       *itcz) extra="$extra ndays = 1.0, tauwtg = 10800.0, tauwind = 10800.0," ;;
+      *toga) extra="$extra frcfile = '$here/scm_toga_forcing.txt',
+        ndays = 3.0, taurelax = 1.0e12, tauwind = 10800.0, irad = 1,
+        iocnflux = 1," ;;
       *bomex*) extra="$extra ndays = 0.25, irad = 0, taurelax = 1.0e12,
         lgeos = .true., iocnflux = 0, ustarfix = 0.28," ;;
       *rico) extra="$extra ndays = 1.0, irad = 0, taurelax = 1.0e12,

@@ -43,6 +43,7 @@ module mod_init
   use mod_lm_interface, only : dtbat, initialize_surface_model, lms
   use mod_atm_interface, only : albvl, albvs, aldifl, aldifs, aldirl, aldirs, &
     atm0, atm1, atm2, atms, ccn, coszrs, cuqpbl, cutpbl, &
+    cuqdyn, cutdyn, &
     drydepflx, dstor, dub, dvb, flw, &
     flwd, fsw, heatrt, hstor, kpbl, mddom, mdsub, mo_atm, ptrop, sfracb2d, &
     sfracs2d, sfracv2d, sfs, sinc, solvl, solvld, solvs, solvsd, ssw2da, &
@@ -74,7 +75,8 @@ module mod_init
     atm2_t_io, atm2_tke_io, atm2_u_io, atm2_v_io, atm2_w_io, atm_pai_io, &
     atm_qx_io, atm_t_io, atm_tke_io, atm_u_io, atm_v_io, atm_w_io, br_io, &
     atm_cfp_io, atm_dens_io, &
-    cbmf2d_io, cu_avg_ww_io, cuqpbl_io, cutpbl_io, deltas_io, dstor_io, &
+    cbmf2d_io, cu_avg_ww_io, cuqpbl_io, cutpbl_io, cuqdyn_io, cutdyn_io, &
+    deltas_io, dstor_io, &
     dtrnof_io, &
     emisv_io, eta_io, flw_io, flwd_io, fsw_io, gwet_io, heatrt_io, hfx_io, &
     hi_io, hstor_io, kpbl_io, ldew_io, ldmsk1_io, ldmsk_io, lwdifalb_io, &
@@ -578,6 +580,8 @@ module mod_init
         if ( lcuforcing ) then
           cutpbl = cutpbl_io
           cuqpbl = cuqpbl_io
+          cutdyn = cutdyn_io
+          cuqdyn = cuqdyn_io
         end if
         if ( any(icup == 6) .or. any(icup == 5) ) then
           avg_ww = cu_avg_ww_io
@@ -771,6 +775,8 @@ module mod_init
         if ( lcuforcing ) then
           call grid_distribute(cutpbl_io,cutpbl,jci1,jci2,ici1,ici2,1,kz)
           call grid_distribute(cuqpbl_io,cuqpbl,jci1,jci2,ici1,ici2,1,kz)
+          call grid_distribute(cutdyn_io,cutdyn,jci1,jci2,ici1,ici2,1,kz)
+          call grid_distribute(cuqdyn_io,cuqdyn,jci1,jci2,ici1,ici2,1,kz)
         end if
         if ( any(icup == 6) .or. any(icup == 5 ) ) then
           call grid_distribute(cu_avg_ww_io,avg_ww,jci1,jci2,ici1,ici2,1,kz)
