@@ -1493,6 +1493,8 @@ module mod_cu_kf
         dmf2(nk) = dmf(nk)
       end do
       fabe = d_one
+      fabeold = fabe
+      aincold = ainc
       stab = 0.95_rkx
       noitr = 0
       istop = 0
@@ -1721,8 +1723,6 @@ module mod_cu_kf
         end if
         dabe = max(abe-abeg, 0.1_rkx*abe)
         fabe = abeg/abe
-        aincold = ainc
-        fabeold = fabe
         if ( fabe > d_one .and. ishall == 0 ) then
           ishall = 2
           cycle modelpoints
