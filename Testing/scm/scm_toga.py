@@ -26,7 +26,8 @@
 #   - the apparent heat source Q1 (cumulus + boundary layer +
 #     microphysics + radiation) and moisture sink Q2 (-L/cp of the
 #     humidity tendencies of the same schemes) against the observed ones;
-#   - the drift of temperature and humidity from the observed state.
+#   - the drift of temperature and humidity from the observed state
+#     (mean, and temperature over the last day).
 #
 # Examples (files built in the current directory by make_toga_case.py):
 #   scm_toga.py                             whole IOP, scm_toga_iop*
@@ -186,10 +187,18 @@ def evaluate(steps, fobs, dtfrc, obs, skip=1.0):
         k = nearest(pl, p)
         r['prof'][pl] = (p[k], q1[k], q1o[k], q2[k], q2o[k], qr[k],
                          mean(dT[k]), mean(dq[k]))
-    r['final_dT'] = {pl: steps[-1]['levels']['T'][nearest(pl, p)] -
-                     fobs[min(int(round(steps[-1]['time'] * 3600.0 /
-                                        dtfrc)), len(fobs) - 1)][0]
-                     [nearest(pl, p)] for pl in PLEV}
+    # drift over the last day of the run
+    tend = steps[-1]['time'] - 24.0
+    r['final_dT'] = {}
+    for pl in PLEV:
+        k = nearest(pl, p)
+        x = []
+        for s in steps:
+            n = int(round(s['time'] * 3600.0 / dtfrc))
+            if s['time'] > tend and n < len(fobs) and \
+                    abs(n * dtfrc / 3600.0 - s['time']) < 1.0e-3:
+                x.append(s['levels']['T'][k] - fobs[n][0][k])
+        r['final_dT'][pl] = mean(x)
     return r
 
 
@@ -202,7 +211,7 @@ def report(r, title):
     print('  surface fluxes (W/m2): SH %6.1f obs %6.1f   LH %6.1f obs %6.1f'
           % (r['shf'], r['shf_obs'], r['lhf'], r['lhf_obs']))
     print('  level(hPa)   Q1  obs   Q2  obs (K/day)   QR   mean dT(K) '
-          'dq(g/kg)  final dT')
+          'dq(g/kg)  last day dT')
     for pl in PLEV:
         p, q1, q1o, q2, q2o, qr, dT, dq = r['prof'][pl]
         print('  %7.1f %6.2f %5.2f %5.2f %5.2f %10.2f %9.2f %8.2f %9.2f' % (
@@ -233,7 +242,7 @@ def main():
     fobs, dtfrc = read_forcing(frc)
     obs = read_obs(obsf)
     settings = {'frcfile': frc, 'taurelax': '1.0e12', 'tauwind': '10800.0',
-                'irad': '1', 'iocnflux': '1', 'nout': '12',
+                'irad': '1', 'iocnflux': '1',
                 'ndays': '%.4f' % ((len(fobs) - 1) * dtfrc / 86400.0)}
     for s in a.set:
         k, v = s.split('=', 1)

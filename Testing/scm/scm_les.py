@@ -56,17 +56,15 @@ RD = 287.04
 CASES = {
     'bomex': {'settings': {'ndays': '0.25', 'irad': '0',
                            'taurelax': '1.0e12', 'lgeos': '.true.',
-                           'iocnflux': '0', 'ustarfix': '0.28',
-                           'nout': '12'},
+                           'iocnflux': '0', 'ustarfix': '0.28'},
               'window': (3, 6)},
     'rico': {'settings': {'ndays': '1.0', 'irad': '0',
                           'taurelax': '1.0e12', 'lgeos': '.true.',
-                          'iocnflux': '1', 'ocnsw': '0.0', 'ocnlw': '0.0',
-                          'nout': '12'},
+                          'iocnflux': '1', 'ocnsw': '0.0', 'ocnlw': '0.0'},
              'window': (20, 24)},
     'fire': {'settings': {'ndays': '1.0', 'irad': '1', 'ladvt': '.true.',
                           'taurelax': '1.0e12', 'lgeos': '.true.',
-                          'iocnflux': '1', 'nout': '12'},
+                          'iocnflux': '1'},
              'window': (0, 24)},
 }
 

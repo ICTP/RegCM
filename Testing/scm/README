@@ -130,8 +130,9 @@ Coupled test
 ------------
 scm_coupled calls tiedtkedrv (or kfdrv with cumulus = 'kain-fritsch'),
 the Sundqvist cloud fraction and nogtom (NoTo),
-and holtbl every dtstep (300 s) on the same state, as the MOLOCH core
-does, and advances the state with their
+and holtbl every dtstep (240 s; the cumulus scheme every dtcum, 480 s)
+on the same state, as the MOLOCH core does, at the grid spacing dxkm
+(55 km) of the South America test, and advances the state with their
 tendencies plus the large scale forcing: the input tendencies of the
 profile file (here a radiative cooling of 1.5 K/day), the vertical
 advection by its omega (ERA5 monthly mean), and a relaxation of T and q
@@ -170,6 +171,13 @@ the model (case insensitive, '-' or '_'): pbl_scheme, cumulus,
 microphysics, cloud_fraction and radiation_scheme (see below).
 
 Options of &scmparam beyond the forcing above:
+  lcuforc            Tiedtke and Grell get the forcing tendencies of the
+                     model (lcuforcing, .true. by default, parallel split
+                     only): the large scale forcing of the column (the
+                     dynamics of the model) and the boundary layer
+                     tendencies averaged over the steps since the last
+                     cumulus call, and the radiative heating; .false.:
+                     no input tendencies
   tauwind, windfac   winds relax to windfac times the target winds in
                      tauwind (0, default: Coriolis around the initial
                      winds times windfac)
@@ -247,8 +255,9 @@ rewritten with SCM_UPDATE=1 make check (see Running).
 
 Emanuel (cumulus = 'emanuel', &emanparam) and Grell (cumulus = 'grell',
 &grellparam,
-the large-scale omega of the case as wpas) get the state and, as in the
-model, no input tendencies; their tendencies of temperature and humidity
+the large-scale omega of the case as wpas) get the state; Grell, as
+Tiedtke, also the forcing tendencies (lcuforc, see above); their
+tendencies of temperature and humidity
 go to NoTo with the others, the condensate detrained by Grell goes to NoTo
 as for Tiedtke, and the mfu and
 cloud type columns are as for Kain-Fritsch. "make check" runs the Amazon
@@ -377,7 +386,7 @@ state:
 The rain of a free column follows the observed omega (daily correlation
 about 0.9 for all the schemes), so the mean rain, the heating profile,
 the surface fluxes and the drift of the column are the useful numbers.
-In the column only Tiedtke gets input tendencies (with lcuforc).
+Tiedtke and Grell get the forcing tendencies (lcuforc, default).
 "make check" runs the three day window with the four cumulus schemes
 against reference/scm_coupled_toga.dig, scm_coupled_kf_toga.dig,
 scm_coupled_em_toga.dig and scm_coupled_grell_toga.dig.

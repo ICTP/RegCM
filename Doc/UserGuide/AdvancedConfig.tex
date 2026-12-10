@@ -1044,9 +1044,9 @@ This namelist controls the cloud fraction algorithms.
                       ! Used in Emanuel, Kain-Fritsh and Tiedtke to compute
                       ! convective cloud fraction.
                       ! cldfrac = kfac * log(1.0+k2_const*MassFlux)
- kfac_shal = 0.07,    ! Factor cumulus mass flux - cloud fraction - shallow
+ kfac_shal = 0.035,   ! Factor cumulus mass flux - cloud fraction - shallow
                       ! Factor in above formula for cloud fraction
- kfac_deep = 0.14,    ! Factor cumulus mass flux - cloud fraction - deep
+ kfac_deep = 0.07,    ! Factor cumulus mass flux - cloud fraction - deep
                       ! Factor in above formula for cloud fraction
  iconvcf   = 0,       ! Convective cloud fraction formula (mass flux
                       ! schemes: Tiedtke, Kain-Fritsch, Emanuel, Grell)
@@ -1090,7 +1090,7 @@ This namelist controls the NoTo microphysics scheme
  rkconv = 0.5e-4,           ! Autoconversion coefficient for iautoconv=2
  skconv = 1.0e-3,           ! Autoconversion coefficient for snow
  rcldiff = 1.0e-6,          ! Diffusion coefficient for evaporation
- rcldiffp = 6.0e-6,         ! Turbulent erosion coefficient (1/s) of the ice
+ rcldiffp = 6.0e-5,         ! Turbulent erosion coefficient (1/s) of the ice
                             ! part of the prognostic cloud (icldfrac = 8)
  rcovpmin = 0.1,            ! Minimum precipitation coverage
  rpecons = 5.547e-5,        ! Evaporation constant Kessler

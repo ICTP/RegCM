@@ -242,12 +242,18 @@ runs the soundings 1, 21, \ldots, 141 with the \code{advrad} forcing.
 \verb=scm_coupled.F90= integrates the Tiedtke, NoTo, radiation and
 Holtslag schemes together in time, with the grid layout, configuration
 and allocations of the single scheme drivers. Every time step
-\code{dtstep} (default 300~s) the schemes are called through
+\code{dtstep} (default 240~s, the cumulus scheme every \code{dtcum},
+480~s, at the grid spacing \code{dxkm}, 55~km, of the South America
+test) the schemes are called through
 \code{tiedtkedrv} (or \code{kfdrv}), \code{sundqvist\_cldfrac} and
 \code{nogtom}, \code{colmod3} (every \code{dtrad}) and \code{holtbl},
 on the same
 state and in this order, as the MOLOCH core calls them: the
-cumulus scheme gets zero input tendencies, the PBL height of the previous
+cumulus scheme gets (\code{lcuforc}, default; Tiedtke and Grell) the
+forcing tendencies of the model, \code{lcuforcing}: the large scale
+forcing of the column and the boundary layer tendencies summed over the
+steps since its last call (averaged by the scheme) and the radiative
+heating, the PBL height of the previous
 call of the boundary layer scheme and the friction velocity of the
 surface (neutral log law over land, ocean scheme over the ocean). The state is advanced with the sum of the tendencies of the two
 schemes and of the large scale forcing:
@@ -368,7 +374,8 @@ also the radiative heating of NoTo, and the net surface radiation replaces \code
 fixed.
 
 The namelist has a \code{scmparam} group (\code{infile},
-\code{outfile}, \code{tgtfile}, \code{dtstep}, \code{ndays},
+\code{outfile}, \code{tgtfile}, \code{frcfile}, \code{dtstep},
+\code{dtcum}, \code{lcuforc}, \code{ndays},
 \code{nout}, \code{dxkm}, \code{taurelax}, \code{zrelax},
 \code{tauwtg}, \code{zwtg}, \code{tauwind}, \code{windfac},
 \code{lgeos}, \code{ustarfix}, \code{ladvt}, \code{isplit},
@@ -462,8 +469,9 @@ With \code{cumulus} = \code{'emanuel'} the cumulus scheme is Emanuel
 (\code{cupemandrv}, parameters of \code{\&emanparam}), with
 \code{cumulus} = \code{'grell'} Grell
 (\code{cuparan}, parameters of \code{\&grellparam}, with the
-large-scale vertical velocity of the case as \code{wpas}). As in the
-model they get the state and no input tendencies. Their output is handled
+large-scale vertical velocity of the case as \code{wpas}). They get the
+state; Grell, as Tiedtke, also the forcing tendencies
+(\code{lcuforc}). Their output is handled
 as for Kain-Fritsch: no mass flux, cloud type 1 when they rain; the
 condensate detrained by Grell goes to NoTo as for Tiedtke. \code{make check}
 runs the Amazon and ITCZ cases with both

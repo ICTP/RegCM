@@ -75,8 +75,8 @@ program scm_tiedtke
   ! Defaults: as in Main/mod_params.F90
   infile = 'scm_profiles.txt'
   outfile = 'scm_tiedtke.out'
-  dtcum = 300.0_rkx
-  dxkm = 25.0_rkx
+  dtcum = 480.0_rkx
+  dxkm = 55.0_rkx
   entrpen_lnd = 0.5e-3_rkx
   entrpen_ocn = 0.5e-3_rkx
   detrpen_lnd = 0.75e-4_rkx
@@ -105,8 +105,8 @@ program scm_tiedtke
   rtaufac = 4.0_rkx
   rcapqadv = 0.8_rkx
   k2_const = 500.0_rkx
-  kfac_shal = 0.07_rkx
-  kfac_deep = 0.14_rkx
+  kfac_shal = 0.035_rkx
+  kfac_deep = 0.07_rkx
   iconvcf = 0
 
   nmlfile = 'scm_tiedtke.in'

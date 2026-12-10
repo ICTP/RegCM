@@ -134,10 +134,14 @@
 ! of csplit (default 'rad pbl cu mic'), each on the state left by the
 ! ones before it; Tiedtke gets the state after the forcing with the
 ! tendencies of the physics called before it (IFS).
-! With lcuforc = .true. (parallel split only) Tiedtke gets as input
-! tendencies the large scale forcing (advection and relaxation) of the
-! previous step, as the dynamics tendency of the model (default
-! .false.: zero input tendencies).
+! With lcuforc = .true. (default; parallel split only) Tiedtke and Grell
+! get the forcing tendencies of the model (lcuforcing): the large scale
+! forcing (advection and relaxation, standing for the dynamics) and the
+! boundary layer tendencies averaged over the steps since the last
+! cumulus call, and the radiative heating; .false.: zero input
+! tendencies. The cumulus scheme is called every dtcum (480 s), the
+! other processes every dtstep (240 s), dxkm (55 km) is the grid spacing
+! of the South America test.
 ! With frcfile (one column, e.g. scm_toga_forcing.txt) the forcing is a
 ! time series instead: omega, horizontal advection of T and q, SST,
 ! prescribed surface fluxes (iocnflux = 0) and the observed T, q, u, v
@@ -170,6 +174,7 @@ program scm_coupled
     cu_cfmax, declin, &
     detrpen_lnd, &
     detrpen_ocn, dt, dtabem, dtcum, dtrad, dtsec, dx, dxsq, eccen, eccf, &
+    lcuforcing, &
     entrdd, entrpen_lnd, entrpen_ocn, entshalp, iaerosol, &
     atwo, czero, iautoconv, ibltyp, ichem, iclimaaer, iclimao3, icldfrac, &
     iconvcf, nuk, rstbl, alphae, betae, coeffr, coeffs, cu, damp, dtmax, &
@@ -262,7 +267,7 @@ program scm_coupled
   ! the physics (T, qv, cloud water and ice)
   real(rkx), allocatable, dimension(:,:) :: tf, qf, acct, accq
   real(rkx), allocatable, dimension(:,:,:) :: qcf, accqc
-  integer(ik4) :: nout
+  integer(ik4) :: nout, ncum
   integer(ik4) :: ncol, nk, j, k, n, iu, io, ios, istep, nsteps
   character(len=32), allocatable, dimension(:) :: col_name
   character(len=10), allocatable, dimension(:) :: col_date
@@ -314,7 +319,7 @@ program scm_coupled
   integer(ik4) :: kw
   character(len=512) :: line
 
-  namelist /scmparam/ infile, outfile, dtstep, ndays, nout, dxkm, &
+  namelist /scmparam/ infile, outfile, dtstep, dtcum, ndays, nout, dxkm, &
     taurelax, zrelax, tgtfile, tauwtg, zwtg, tauwind, windfac,    &
     omfac, lgeos, ustarfix, ladvt, lcuforc, isplit, csplit, frcfile, &
     iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
@@ -352,10 +357,13 @@ program scm_coupled
   tgtfile = 'scm_amazon_target.txt'
   frcfile = ''
   nfrc = 0
-  dtstep = 300.0_rkx
+  ! time steps and grid spacing of the South America test (MOLOCH,
+  ! 0.5 degrees): cumulus every second step
+  dtstep = 240.0_rkx
+  dtcum = 480.0_rkx
   ndays = 5.0_rkx
-  nout = 12
-  dxkm = 12.0_rkx
+  nout = 0
+  dxkm = 55.0_rkx
   taurelax = 86400.0_rkx
   zrelax = 0.0_rkx
   tauwtg = 0.0_rkx
@@ -365,7 +373,7 @@ program scm_coupled
   windfac = 1.0_rkx
   lgeos = .false.
   ladvt = .false.
-  lcuforc = .false.
+  lcuforc = .true.
   isplit = 0
   csplit = 'rad pbl cu mic'
   ustarfix = 0.0_rkx
@@ -401,8 +409,8 @@ program scm_coupled
   rtaufac = 4.0_rkx
   rcapqadv = 0.8_rkx
   k2_const = 500.0_rkx
-  kfac_shal = 0.07_rkx
-  kfac_deep = 0.14_rkx
+  kfac_shal = 0.035_rkx
+  kfac_deep = 0.07_rkx
   iconvcf = 0
   lnoto = .true.
   microphysics = 'noto'
@@ -434,7 +442,7 @@ program scm_coupled
   rkconv = 0.5e-4_rkx
   skconv = 1.0e-3_rkx
   rcldiff = 1.0e-6_rkx
-  rcldiffp = 6.0e-6_rkx
+  rcldiffp = 6.0e-5_rkx
   rcovpmin = 0.1_rkx
   rpecons = 5.547e-5_rkx
   budget_compute = .false.
@@ -528,7 +536,8 @@ program scm_coupled
     call scm_error('cannot open '//trim(nmlfile))
   end if
   if ( cldinhom_ice < d_zero ) cldinhom_ice = cldinhom
-  nout = max(nout,1)
+  ! default output every hour
+  if ( nout <= 0 ) nout = max(nint(3600.0_rkx/dtstep),1)
   icumulus = scheme_code('cumulus',cumulus,msg)
   if ( icumulus == unknown_scheme ) call scm_error(trim(msg))
   ipbl = scheme_code('pbl',pbl_scheme,msg)
@@ -575,7 +584,13 @@ program scm_coupled
   clfrcv = cu_cfmax(dxkm)
   dt = dtstep
   rdt = d_one/dt
-  dtcum = dtstep
+  ! cumulus every ncum steps, as syncro_cum of the model
+  ncum = max(nint(dtcum/dtstep),1)
+  dtcum = real(ncum,rkx)*dtstep
+  ! forcing tendencies of the model (lcuforcing): Tiedtke and Grell,
+  ! parallel split
+  lcuforcing = lcuforc .and. isplit == 0 .and. &
+    (icumulus == 5 .or. icumulus == 2)
   nsteps = nint(ndays*86400.0_rkx/dtstep)
 
   ! Read the column profiles
@@ -845,7 +860,7 @@ program scm_coupled
     else
       call surface_fluxes
       call set_targets
-      call cu_call(.false.)
+      if ( mod(istep-1,ncum) == 0 ) call cu_call(.false.)
 
       ! Cloud fraction and microphysics, on the same state, with the
       ! cumulus tendencies as input (detrained condensate in qdetr)
@@ -917,6 +932,14 @@ program scm_coupled
             omls(j,k)*(dtdp - rovcp*t(j,k)/pa(j,k)) - wr*(t(j,k)-tg)
           lsfq(j,k) = fqen(j,k) - omls(j,k)*dqdp - &
             wrelax(j,k)*(q(j,k)-qg) + dwdp*(qg-q(j,k))
+          if ( lcuforcing ) then
+            ! forcing of the step summed for the next cumulus call, as
+            ! the dynamics and PBL sums of the MOLOCH core
+            m2c%tdyn(j,1,k) = m2c%tdyn(j,1,k) + lsft(j,k)
+            m2c%qdyn(j,1,k) = m2c%qdyn(j,1,k) + lsfq(j,k)
+            m2c%tpbl(j,1,k) = m2c%tpbl(j,1,k) + ptt(j,k)
+            m2c%qpbl(j,1,k) = m2c%qpbl(j,1,k) + pqt(j,k)
+          end if
           t(j,k) = t(j,k) + dt*(ctt(j,k) + mtt(j,k) + ptt(j,k) + &
             hrad(j,k) + tadv(j,k) - &
             omls(j,k)*(dtdp - rovcp*t(j,k)/pa(j,k)) - &
@@ -1132,13 +1155,12 @@ program scm_coupled
         m2c%qxten(j,1,:,iqc) = accqc(j,:,1)
         m2c%qxten(j,1,:,iqi) = accqc(j,:,2)
       end do
-    else if ( lcuforc .and. icumulus == 5 ) then
-      ! Tiedtke, parallel split: the large scale forcing of the
-      ! previous step as input tendencies
-      do j = 1, ncol
-        m2c%tten(j,1,:) = lsft(j,:)
-        m2c%qxten(j,1,:,iqv) = lsfq(j,:)
-      end do
+    else if ( lcuforcing ) then
+      ! Tiedtke or Grell, parallel split: the forcing tendencies of the
+      ! model (mod_cu_interface), the large scale forcing and the PBL
+      ! tendencies summed over the steps since the last call (averaged by
+      ! the scheme) and the radiative heating
+      m2c%heatrt(:,1,:) = hrad
     end if
     if ( icumulus == 5 ) then
       ! Tiedtke: the large scale omega (Pa/s)
@@ -1178,6 +1200,12 @@ program scm_coupled
       case ( 6 )
         call kfdrv(m2c)
     end select
+    if ( lcuforcing ) then
+      m2c%tdyn(:,:,:) = d_zero
+      m2c%qdyn(:,:,:) = d_zero
+      m2c%tpbl(:,:,:) = d_zero
+      m2c%qpbl(:,:,:) = d_zero
+    end if
 
   end subroutine cu_call
 
@@ -1334,7 +1362,7 @@ program scm_coupled
           end do
         case (3)
           ! Cumulus
-          call cu_call(.true.)
+          if ( mod(istep-1,ncum) == 0 ) call cu_call(.true.)
           do j = 1, ncol
             do k = 1, nk
               if ( lnoto ) then
@@ -1895,6 +1923,11 @@ program scm_coupled
     call getmem(m2c%vas,1,ncol,1,1,1,nk,'scm:vas')
     call getmem(m2c%qxas,1,ncol,1,1,1,nk,1,nqx,'scm:qxas')
     call getmem(m2c%tten,1,ncol,1,1,1,nk,'scm:ctten')
+    call getmem(m2c%heatrt,1,ncol,1,1,1,nk,'scm:cheatrt')
+    call getmem(m2c%tdyn,1,ncol,1,1,1,nk,'scm:ctdyn')
+    call getmem(m2c%qdyn,1,ncol,1,1,1,nk,'scm:cqdyn')
+    call getmem(m2c%tpbl,1,ncol,1,1,1,nk,'scm:ctpbl')
+    call getmem(m2c%qpbl,1,ncol,1,1,1,nk,'scm:cqpbl')
     call getmem(m2c%uten,1,ncol,1,1,1,nk,'scm:cuten')
     call getmem(m2c%vten,1,ncol,1,1,1,nk,'scm:cvten')
     call getmem(m2c%qxten,1,ncol,1,1,1,nk,1,nqx,'scm:cqxten')

@@ -453,8 +453,8 @@ module mod_params
     rh0land   = 0.85_rkx   ! Relative humidity threshold for land at surface
     rh0oce    = 0.80_rkx   ! Relative humidity threshold for ocean at surface
     k2_const  = 500.0_rkx  ! K2 CF factor relation with updraft mass flux
-    kfac_shal = 0.07_rkx   ! Conv. cf factor in relation with updraft mass flux
-    kfac_deep = 0.14_rkx   ! Conv. cf factor in relation with updraft mass flux
+    kfac_shal = 0.035_rkx  ! Conv. cf factor in relation with updraft mass flux
+    kfac_deep = 0.07_rkx   ! Conv. cf factor in relation with updraft mass flux
     iconvcf   = 0          ! Conv. cf formula: 0 log of mfu, 1 Xu-Krueger
     larcticcorr = .true.   ! Vavrus and Waliser Arctic cloud correction
     cldinhom  = 0.4_rkx    ! Factor on the in-cloud water seen by radiation
@@ -478,7 +478,7 @@ module mod_params
     rkconv = 0.5e-4_rkx ! 1.0/20000.0
     skconv = 1.0e-3_rkx
     rcldiff = 1.0e-6_rkx
-    rcldiffp = 6.0e-6_rkx
+    rcldiffp = 6.0e-5_rkx
     rcovpmin = 0.1_rkx
     rpecons = 5.547e-5_rkx
     !
