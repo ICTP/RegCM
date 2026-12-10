@@ -57,6 +57,10 @@ module mod_cu_grell
 
   public :: allocate_mod_cu_grell, cuparan
 
+  ! In-cloud water (kg/kg) of the cover of the detrained condensate for
+  ! the prognostic cloud fraction
+  real(rkx), public, parameter :: qcov_grell = 4.0e-3_rkx
+
   ! Driver parameters, as in the WRF driver
   real(rkx), parameter :: ccnclean = 250.0_rkx
   real(rkx), parameter :: ccn_const = 1500.0_rkx

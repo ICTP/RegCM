@@ -394,9 +394,6 @@ module mod_runparams
 
   logical, public :: rrtm_extend
   integer(ik4), public :: irrtm
-  integer(ik4), public :: irrtm_cldov
-  integer(ik4), public :: irrtm_sw_opcliq
-  integer(ik4), public :: irrtm_sw_opcice
   integer(ik4), public :: inflgsw
   integer(ik4), public :: iceflgsw
   integer(ik4), public :: liqflgsw

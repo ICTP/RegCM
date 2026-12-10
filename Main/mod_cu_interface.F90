@@ -41,8 +41,8 @@ module mod_cu_interface
       cu_mfcon, cu_cfero
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
       pmean, nmctop
-  use mod_cu_em, only : allocate_mod_cu_em, cupemandrv, cbmf2d
-  use mod_cu_grell, only : allocate_mod_cu_grell, cuparan
+  use mod_cu_em, only : allocate_mod_cu_em, cupemandrv, cbmf2d, qcov_emanuel
+  use mod_cu_grell, only : allocate_mod_cu_grell, cuparan, qcov_grell
   use mod_cu_kf, only : allocate_mod_cu_kf, kf_lutab, kfdrv
   use mod_cu_shallow, only : shallcu
 
@@ -60,12 +60,6 @@ module mod_cu_interface
   public :: avg_ww
   public :: total_precip_points
   public :: cu_cldfrc
-
-  ! In-cloud water (kg/kg) of the cover of the detrained condensate of
-  ! Grell and Emanuel for the prognostic cloud fraction (Grell: 4 g/kg,
-  ! thinner trade cumulus deck than 1 g/kg in the 3D months)
-  real(rkx), parameter :: qcov_grell = 4.0e-3_rkx
-  real(rkx), parameter :: qcov_emanuel = 1.0e-3_rkx
 
   type(mod_2_cum) :: m2c
   type(cum_2_mod) :: c2m

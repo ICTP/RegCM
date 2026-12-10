@@ -54,6 +54,10 @@ module mod_cu_em
 
   public :: allocate_mod_cu_em, cupemandrv
 
+  ! In-cloud water (kg/kg) of the cover of the detrained condensate for
+  ! the prognostic cloud fraction
+  real(rkx), public, parameter :: qcov_emanuel = 1.0e-3_rkx
+
   real(rkx), parameter :: mincbmf = 1.0e-30_rkx
   real(rkx), parameter :: delt0 = 300.0_rkx
   ! Fall speeds (Pa/s) of rain and snow
