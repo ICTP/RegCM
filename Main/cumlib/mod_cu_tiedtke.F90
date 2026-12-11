@@ -116,6 +116,7 @@ module mod_cu_tiedtke
         ptopmax, xphfx, xpqfx, xpzpbl, xpust
   ! Forcing tendencies of the other processes (lcuforcing)
   real(rkx), pointer, contiguous, dimension(:,:) :: xtext, xqext
+  real(rkx), pointer, contiguous, dimension(:,:) :: xtpbl, xqpbl
   real(rkx), pointer, contiguous, dimension(:,:) :: ptte, pvom, pvol, pqte, &
         pxlte, pverv, pmfu, xpg, xpgh, plu, pwu, pmfd
   integer(ik4), pointer, contiguous, dimension(:) :: kctop, kcbot
@@ -177,6 +178,8 @@ module mod_cu_tiedtke
     call getmem(ptte,1,nipoi,1,kz,'mod_cu_tiedtke:ptte')
     call getmem(xtext,1,nipoi,1,kz,'mod_cu_tiedtke:xtext')
     call getmem(xqext,1,nipoi,1,kz,'mod_cu_tiedtke:xqext')
+    call getmem(xtpbl,1,nipoi,1,kz,'mod_cu_tiedtke:xtpbl')
+    call getmem(xqpbl,1,nipoi,1,kz,'mod_cu_tiedtke:xqpbl')
     call getmem(pvom,1,nipoi,1,kz,'mod_cu_tiedtke:pvom')
     call getmem(pvol,1,nipoi,1,kz,'mod_cu_tiedtke:pvol')
     call getmem(pqte,1,nipoi,1,kz,'mod_cu_tiedtke:pqte')
@@ -317,9 +320,9 @@ module mod_cu_tiedtke
     end do
     ! Forcing of the other processes (MOLOCH only): the dynamics and PBL
     ! tendencies averaged over the model steps since the last cumulus
-    ! call (summed in the core) and the radiative heating. The surface
-    ! fluxes then enter through the PBL tendencies and not through the
-    ! sub cloud flux convergence of the shallow closure.
+    ! call (summed in the core) and the radiative heating. The PBL part
+    ! is kept apart: the sub cloud closure replaces it with the surface
+    ! flux convergence (see below).
     if ( lcuforcing ) then
       rnstep = dtsec / dtcum
       do concurrent ( ii = 1:nipoi, k = 1:kz )
@@ -328,11 +331,15 @@ module mod_cu_tiedtke
         xtext(ii,k) = (m2c%tdyn(j,i,k) + m2c%tpbl(j,i,k)) * rnstep + &
                       m2c%heatrt(j,i,k)
         xqext(ii,k) = (m2c%qdyn(j,i,k) + m2c%qpbl(j,i,k)) * rnstep
+        xtpbl(ii,k) = m2c%tpbl(j,i,k) * rnstep
+        xqpbl(ii,k) = m2c%qpbl(j,i,k) * rnstep
       end do
     else
       do concurrent ( ii = 1:nipoi, k = 1:kz )
         xtext(ii,k) = d_zero
         xqext(ii,k) = d_zero
+        xtpbl(ii,k) = d_zero
+        xqpbl(ii,k) = d_zero
       end do
     end if
     do concurrent ( ii = 1:nipoi, k = 1:kz )
@@ -1662,15 +1669,18 @@ module mod_cu_tiedtke
         dqcv(n) = dqcv(n) + max(d_zero,tenq(n,k)) * (pf(n,k+1)-pf(n,k))
         if ( ldcum(n) .and. k >= kcbot(n) .and. k <= ksrc(n) ) then
           dhpbl(n) = dhpbl(n) + &
-            (wlhv*tenq(n,k)+cpd*tent(n,k))*(pf(n,k+1)-pf(n,k))
+            (wlhv*(tenq(n,k)-xqpbl(n,k)) + &
+             cpd*(tent(n,k)-xtpbl(n,k)))*(pf(n,k+1)-pf(n,k))
         end if
       end do
-      ! Without lcuforcing the input tendencies do not include the PBL:
-      ! cumulus is the first physics call. Add the convergence in the sub
-      ! cloud layer of the turbulent fluxes (positive downward) built by
-      ! cucall from the surface fluxes, i.e. the vertical diffusion term
-      ! of the IFS. With lcuforcing the PBL tendencies are in tent, tenq.
-      if ( ldcum(n) .and. .not. lcuforcing ) then
+      ! Add the convergence in the sub cloud layer of the turbulent
+      ! fluxes (positive downward) built by cucall from the surface
+      ! fluxes, i.e. the vertical diffusion term of the IFS. Without
+      ! lcuforcing the input tendencies have no PBL part (cumulus is the
+      ! first physics call); with lcuforcing it is removed above, as the
+      ! PBL scheme also mixes moisture through cloud base and its sub
+      ! cloud tendency underestimates the supply to the updrafts.
+      if ( ldcum(n) ) then
         k = kcbot(n)
         dhpbl(n) = dhpbl(n) + egrav * &
           (wlhv*(qhfl(n,k)-qhfl(n,ksrc(n)+1)) + &

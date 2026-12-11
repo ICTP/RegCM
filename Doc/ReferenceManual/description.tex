@@ -2287,13 +2287,17 @@ tendencies averaged over the steps since the last call of the scheme,
 plus the last radiative heating rate. The two sums are reset after each
 call and kept in the restart file. The state seen by the scheme is the current one, the
 tendencies only drive the closures and are removed from the convective
-tendencies returned to the model. The surface fluxes then reach the
-shallow closure through the PBL tendencies, and the sub-cloud convergence
-of the turbulent fluxes is not added. Without \verb=lcuforcing=, and with
-the hydrostatic and MM5 non-hydrostatic cores, the input tendencies are
-zero. The single column test
-(\verb=Testing/scm=, \verb=lcuforc=) passes the large scale forcing of
-the previous step.
+tendencies returned to the model. The sub-cloud moist static energy
+convergence of the shallow closure (and of the first guess of the cloud
+base mass flux) excludes the PBL part of these tendencies and adds
+instead the sub-cloud convergence of the turbulent fluxes built from the
+surface fluxes, as without \verb=lcuforcing=: the vertical diffusion
+also carries moisture through cloud base into the cloud layer, and its
+sub-cloud tendency underestimates the supply the shallow updrafts
+remove. Without \verb=lcuforcing=, and with the hydrostatic and MM5
+non-hydrostatic cores, the input tendencies are zero. The single column
+test (\verb=Testing/scm=, \verb=lcuforc=) builds the same averages
+from its large scale forcing and PBL tendencies.
 
 The scheme produces temperature and moisture tendencies from the vertical
 divergence of the mass-flux profiles, and generates separate liquid and ice
