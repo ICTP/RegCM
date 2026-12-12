@@ -40,7 +40,7 @@ module mod_rad_cosp
   use mod_intkinds, only : ik4, ik8
   use mod_realkinds, only : rk8, rkx
   use mod_dynparam, only : kz, kzp1, jci1, jci2, ici1, ici2
-  use mod_runparams, only : ipptls, iqv, iqc, iqi, icosp
+  use mod_runparams, only : ipptls, iqv, iqc, iqi, icosp, icldrei
   use mod_regcm_types, only : mod_2_rad
   use mod_rad_common, only : cloud_layer, ice_inhom_ratio
   use mod_constants, only : egrav, rgas
@@ -159,6 +159,7 @@ module mod_rad_cosp
     implicit none
     type(mod_2_rad), intent(inout) :: m2r
     real(rk8) :: tk, ql, qi, cf, wp_in, fi, re_l, re_i, dzk, rice
+    integer :: irei
     type(cosp_optical_inputs) :: cin
     type(cosp_column_inputs) :: cst
     type(rng_state), dimension(:), allocatable :: rngs
@@ -172,6 +173,7 @@ module mod_rad_cosp
     real(rk8) :: zh, zb, kabs, kabsl, kabsi
     nj = jci2-jci1+1
     rice = ice_inhom_ratio( )
+    irei = icldrei
     ! The simulators run on the host: copy back the inputs from the
     ! device (nothing to do with unified memory)
 !$acc update self(m2r%tatms,m2r%phatms,m2r%pfatms,m2r%qxatms) if_present
@@ -231,7 +233,7 @@ module mod_rad_cosp
           call cloud_layer(real(m2r%cldfrc(j,i,k),rk8),        &
                            real(m2r%cldlwc(j,i,k),rk8),dzk,tk,ql,qi, &
                            m2r%ldmsk(j,i) == 1,                       &
-                           real(m2r%xlat(j,i),rk8),0.0_rk8,rice,      &
+                           real(m2r%xlat(j,i),rk8),0.0_rk8,rice,irei, &
                            cf,wp_in,fi,re_l,re_i)
           if ( cf > 0.0_rk8 ) then
             tca(p,k) = cf

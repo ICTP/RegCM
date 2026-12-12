@@ -600,7 +600,17 @@
                       ! (cloud inhomogeneity, Cahalan et al. 1994, plus
                       ! tuning to CERES/MODIS); 1.0 for homogeneous clouds
  cldinhom_ice = -1.0, ! Same factor for the ice part of the cloud water;
-                      ! a negative value uses cldinhom
+                      ! a negative value uses cldinhom with the CCM
+                      ! and 1.0 with the RRTMG radiation
+ icldrei = -1,        ! Ice effective radius seen by the radiation
+                      ! (negative: 0 with the CCM, 1 with the RRTMG)
+                      ! 0 : Sun (2001) with the minimum size
+                      !     20 + 40 cos(lat) micron (ECMWF IFS)
+                      ! 1 : temperature table of the RRTMG of WRF
+                      ! 2 : Sun (2001) with 20 micron minimum size
+ iccmswcld = 0,       ! CCM short wave optical depth of partial clouds
+                      ! 0 : tau*cf/(1+0.15*(1-cf)*tau) (0.22 for ice)
+                      ! 1 : tau*cf**1.5 (CCM3.6.6)
                       !--------------------- CCN PARAMETERS-------------------
  rcrit     = 13.5,    ! Mean critical radius ! 
  coef_ccn  = 2.5e+20, ! Coefficient determined by assuming a lognormal PMD

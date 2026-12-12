@@ -225,7 +225,7 @@ module mod_micro_interface
     implicit none
     real(rkx), pointer, contiguous, &
       dimension(:,:,:), intent(inout) :: cldlwc, cldfra
-    real(rkx) :: w1, w2, liq, ice, fcc_ls, cwc, finh
+    real(rkx) :: w1, w2, liq, ice, fcc_ls, cwc, finh, wl
     integer(ik4) :: i, j, k
 
     if ( icldfrac == 3 ) then
@@ -301,6 +301,24 @@ module mod_micro_interface
     do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
       mc2mo%fcc(j,i,k) = min(max(mc2mo%fcc(j,i,k),d_zero),d_one)
     end do
+
+    ! The single moment schemes (WSM5, WSM7, WDM7) condense only at grid
+    ! saturation and evaporate at once the condensate detrained by the
+    ! cumulus schemes, so the cover of the cloud fraction scheme holds
+    ! little or no grid condensate. Its in-cloud liquid water is then at
+    ! least the temperature function of the convective cloud times the
+    ! liquid fraction of the mixed phase ramp, as the diagnosed cloud
+    ! water of the Thompson cover in WRF (icloud = 3) but without ice.
+    if ( ipptls > 2 ) then
+      do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+        if ( mc2mo%fcc(j,i,k) > lowcld ) then
+          wl = ((max(rtice,min(rtwat,mo2mc%t(j,i,k)))-rtice) * &
+                rtwat_rtice_r)**2
+          totc(j,i,k) = max(totc(j,i,k), &
+                            mc2mo%fcc(j,i,k)*wl*clwfromt(mo2mc%t(j,i,k)))
+        end if
+      end do
+    end if
 
     !-----------------------------------------------------------------
     ! 2.  Combine large-scale and convective fraction and liquid water

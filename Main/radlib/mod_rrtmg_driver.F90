@@ -46,7 +46,7 @@ module mod_rrtmg_driver
   use mod_rad_outrad, only : radout
   use mod_runparams, only : calday, eccf, hsigma, iaerosol, iceflglw, &
     iceflgsw, ichem, icld, iclimaaer, idirect, iindirect, imcica, inflglw, &
-    inflgsw, chtrname, &
+    inflgsw, chtrname, icldrei, &
     ipptls, iqc, iqi, iqv, irng, liqflglw, liqflgsw, rcmtimer, sigma, solcon, &
     syncro_radfor
   use mod_regcm_types, only : mod_2_rad, rad_2_mod
@@ -617,6 +617,7 @@ module mod_rrtmg_driver
     integer(ik4) :: i, j, k, kj, ns, n, itr, iso4
     real(rk8), parameter :: verynearone = 0.999999_rk8
     real(rk8) :: cdnc, cwp, rho, rice
+    integer :: irei
     real(rk8) :: tmp1l, tmp2l, tmp3l, tmp1i, tmp2i, tmp3i
     real(rk8) :: w1, w2, p1, p2
 !
@@ -1028,6 +1029,7 @@ module mod_rrtmg_driver
       end do
     end if
     rice = ice_inhom_ratio( )
+    irei = icldrei
     !
     ! The cloud seen by the radiation (cloud_layer, as the CCM scheme):
     ! cloud fraction, in cloud liquid and ice water paths (g/m2), ice
@@ -1045,8 +1047,8 @@ module mod_rrtmg_driver
           end if
           call cloud_layer(m2r%cldfrc(j,i,kj),m2r%cldlwc(j,i,kj), &
                            deltaz(n,k),tlay(n,k),ql1(n,k),qi1(n,k),   &
-                           ioro(n) == 1,dlat(n),cdnc,rice,cldf(n,k),cwp, &
-                           fice(n,k),rel(n,k),rei(n,k))
+                           ioro(n) == 1,dlat(n),cdnc,rice,irei,       &
+                           cldf(n,k),cwp,fice(n,k),rel(n,k),rei(n,k))
           ciwp(n,k) = cwp * fice(n,k)
           clwp(n,k) = cwp * (1.0_rk8 - fice(n,k))
         end do

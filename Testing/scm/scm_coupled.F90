@@ -113,7 +113,9 @@
 ! (RCP4.5); built in ozone profile; no aerosol; clouds as cucloud and
 ! cldfrac of the model (convective cloud at most cu_cfmax(dxkm) overlapped
 ! with the NoTo cloud, in cloud water times cldinhom, default 0.4, the
-! ice part times cldinhom_ice, default cldinhom);
+! ice part times cldinhom_ice; ice radius icldrei and CCM short wave
+! partial cloud iccmswcld as in &cldparam, with the same defaults by
+! radiation scheme);
 ! surface albedo of the model ocean (iwhitecap =
 ! 0) or albland on land, emissivity 0.98 (ocean) or 0.96 (land), ground
 ! temperature the SST or the one of the boundary layer input. Its net
@@ -170,7 +172,7 @@ program scm_coupled
     jci2, jci2ga, jdi1, jdi2, kz, kzm1, kzm2, kzp1, kzp2, kzp3, kzp4, ntr, &
     sixteenth_dayspy, vernal_equinox
   use mod_runparams, only : auto_rate_kessl, &
-    budget_compute, cldinhom, cldinhom_ice, clfrcv, &
+    budget_compute, cldinhom, cldinhom_ice, icldrei, iccmswcld, clfrcv, &
     cu_cfmax, declin, &
     detrpen_lnd, &
     detrpen_ocn, dt, dtabem, dtcum, dtrad, dtsec, dx, dxsq, eccen, eccf, &
@@ -324,7 +326,8 @@ program scm_coupled
     omfac, lgeos, ustarfix, ladvt, lcuforc, isplit, csplit, frcfile, &
     iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
-    radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice
+    radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice, &
+    icldrei, iccmswcld
   namelist /rrtmparam/ inflgsw, iceflgsw, liqflgsw, inflglw, iceflglw, &
     liqflglw, icld, irng, imcica
   namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
@@ -428,6 +431,8 @@ program scm_coupled
   irad = 1
   cldinhom = 0.4_rkx
   cldinhom_ice = -1.0_rkx
+  icldrei = -1
+  iccmswcld = 0
   lradcmp = .false.
   radcmpfile = 'scm_radcmp.txt'
   dtrad = 1800.0_rkx
@@ -535,7 +540,6 @@ program scm_coupled
   else if ( command_argument_count( ) > 0 ) then
     call scm_error('cannot open '//trim(nmlfile))
   end if
-  if ( cldinhom_ice < d_zero ) cldinhom_ice = cldinhom
   ! default output every hour
   if ( nout <= 0 ) nout = max(nint(3600.0_rkx/dtstep),1)
   icumulus = scheme_code('cumulus',cumulus,msg)
@@ -551,6 +555,21 @@ program scm_coupled
   end if
   irrtm = scheme_code('radiation',radiation_scheme,msg)
   if ( irrtm == unknown_scheme ) call scm_error(trim(msg))
+  ! Defaults by radiation scheme, as the model (mod_params)
+  if ( cldinhom_ice < d_zero ) then
+    if ( irrtm == 1 ) then
+      cldinhom_ice = d_one
+    else
+      cldinhom_ice = cldinhom
+    end if
+  end if
+  if ( icldrei < 0 ) then
+    if ( irrtm == 1 ) then
+      icldrei = 1
+    else
+      icldrei = 0
+    end if
+  end if
   if ( icumulus /= 2 .and. icumulus /= 4 .and. icumulus /= 5 .and. &
        icumulus /= 6 ) &
     call scm_error('cumulus must be grell, emanuel, tiedtke or '// &
@@ -2108,10 +2127,13 @@ program scm_coupled
   ! Cloud fraction and in cloud water for the radiation, as cucloud and
   ! cldfrac of the model (icup > 1): the convective cloud
   ! of the cumulus scheme (at most clfrcv) overlapped with the large
-  ! scale cloud of the microphysics, with the Liang (2005) scaling.
+  ! scale cloud of the microphysics, the in-cloud water times cldinhom.
+  ! With the single moment schemes (imicro > 2) the in-cloud water of the
+  ! large scale cover is at least clwfromt times the liquid fraction of
+! the mixed phase ramp, as cldfrac of the model.
   subroutine rad_clouds
     implicit none
-    real(rkx) :: cuf, cwc, fls, totc, w2
+    real(rkx) :: cuf, cwc, fls, totc, w2, wl
     do j = 1, ncol
       do k = 1, nk
         cuf = min(cu_cldfrc(j,1,k),clfrcv)
@@ -2124,6 +2146,10 @@ program scm_coupled
           totc = merge(qcnd(j,k,iqc),d_zero,qcnd(j,k,iqc) >= 2.0e-7_rkx) + &
                  merge(qcnd(j,k,iqi),d_zero,qcnd(j,k,iqi) >= 2.0e-7_rkx)
           totc = totc*1000.0_rkx*pa(j,k)/(rgas*t(j,k))
+          if ( imicro > 2 .and. fls > lowcld ) then
+            wl = ((max(rtice,min(rtwat,t(j,k)))-rtice)*rtwat_rtice_r)**2
+            totc = max(totc,fls*wl*clwfromt(t(j,k)))
+          end if
         end if
         if ( cuf > lowcld ) then
           if ( fls > lowcld ) then

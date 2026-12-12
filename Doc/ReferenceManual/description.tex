@@ -2428,7 +2428,16 @@ fraction follows a maximum-overlap assumption,
 and the corresponding in-cloud liquid water content (LWC) is a weighted blend
 of the large-scale condensate and the convective in-cloud condensate. This is
 provided by the cumulus scheme where it computes it (Tiedtke), otherwise it is
-a temperature-based estimate. Both radiation schemes (CCM and RRTMG) see
+a temperature-based estimate. The single moment WSM5,
+WSM7 and WDM7 schemes condense only at grid saturation and evaporate at
+once the condensate detrained by the cumulus schemes, so the large-scale
+cover holds little or no grid condensate: with them the large-scale
+in-cloud water is at least the same temperature-based estimate times the
+liquid fraction of the mixed phase ramp of the saturation (one at 0~$^\circ$C,
+zero at $-$23~$^\circ$C), as the diagnosed cloud water of the Thompson cloud
+fraction in WRF but liquid only, so that the minimum does not add ice
+clouds. Both
+radiation schemes (CCM and RRTMG) see
 the merged cloud of each model layer, at full levels, where its in-cloud water
 path is at least 0.01~g\,m$^{-2}$, with the same ice fraction and effective
 radii. The scheme-weighted LWC is multiplied by the constant factor
@@ -2446,9 +2455,24 @@ thick convective clouds, which dominate the cloud radiative effects,
 and brings them close to CERES and the cloud optical depth and water
 paths close to MODIS. The ice part of the in-cloud water can be given its
 own factor, \texttt{cldinhom\_ice} (by default the same as
-\texttt{cldinhom}): the radiation and the COSP simulators then see the
+\texttt{cldinhom} with the CCM and 1, the full ice water, with the RRTMG,
+whose ice optics are less absorbing in the long wave): the radiation and
+the COSP simulators then see the
 liquid times \texttt{cldinhom} and the ice times \texttt{cldinhom\_ice},
 with the ice fraction of the layer recomputed from the two.
+The liquid effective radius is 14~$\mu$m over the ocean and 11~$\mu$m
+over land, ramping to the ocean value between 0 and $-$20~$^\circ$C as
+in CAM3, unless computed from the droplet number of the sulfate aerosol.
+The ice effective radius is selected with \texttt{icldrei}: the
+generalized effective size of Sun (2001) from the ice water content and
+temperature, at least $20+40\cos\phi$~$\mu$m at latitude $\phi$ as in
+the ECMWF IFS (0, the default with the CCM) or at least 20~$\mu$m (2),
+or the temperature table of the RRTMG of WRF (1, the default with the
+RRTMG). In the CCM short wave a
+partial cloud of fraction $f$ enters the layer with the optical depth
+$\tau f/(1+0.15(1-f)\tau)$ (0.22 for ice, \texttt{iccmswcld}=0, the
+default) or $\tau f^{1.5}$ as in CCM3.6.6 (\texttt{iccmswcld}=1), with
+$\tau$ the in-cloud optical depth.
 The eight large-scale schemes, selected by the name given in brackets
 (internally the integer \texttt{icldfrac} from 0 to 7), are described
 below.\\

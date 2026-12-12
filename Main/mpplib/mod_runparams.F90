@@ -168,6 +168,12 @@ module mod_runparams
   real(rkx), public :: cldinhom
   ! Factor on the in-cloud ice seen by the radiation (inhomogeneity)
   real(rkx), public :: cldinhom_ice
+  ! Ice effective radius of the radiation: 0 Sun (2001) with latitude
+  ! floor, 1 WRF temperature table, 2 Sun (2001) with 20 micron floor
+  integer(ik4), public :: icldrei
+  ! CCM short wave partial cloud optical depth: 0 tau*cf/(1+...),
+  ! 1 tau*cf**1.5 (CCM3.6.6)
+  integer(ik4), public :: iccmswcld
   ! Aerosol effects
   real(rkx), public :: rcrit
   real(rkx), public :: coef_ccn

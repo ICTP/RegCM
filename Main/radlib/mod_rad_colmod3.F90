@@ -23,7 +23,7 @@ module mod_rad_colmod3
   use mod_memutil, only : getmem, getmem, getmem
   use mod_runparams, only : ipptls, eccf, ichem, iindirect
   use mod_runparams, only : iqv, iqc, iqi, chtrname
-  use mod_runparams, only : iclimaaer
+  use mod_runparams, only : iclimaaer, icldrei
   use mod_rad_radiation, only : radctl, radtype, radtables
   use mod_rad_common, only : gasabsnxt, gasabstot, gasemstot, absemin
   use mod_rad_common, only : o3prof, taucldsp, dosw, dolw, doabsems
@@ -215,6 +215,7 @@ module mod_rad_colmod3
     integer(ik4) :: nj, npr
     integer(ik4) :: iso4
     real(rk8) :: cdnc, rice
+    integer :: irei
     real(rk8) :: kabs, kabsi, kabsl, cldemis, arg
 #ifdef DEBUG
     character(len=dbgslen) :: subroutine_name = 'colmod3'
@@ -472,6 +473,7 @@ module mod_rad_colmod3
       end do
     end if
     rice = ice_inhom_ratio( )
+    irei = icldrei
     !
     ! The cloud seen by the radiation (cloud_layer, as RRTMG): cloud
     ! fraction, in cloud water path (g/m2), ice fraction and effective
@@ -496,7 +498,7 @@ module mod_rad_colmod3
       end if
       call cloud_layer(m2r%cldfrc(j,i,k),m2r%cldlwc(j,i,k),rt%dz(k,n), &
                        rt%t(k,n),rt%ql(k,n),rt%qi(k,n),rt%ioro(n) == 1, &
-                       rt%dlat(n),cdnc,rice,temp(k,n),rt%clwp(k,n),     &
+                       rt%dlat(n),cdnc,rice,irei,temp(k,n),rt%clwp(k,n), &
                        rt%fice(k,n),rt%rel(k,n),rt%rei(k,n))
 #if !defined(STDPAR_FIXED)
     end do

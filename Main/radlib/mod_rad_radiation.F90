@@ -26,7 +26,7 @@ module mod_rad_radiation
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
   use mod_runparams, only : idirect, ichem, iclimaaer
-  use mod_runparams, only : scon
+  use mod_runparams, only : scon, iccmswcld
   use mod_ipcc_scenario, only : ghgval, igh_cfc11, igh_cfc12, igh_ch4, &
     igh_co2, igh_n2o
 
@@ -4207,7 +4207,7 @@ module mod_rad_radiation
                  dbarii, dbarli, ebarii, ebarli, fbarii, fbarli, &
                  psf, trayoslp, wavmid, wgtint
     real(rk8), dimension(4) :: ww
-    integer(ik4) :: n, k, indxsl, ns, is
+    integer(ik4) :: n, k, indxsl, ns, is, iswc
     real(rk8), parameter :: tmp1 = 0.5_rk8/(egravgts*sslp)
     real(rk8), parameter :: tmp2 = delta*regravgts
     real(rk8) :: sqrco2, xptop, pdel, path
@@ -4388,6 +4388,7 @@ module mod_rad_radiation
       ! Set reflectivities for surface based on mid-point wavelength
       !
       wavmid = (wavmin(ns)+wavmax(ns))*0.5_rk8
+      iswc = iccmswcld
       do concurrent ( n = n1:n2 )
         if ( czengt0(n) ) then
           do k = 1, kz
@@ -4424,13 +4425,21 @@ module mod_rad_radiation
             !              (1.0_rk8+(1.0_rk8-0.78_rk8)*((1.0_rk8-cld(k,n)) * &
             !              (clwp(k,n)*tmp1i*fice(k,n))))
             !
-            tauxcl(k,n,ns) = ((clwp(k,n)*cld(k,n)) * &
-              (1.0_rk8-fice(k,n))*tmp1l) / &
-              (1.0_rk8+(1.0_rk8-0.85_rk8)*((1.0_rk8-cld(k,n))*      &
-              (clwp(k,n)*tmp1l*(1.0_rk8-fice(k,n)))))
-            tauxci(k,n,ns) = (clwp(k,n)*cld(k,n)*fice(k,n)*tmp1i) /  &
-                          (1.0_rk8+(1.0_rk8-0.78_rk8)*((1.0_rk8-cld(k,n)) * &
-                          (clwp(k,n)*tmp1i*fice(k,n))))
+            if ( iswc == 1 ) then
+              ! Scheme 1 above, of the CCM3.6.6 (iccmswcld = 1)
+              tauxcl(k,n,ns) = clwp(k,n)*tmp1l*(1.0_rk8-fice(k,n)) * &
+                               cld(k,n)*sqrt(cld(k,n))
+              tauxci(k,n,ns) = clwp(k,n)*tmp1i*fice(k,n) * &
+                               cld(k,n)*sqrt(cld(k,n))
+            else
+              tauxcl(k,n,ns) = ((clwp(k,n)*cld(k,n)) * &
+                (1.0_rk8-fice(k,n))*tmp1l) / &
+                (1.0_rk8+(1.0_rk8-0.85_rk8)*((1.0_rk8-cld(k,n))*      &
+                (clwp(k,n)*tmp1l*(1.0_rk8-fice(k,n)))))
+              tauxci(k,n,ns) = (clwp(k,n)*cld(k,n)*fice(k,n)*tmp1i) / &
+                (1.0_rk8+(1.0_rk8-0.78_rk8)*((1.0_rk8-cld(k,n)) * &
+                (clwp(k,n)*tmp1i*fice(k,n))))
+            end if
             outtaucl(k,indxsl,n) = outtaucl(k,indxsl,n) + tauxcl(k,n,ns)
             outtauci(k,indxsl,n) = outtauci(k,indxsl,n) + tauxci(k,n,ns)
             !

@@ -76,6 +76,28 @@ module mod_rad_common
   ! Ice to liquid conversion of the generalized effective size De of
   ! Fu (1996) and Sun (2001) to the ice effective radius: re = 3*sqrt(3)/8 De
   real(rk8), parameter :: dge2rei = 0.64952_rk8
+  ! Ice effective radius (micron) every 1 K from 180 to 274 K of the
+  ! RRTMG of WRF (reicalc, ice in RRTMG_LW/SW), Kristjansson and Mitchell
+  real(rk8), dimension(95), parameter :: retab = [ &
+    5.92779_rk8, 6.26422_rk8, 6.61973_rk8, 6.99539_rk8, 7.39234_rk8, &
+    7.81177_rk8, 8.25496_rk8, 8.72323_rk8, 9.21800_rk8, 9.74075_rk8, &
+    10.2930_rk8, 10.8765_rk8, 11.4929_rk8, 12.1440_rk8, 12.8317_rk8, &
+    13.5581_rk8, 14.2319_rk8, 15.0351_rk8, 15.8799_rk8, 16.7674_rk8, &
+    17.6986_rk8, 18.6744_rk8, 19.6955_rk8, 20.7623_rk8, 21.8757_rk8, &
+    23.0364_rk8, 24.2452_rk8, 25.5034_rk8, 26.8125_rk8, 27.7895_rk8, &
+    28.6450_rk8, 29.4167_rk8, 30.1088_rk8, 30.7306_rk8, 31.2943_rk8, &
+    31.8151_rk8, 32.3077_rk8, 32.7870_rk8, 33.2657_rk8, 33.7540_rk8, &
+    34.2601_rk8, 34.7892_rk8, 35.3442_rk8, 35.9255_rk8, 36.5316_rk8, &
+    37.1602_rk8, 37.8078_rk8, 38.4720_rk8, 39.1508_rk8, 39.8442_rk8, &
+    40.5552_rk8, 41.2912_rk8, 42.0635_rk8, 42.8876_rk8, 43.7863_rk8, &
+    44.7853_rk8, 45.9170_rk8, 47.2165_rk8, 48.7221_rk8, 50.4710_rk8, &
+    52.4980_rk8, 54.8315_rk8, 57.4898_rk8, 60.4785_rk8, 63.7898_rk8, &
+    65.5604_rk8, 71.2885_rk8, 75.4113_rk8, 79.7368_rk8, 84.2351_rk8, &
+    88.8833_rk8, 93.6658_rk8, 98.5739_rk8, 103.603_rk8, 108.752_rk8, &
+    114.025_rk8, 119.424_rk8, 124.954_rk8, 130.630_rk8, 136.457_rk8, &
+    142.446_rk8, 148.608_rk8, 154.956_rk8, 161.503_rk8, 168.262_rk8, &
+    175.248_rk8, 182.473_rk8, 189.952_rk8, 197.699_rk8, 205.728_rk8, &
+    214.055_rk8, 222.694_rk8, 231.661_rk8, 240.971_rk8, 250.639_rk8 ]
 
   contains
 
@@ -164,21 +186,43 @@ module mod_rad_common
   ! Ice effective radius (micron) from the in cloud ice water content iwc
   ! (g/m3), temperature (K) and latitude (degrees): Sun (2001) generalized
   ! effective size with the minimum size 20 + 40 cos(lat) micron, as in
-  ! the ECMWF IFS, converted to the radius with dge2rei.
+  ! the ECMWF IFS (llat), or 20 micron, converted to the radius with
+  ! dge2rei.
   !
-  pure real(rk8) function cloud_rei(iwc,t,lat) result(rei)
+  pure real(rk8) function cloud_rei(iwc,t,lat,llat) result(rei)
 !$acc routine seq
     use mod_constants, only : degrad
     implicit none
     real(rk8), intent(in) :: iwc, t, lat
-    real(rk8) :: tk, x, de
+    logical, intent(in) :: llat
+    real(rk8) :: tk, x, de, demin
     tk = min(273.15_rk8,max(193.15_rk8,t))
     x = max(iwc,1.0e-7_rk8)
     de = (1.2351_rk8+0.0105_rk8*(tk-273.15_rk8)) * &
          (45.8966_rk8*x**0.2214_rk8 + 0.7957_rk8*x**0.2535_rk8*(tk-83.15_rk8))
-    de = max(20.0_rk8+40.0_rk8*cos(lat*real(degrad,rk8)),min(155.0_rk8,de))
+    demin = 20.0_rk8
+    if ( llat ) demin = demin + 40.0_rk8*cos(lat*real(degrad,rk8))
+    de = max(demin,min(155.0_rk8,de))
     rei = dge2rei*de
   end function cloud_rei
+  !
+  ! Ice effective radius (micron) as the RRTMG of WRF: the radius of the
+  ! temperature table retab (reicalc), as generalized effective size
+  ! De = 1.0315 re (Fu, 1996) at most 140 micron, to the radius of the
+  ! Fu and Sun optics.
+  !
+  pure real(rk8) function cloud_rei_wrf(t) result(rei)
+!$acc routine seq
+    implicit none
+    real(rk8), intent(in) :: t
+    integer :: ix
+    real(rk8) :: corr, re
+    ix = min(max(int(t-179.0_rk8),1),94)
+    corr = t - real(int(t),rk8)
+    re = min(140.0_rk8/1.0315_rk8, &
+             retab(ix)*(1.0_rk8-corr)+retab(ix+1)*corr)
+    rei = dge2rei*1.0315_rk8*re
+  end function cloud_rei_wrf
   !
   ! The cloud seen by the radiation schemes, CCM and RRTMG, so that they
   ! differ only in the optics. For one layer, from the cloud fraction cfr
@@ -193,18 +237,21 @@ module mod_rad_common
   !   fice : ice fraction of cwp
   !   rel  : liquid effective radius (micron), CAM3, or Martin et al.
   !          (1994) with the droplet number cdnc
-  !   rei  : ice effective radius (micron), Sun (2001)
+  !   rei  : ice effective radius (micron), Sun (2001) with the latitude
+  !          floor (irei 0) or without it (irei 2), or the temperature
+  !          table of the RRTMG of WRF (irei 1)
   ! The radii have filler values where the cloud fraction is at most
   ! lowcld.
   !
   ! The in-cloud water cwc carries the inhomogeneity factor of the liquid
   ! (cldinhom); rice = cldinhom_ice/cldinhom rescales its ice part.
   pure subroutine cloud_layer(cfr,cwc,dz,t,ql,qi,island,lat,cdnc,rice, &
-                              cf,cwp,fice,rel,rei)
+                              irei,cf,cwp,fice,rel,rei)
 !$acc routine seq
     use mod_constants, only : lowcld
     implicit none
     real(rk8), intent(in) :: cfr, cwc, dz, t, ql, qi, lat, cdnc, rice
+    integer, intent(in) :: irei
     logical, intent(in) :: island
     real(rk8), intent(out) :: cf, cwp, fice, rel, rei
     real(rk8) :: lwc, cwpi
@@ -223,7 +270,14 @@ module mod_rad_common
     end if
     if ( cf > real(lowcld,rk8) ) then
       rel = cloud_rel_cam(t,island)
-      rei = cloud_rei(cwp*fice/dz,t,lat)
+      select case ( irei )
+        case (1)
+          rei = cloud_rei_wrf(t)
+        case (2)
+          rei = cloud_rei(cwp*fice/dz,t,lat,.false.)
+        case default
+          rei = cloud_rei(cwp*fice/dz,t,lat,.true.)
+      end select
       if ( cdnc > 0.0_rk8 ) then
         ! in cloud liquid water content (kg/m3)
         lwc = cwp*(1.0_rk8-fice)/dz*0.001_rk8

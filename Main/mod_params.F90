@@ -21,7 +21,7 @@ module mod_params
     alarm_out_srf, alarm_out_sts, alarm_out_sub, allocate_mod_runparams, &
     alphae, atwo, auto_rate_kessl, &
     base_state_ts0, bdydate1, betae, bk, budget_compute, carb_aging_control, &
-    ccm_h2otab, lcuforcing, &
+    ccm_h2otab, lcuforcing, icldrei, iccmswcld, &
     chechgact, chemsimtype, chtrname, ckh, cldinhom, cldinhom_ice, clfrcv, &
     coef_ccn, coeffr, coeffs, cpldt, cu, cu_cfmax, czero, damp, detrpen_lnd, &
     detrpen_ocn, diaghf, diaghfs, diffu_hgtf, do_parallel_netcdf_in, &
@@ -215,7 +215,7 @@ module mod_params
     namelist /cldparam/ rh0oce, rh0land,  &
       kfac_shal, kfac_deep, k2_const, &
       iconvcf, larcticcorr, cldinhom, cldinhom_ice, rcrit, &
-      coef_ccn
+      coef_ccn, icldrei, iccmswcld
 
     namelist /microparam/ stats, budget_compute, &
       iautoconv, auto_rate_kessl, rkconv, skconv,        &
@@ -458,7 +458,9 @@ module mod_params
     iconvcf   = 0          ! Conv. cf formula: 0 log of mfu, 1 Xu-Krueger
     larcticcorr = .true.   ! Vavrus and Waliser Arctic cloud correction
     cldinhom  = 0.4_rkx    ! Factor on the in-cloud water seen by radiation
-    cldinhom_ice = -1.0_rkx ! Same for the ice part, < 0 : as cldinhom
+    cldinhom_ice = -1.0_rkx ! Same for the ice part, < 0 : by scheme
+    icldrei   = -1         ! Ice radius: 0 Sun 2001, 1 WRF, 2 Sun no lat
+    iccmswcld = 0          ! CCM SW partial cloud: 0 default, 1 CCM3.6.6
     rcrit     = 13.5_rkx   ! Mean critical radius
     coef_ccn  = 2.5e+20_rkx ! Coefficient determined by assuming a lognormal PMD
     !
@@ -926,7 +928,23 @@ module mod_params
         write(stdout,*) 'Read cldparam OK'
 #endif
       end if
-      if ( cldinhom_ice < d_zero ) cldinhom_ice = cldinhom
+      ! Defaults by radiation scheme: the RRTMG with the Fu (1996, 1998)
+      ! ice optics sees the full ice water with the ice radius of WRF,
+      ! the CCM the ice water times cldinhom with the Sun (2001) radius.
+      if ( cldinhom_ice < d_zero ) then
+        if ( irrtm == 1 ) then
+          cldinhom_ice = d_one
+        else
+          cldinhom_ice = cldinhom
+        end if
+      end if
+      if ( icldrei < 0 ) then
+        if ( irrtm == 1 ) then
+          icldrei = 1
+        else
+          icldrei = 0
+        end if
+      end if
       if ( ipptls == 2 ) then
         rewind(ipunit)
         read (ipunit, nml=microparam, iostat=iretval, err=109)
@@ -1737,6 +1755,8 @@ module mod_params
     call bcast(rh0land)
     call bcast(cldinhom)
     call bcast(cldinhom_ice)
+    call bcast(icldrei)
+    call bcast(iccmswcld)
     call bcast(rcrit)
     call bcast(coef_ccn)
     call bcast(larcticcorr)
@@ -2814,6 +2834,12 @@ module mod_params
           '  Conv. CF UMF factor shallow cumul.: ', kfac_shal
       write(stdout,'(a,f11.6)') &
           '  In-cloud water factor (radiation) : ', cldinhom
+      write(stdout,'(a,f11.6)') &
+          '  In-cloud ice factor (radiation)   : ', cldinhom_ice
+      write(stdout,'(a,i2)') &
+          '  Ice effective radius formulation  : ', icldrei
+      write(stdout,'(a,i2)') &
+          '  CCM SW partial cloud formulation  : ', iccmswcld
       write(stdout,'(a,f11.6)') &
           '  CCN mean critical radius          : ', rcrit
       write(stdout,'(a,es11.4)') &
