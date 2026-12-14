@@ -196,6 +196,7 @@ program scm_coupled
     lmfuvdis, lmfwstar, lmoistn2, lsctop, &
     mvelp, &
     mvelpp, nqx, obliq, obliqr, qxcheckval, qxzeroval, rcldiff, rcldiffp, &
+    rdeptoff, rovlliqice, &
     rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rdt, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, ricr_ocn, &
     rkconv, rpecons, rprc_lnd, rprc_ocn, rtaufac, rcapqadv, scenario, &
@@ -206,7 +207,7 @@ program scm_coupled
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_kbot, cu_ktop, &
     cu_prate, cu_qdetr, cu_qten, cu_raincc, cu_srate, cu_tten, cu_uten, &
     cu_vten, cuscheme, init_mod_cumulus, total_precip_points, cu_adetr, &
-    cu_mfcon, cu_cfero
+    cu_mfcon, cu_cfero, cu_qdetrl
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
                              pmean, ktype, pmfu
   use mod_cu_kf, only : allocate_mod_cu_kf, kfdrv, kf_lutab
@@ -270,7 +271,7 @@ program scm_coupled
   real(rkx), allocatable, dimension(:,:) :: tf, qf, acct, accq
   real(rkx), allocatable, dimension(:,:,:) :: qcf, accqc
   integer(ik4) :: nout, ncum
-  integer(ik4) :: ncol, nk, j, k, n, iu, io, ios, istep, nsteps
+  integer(ik4) :: ncol, nk, j, k, n, iu, io, iph, ios, istep, nsteps
   character(len=32), allocatable, dimension(:) :: col_name
   character(len=10), allocatable, dimension(:) :: col_date
   real(rkx), allocatable, dimension(:) :: col_lat, col_lon, col_ps, &
@@ -310,6 +311,9 @@ program scm_coupled
   ! layers in the atmosphere of the case, written to radcmpfile
   logical :: lradcmp
   character(len=256) :: radcmpfile
+  ! when not empty, T, cloud liquid and ice of every column and level are
+  ! written to this file at every output step (phase partition studies)
+  character(len=256) :: phasefile
   type(mod_2_micro) :: mo2mc
   type(micro_2_mod) :: mc2mo
   type(mod_2_cum) :: m2c
@@ -327,7 +331,7 @@ program scm_coupled
     iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
     radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice, &
-    icldrei, iccmswcld
+    icldrei, iccmswcld, phasefile
   namelist /rrtmparam/ inflgsw, iceflgsw, liqflgsw, inflglw, iceflglw, &
     liqflglw, icld, irng, imcica
   namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
@@ -349,7 +353,7 @@ program scm_coupled
     rh0oce, rh0land, larcticcorr
   namelist /microparam/ iautoconv, &
     auto_rate_kessl, rkconv, skconv, rcovpmin,   &
-    rpecons, rcldiff, rcldiffp
+    rpecons, rcldiff, rcldiffp, rdeptoff, rovlliqice
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
     lmoistn2, lsctop
   namelist /uwparam/ atwo, rstbl, czero, nuk
@@ -435,6 +439,7 @@ program scm_coupled
   iccmswcld = 0
   lradcmp = .false.
   radcmpfile = 'scm_radcmp.txt'
+  phasefile = ''
   dtrad = 1800.0_rkx
   dtabem = 64800.0_rkx
   albland = 0.13_rkx
@@ -448,6 +453,8 @@ program scm_coupled
   skconv = 1.0e-3_rkx
   rcldiff = 1.0e-6_rkx
   rcldiffp = 6.0e-5_rkx
+  rdeptoff = 5.0_rkx
+  rovlliqice = 0.65_rkx
   rcovpmin = 0.1_rkx
   rpecons = 5.547e-5_rkx
   budget_compute = .false.
@@ -665,6 +672,9 @@ program scm_coupled
   if ( .not. associated(cu_qdetr) ) then
     call getmem(cu_qdetr,jdi1,jdi2,idi1,idi2,1,kz,'scm:qdetr')
   end if
+  if ( .not. associated(cu_qdetrl) ) then
+    call getmem(cu_qdetrl,jdi1,jdi2,idi1,idi2,1,kz,'scm:qdetrl')
+  end if
   if ( .not. associated(cu_raincc) ) then
     call getmem(cu_raincc,jdi1,jdi2,idi1,idi2,1,kz,'scm:raincc')
   end if
@@ -870,6 +880,10 @@ program scm_coupled
     'dTrad(K/day) lwc(g/m3, in cloud, seen by radiation) '// &
     'cfls(large scale cloud fraction of the cloud scheme)'
   write(io,'(a,3i6)') 'NCOL ', ncol, nk, nsteps/nout
+  if ( len_trim(phasefile) > 0 ) then
+    open(newunit=iph,file=phasefile,status='replace',action='write')
+    write(iph,'(a)') '# column time(h) p(hPa) T(K) ql qi(g/kg)'
+  end if
 
   do istep = 1, nsteps
     time = real(istep-1,rkx)*dt
@@ -1055,10 +1069,18 @@ program scm_coupled
             (qcnd(j,k,iqc)+qcnd(j,k,iqi))*1.0e3_rkx, cfrad(j,k), &
             hrad(j,k)*86400.0_rkx, lwcrad(j,k), cfr(j,k)
         end do
+        if ( len_trim(phasefile) > 0 ) then
+          do k = 1, nk
+            write(iph,'(a,1x,f9.3,f10.3,f9.3,2es14.5e3)') &
+              trim(col_name(j)), time/3600.0_rkx, pa(j,k)*0.01_rkx, &
+              t(j,k), qcnd(j,k,iqc)*1.0e3_rkx, qcnd(j,k,iqi)*1.0e3_rkx
+          end do
+        end if
       end do
     end if
   end do
   close(io)
+  if ( len_trim(phasefile) > 0 ) close(iph)
   write(*,'(a,i4,a,i8,a,a)') ' scm_coupled: ', ncol, ' columns, ', &
     nsteps, ' steps, columns written to ', trim(outfile)
 
@@ -1203,6 +1225,7 @@ program scm_coupled
     cu_cldlwc(:,:,:) = d_zero
     cu_qdetr(:,:,:) = d_zero
     cu_raincc(:,:,:) = d_zero
+    if ( associated(cu_qdetrl) ) cu_qdetrl(:,:,:) = d_zero
     if ( associated(cu_adetr) ) then
       cu_adetr(:,:,:) = d_zero
       cu_mfcon(:,:,:) = d_zero
@@ -1710,6 +1733,7 @@ program scm_coupled
     call getmem(mo2mc%pverv,1,ncol,1,1,1,nk,'scm:mpverv')
     call getmem(mo2mc%heatrt,1,ncol,1,1,1,nk,'scm:mheatrt')
     call getmem(mo2mc%qdetr,1,ncol,1,1,1,nk,'scm:mqdetr')
+    call getmem(mo2mc%qdetrl,1,ncol,1,1,1,nk,'scm:mqdetrl')
     call getmem(mo2mc%qs,1,ncol,1,1,1,nk,'scm:mqs')
     call getmem(mo2mc%rh,1,ncol,1,1,1,nk,'scm:mrh')
     call getmem(mo2mc%cldf,1,ncol,1,1,1,nk,'scm:mcldf')
@@ -1780,6 +1804,13 @@ program scm_coupled
         mo2mc%pverv(j,1,k) = omls(j,k)
         mo2mc%heatrt(j,1,k) = hrad(j,k)
         mo2mc%qdetr(j,1,k) = cu_qdetr(j,1,k)*dt
+        ! liquid part from the updraft of Tiedtke, Kain-Fritsch and
+        ! Grell, as mod_cu_interface
+        if ( icumulus == 5 .or. icumulus == 6 .or. icumulus == 2 ) then
+          mo2mc%qdetrl(j,1,k) = cu_qdetrl(j,1,k)*dt
+        else
+          mo2mc%qdetrl(j,1,k) = -d_one
+        end if
         if ( icldfrac == 8 ) then
           ! cover detrained over the step and net convective mass flux,
           ! as mod_cu_interface

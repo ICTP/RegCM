@@ -324,7 +324,10 @@ The microphysics (\code{lnoto}, default true) is NoTo with the Sundqvist
 cloud fraction (\code{icldfrac} = 0), as in the model with
 \code{ipptls} = 2. As in \verb=mod_cu_interface=, the condensate
 detrained by the cumulus scheme is passed as \code{qdetr}
-(\code{cu\_qdetr} times the time step) and the cumulus tendencies of
+(\code{cu\_qdetr} times the time step), with its liquid part as
+\code{qdetrl} (Tiedtke, Kain-Fritsch and Grell split it at the updraft
+temperature; Emanuel passes $-1$ and NoTo splits it with its own liquid
+fraction), and the cumulus tendencies of
 cloud water and ice are set to zero; NoTo gets the cumulus tendencies as
 input tendencies, the large scale $\omega$ as \code{pverv} and the input
 temperature tendency of the profile file as radiative heating. Cloud

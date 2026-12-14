@@ -512,6 +512,9 @@ module mod_runparams
   real(rkx), public :: skconv
   real(rkx), public :: rcldiff
   real(rkx), public :: rcldiffp
+  ! NoTo liquid to ice deposition: onset (K below 0 C), overlap factor
+  real(rkx), public :: rdeptoff
+  real(rkx), public :: rovlliqice
   ! limit values
   real(rkx), public :: rcovpmin
   ! evaporation values

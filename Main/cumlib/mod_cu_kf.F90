@@ -30,7 +30,7 @@ module mod_cu_kf
   use mod_mpmessage, only : fatal
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_cloud_fraction, &
     cu_cloud_water, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qten, cu_tten, &
-    cuscheme, total_precip_points, cu_qdetr, cu_adetr
+    cuscheme, total_precip_points, cu_qdetr, cu_adetr, cu_qdetrl
   use mod_runparams, only : dx, dxsq, ipptls, ibltyp, dt
   use mod_runparams, only : iqv, iqr, iqi, iqs, iqc
   use mod_runparams, only : kf_entrate, kf_convrate, kf_dpp, kf_max_dtcape
@@ -96,6 +96,8 @@ module mod_cu_kf
   real(rkx), dimension(:,:), pointer, contiguous :: cldlwc_kf
   ! Detrained condensate (kg/kg/s) and detrained mass (1/s) of the updraft
   real(rkx), dimension(:,:), pointer, contiguous :: qdetr_kf, adetr_kf
+  ! liquid part of the detrained condensate (updraft glaciation)
+  real(rkx), dimension(:,:), pointer, contiguous :: qdetrl_kf
   real(rkx), dimension(:,:), pointer, contiguous :: pptliq, pptice
 
   real(rkx), dimension(:,:), pointer, contiguous :: dqdt, dtdt, dqcdt
@@ -178,6 +180,7 @@ module mod_cu_kf
     call getmem(cldfra_sh_kf,1,kz,1,nipoi,'mod_cu_kf:cldfra_sh_kf')
     call getmem(cldlwc_kf,1,kz,1,nipoi,'mod_cu_kf:cldlwc_kf')
     call getmem(qdetr_kf,1,kz,1,nipoi,'mod_cu_kf:qdetr_kf')
+    call getmem(qdetrl_kf,1,kz,1,nipoi,'mod_cu_kf:qdetrl_kf')
     call getmem(adetr_kf,1,kz,1,nipoi,'mod_cu_kf:adetr_kf')
     call getmem(qc_kf,1,kz,1,nipoi,'mod_cu_kf:qc_kf')
     call getmem(qi_kf,1,kz,1,nipoi,'mod_cu_kf:qi_kf')
@@ -275,6 +278,7 @@ module mod_cu_kf
     cldfra_dp_kf(:,:) = d_zero
     cldlwc_kf(:,:) = d_zero
     qdetr_kf(:,:) = d_zero
+    qdetrl_kf(:,:) = d_zero
     adetr_kf(:,:) = d_zero
     ktop(:) = 0
     kbot(:) = 0
@@ -316,6 +320,14 @@ module mod_cu_kf
           cu_qten(j,i,kk,iqc) = d_zero
           cu_qten(j,i,kk,iqi) = d_zero
           cu_qdetr(j,i,kk) = qdetr_kf(k,np)
+        end do
+      end do
+      do k = 1, kz
+        kk = kz - k + 1
+        do np = 1, nipoi
+          i = imap(np)
+          j = jmap(np)
+          cu_qdetrl(j,i,kk) = qdetrl_kf(k,np)
         end do
       end do
       if ( icldfrac == 8 ) then
@@ -1828,6 +1840,7 @@ module mod_cu_kf
       !
       do nk = 1, ltop
         qdetr_kf(nk,np) = (detlq(nk)+detic(nk))*emsd(nk)
+        qdetrl_kf(nk,np) = detlq(nk)*emsd(nk)
         adetr_kf(nk,np) = udr(nk)*emsd(nk)
       end do
       !

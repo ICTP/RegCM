@@ -39,6 +39,9 @@ module mod_cu_common
   real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_prate
   real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_srate
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_qdetr
+  ! liquid part of cu_qdetr (Tiedtke, Kain-Fritsch, Grell)
+  real(rkx), pointer, contiguous, public, dimension(:,:,:) :: &
+    cu_qdetrl => null( )
   ! Prognostic cloud fraction: cover detrained by the updraft [1/s]
   ! (detrained over updraft condensate) and net convective mass flux
   ! (updraft plus downdraft) at the top interface of the layer
@@ -97,6 +100,7 @@ module mod_cu_common
     if ( any(icup == 5) .or. any(icup == 4) .or. any(icup == 2) .or. &
          any(icup == 6) ) then
       call getmem(cu_qdetr,jdi1,jdi2,idi1,idi2,1,kz,'cumulus:qdetr')
+      call getmem(cu_qdetrl,jdi1,jdi2,idi1,idi2,1,kz,'cumulus:qdetrl')
     end if
     if ( any(icup == 5) ) then
       call getmem(cu_raincc,jdi1,jdi2,idi1,idi2,1,kz,'cumulus:raincc')

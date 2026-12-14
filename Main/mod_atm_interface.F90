@@ -172,6 +172,7 @@ module mod_atm_interface
 
   ! Cumulus
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: q_detr => null( )
+  real(rkx), public, pointer, contiguous, dimension(:,:,:) :: q_detrl => null( )
   ! Prognostic cloud fraction: cover detrained by the convection over the
   ! step and net convective mass flux
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: a_detr => null( )
@@ -1219,6 +1220,7 @@ module mod_atm_interface
       call getmem(zpbl,jci1,jci2,ici1,ici2,'storage:zpbl')
       call getmem(kpbl,jci1,jci2,ici1,ici2,'storage:kpbl')
       call getmem(q_detr,jci1,jci2,ici1,ici2,1,kz,'storage:q_detr')
+      call getmem(q_detrl,jci1,jci2,ici1,ici2,1,kz,'storage:q_detrl')
       if ( icldfrac == 8 ) then
         call getmem(a_detr,jci1,jci2,ici1,ici2,1,kz,'storage:a_detr')
         call getmem(mfcon,jci1,jci2,ici1,ici2,1,kz,'storage:mfcon')

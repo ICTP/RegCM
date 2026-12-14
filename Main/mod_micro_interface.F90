@@ -114,7 +114,7 @@ module mod_micro_interface
   subroutine init_micro
     use mod_atm_interface, only : aten, atms, ccn, fcc, heatrt, mddom, &
       mo_atm, ncrrate, pptnc, q_detr, qdiag, rain_ls, rembc, remrat, &
-      rhcrit, sfs, a_detr, mfcon, cfero
+      rhcrit, sfs, a_detr, mfcon, cfero, q_detrl
     implicit none
 
     call assignpnt(mddom%ldmsk,mo2mc%ldmsk)
@@ -135,6 +135,7 @@ module mod_micro_interface
     call assignpnt(atms%ps2d,mo2mc%ps2)
     call assignpnt(heatrt,mo2mc%heatrt)
     call assignpnt(q_detr,mo2mc%qdetr)
+    call assignpnt(q_detrl,mo2mc%qdetrl)
     call assignpnt(fcc,mo2mc%cldf)
     call assignpnt(rhcrit,mo2mc%rhcrit)
     if ( icldfrac == 8 ) then

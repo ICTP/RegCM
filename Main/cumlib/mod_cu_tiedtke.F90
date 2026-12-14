@@ -27,7 +27,7 @@ module mod_cu_tiedtke
   use mod_cu_common, only : avg_ww, cu_chiten, cu_cldfrc, cu_cldlwc, &
     cu_cloud_fraction, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qdetr, &
     cu_qten, cu_raincc, cu_srate, cu_tten, cu_uten, cu_vten, cuscheme, &
-    total_precip_points, cu_adetr, cu_mfcon, cu_cfero
+    total_precip_points, cu_adetr, cu_mfcon, cu_cfero, cu_qdetrl
 #ifdef DEBUG
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
@@ -507,6 +507,16 @@ module mod_cu_tiedtke
         end if
       end do
     end if
+    if ( ipptls == 2 ) then
+      ! liquid part of the detrained condensate
+      do concurrent ( ii = 1:nipoi, k = 1:kz )
+        if ( ktype(ii) > 0 ) then
+          i = imap(ii)
+          j = jmap(ii)
+          cu_qdetrl(j,i,k) = cu_qten(j,i,k,iqc)
+        end if
+      end do
+    end if
 
     if ( ichem == 1 .and. ichcumtra == 1 .and. &
          .not. any(icup == 2 .or. icup == 6) ) then
@@ -912,9 +922,9 @@ module mod_cu_tiedtke
     ! Tracer mixing ratio tendency kg/(kg*s)
     real(rkx), dimension(np,nk,ntrac), intent(inout) :: tenc
     ! Cloud liquid water mixing ratio tendency kg/(kg*s)
-    real(rkx), dimension(np,nk), intent(out) :: tenl
+    real(rkx), dimension(np,nk), intent(inout) :: tenl
     ! Ice water mixing ratio tendency kg/(kg*s)
-    real(rkx), dimension(np,nk), intent(out) :: teni
+    real(rkx), dimension(np,nk), intent(inout) :: teni
     ! Detrained liquid water kg/(m^2*s)
     real(rkx), dimension(np,nk), intent(out) :: lude
     ! Cumulus activation flag
@@ -1044,7 +1054,7 @@ module mod_cu_tiedtke
     integer(ik4) :: nt
     real(rkx), dimension(:,:), allocatable :: xsumc
     real(rkx), dimension(:,:,:), allocatable :: xtenc
-    real(rkx) :: tfl
+    real(rkx) :: tfl, detl, deti
 
     ! ---------------------------------------
     ! 0. Compute Saturation specific humidity
@@ -3567,10 +3577,14 @@ module mod_cu_tiedtke
     ! 14. Compute convective tendencies for liquid and solid
     !     cloud condensate
     ! ------------------------------------------------------
+    ! The detrained condensate is added to the input tendencies
     do concurrent ( n = n1:n2, k = 1:nk )
-      tenl(n,k) = lude(n,k)*egrav/(pf(n,k+1)-pf(n,k))
-      teni(n,k) = (d_one-xalpha(t(n,k)))*tenl(n,k)
-      tenl(n,k) = tenl(n,k) - teni(n,k)
+      detl = lude(n,k)*egrav/(pf(n,k+1)-pf(n,k))
+      ! lude(k) is the condensate of the updraft at level k+1, frozen
+      ! by the glaciation term at the updraft temperature
+      deti = (d_one-xalpha(tu(n,min(k+1,nk))))*detl
+      tenl(n,k) = tenl(n,k) + detl - deti
+      teni(n,k) = teni(n,k) + deti
       mflxr(n,k) = mflxr(n,k)*1.e-3_rkx
       mflxs(n,k) = mflxs(n,k)*1.e-3_rkx
     end do

@@ -19,7 +19,7 @@ module mod_cu_em
   !
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
-  use mod_constants, only : cpd, cpv, cpw, d_10, d_100, d_four, &
+  use mod_constants, only : cpd, cpv, d_10, d_100, d_four, &
     d_half, d_one, d_r100, d_two, d_zero, dlowval, egrav, ep2, rcpd, regrav, &
     onet, rgas, rgowi, rtice, rtwat, rtwat_rtice_r, rwat, tzero, wlhf, wlhs, &
     wlhv
@@ -64,8 +64,11 @@ module mod_cu_em
   real(rkx), parameter :: omtrain = 50.0_rkx
   real(rkx), parameter :: omtsnow = 5.5_rkx
 
-  ! Latent heats
+  ! Heat capacity of condensed water (Emanuel 4.3c value, a compromise
+  ! between liquid and ice) and its difference with that of water vapour,
+  ! the temperature dependence of the latent heat of vaporization
   real(rkx), parameter :: clq = 2500.0_rkx
+  real(rkx), parameter :: cpvmcl = clq - cpv
 
   real(rkx), public, pointer, contiguous, dimension(:,:) :: cbmf2d
 
@@ -266,10 +269,10 @@ module mod_cu_em
         do k = 1, kz
           kk = kzp1 - k
           ! Detrained condensate, liquid and ice with the liquid
-          ! fraction of the saturation (as in Tiedtke), with the latent
-          ! heat of freezing of the ice part. With NoTo it is the
-          ! detrainment source of the microphysics (as for Tiedtke),
-          ! else a tendency of cloud liquid and ice.
+          ! fraction of the saturation (as in Tiedtke). With NoTo it is
+          ! the detrainment source of the microphysics (as for Tiedtke),
+          ! else a tendency of cloud liquid and ice. ft has its latent
+          ! heat of vaporization: the ice part adds the heat of fusion.
           alfaw = satliqfrac(tcup(n,k))
           rmix = d_one/(d_one-qcup(n,k))
           cu_tten(j,i,kk) = ft(n,k) + &
@@ -455,9 +458,9 @@ module mod_cu_em
 !   1. units for precipitation were change from mm/day to mm/s
 !   2. the thermodynamic constants were made consistent with those
 !      of regcm.
-!   3. dependence of latent heat of vaporization on temperature
-!      removed because it is neglected in regcm. this is done by
-!      setting cpv equal to cl and setting wlhv to the regcm value.
+!   3. cpd, cpv and the latent heat of vaporization at 0 C are the
+!      regcm values; cl and the temperature dependence of the latent
+!      heat (lv = wlhv - (cl-cpv)*(t-tzero), liquid) are those of 4.3c.
 !   4. added cloud base (icb) and cloud top (ict) to the output to
 !      compute the cloud fraction and cloud liquid water content.
 !   5. each variable is now explicitly declared.  that is, the
@@ -530,7 +533,7 @@ module mod_cu_em
       gz(1) = d_zero
       cpn(1) = cpd*(d_one-q(n,1)) + cpv*q(n,1)
       h(1) = t(n,1)*cpn(1)
-      lv(1) = wlh(t(n,1))
+      lv(1) = wlhv - cpvmcl*(t(n,1)-tzero)
       hm(1) = lv(1)*q(n,1)
       tv(1) = t(n,1)*(d_one+q(n,1)*rgowi-q(n,1))
       ahmin = 1.0e12_rkx
@@ -541,8 +544,8 @@ module mod_cu_em
         gz(i) = gz(i-1) + (rgas*d_half)*(tvx+tvy)*(p(n,i-1)-p(n,i))/ph(n,i)
         cpn(i) = cpd*(d_one-q(n,i)) + cpv*q(n,i)
         h(i) = t(n,i)*cpn(i) + gz(i)
-        lv(i) = wlh(t(n,i))
-        hm(i) = (cpd*(d_one-q(n,i))+cpv*q(n,i))*(t(n,i)-t(n,1))+ &
+        lv(i) = wlhv - cpvmcl*(t(n,i)-tzero)
+        hm(i) = (cpd*(d_one-q(n,i))+clq*q(n,i))*(t(n,i)-t(n,1))+ &
                  lv(i)*q(n,i)+gz(i)
         tv(i) = t(n,i)*(d_one+q(n,i)*rgowi-q(n,i))
         !
@@ -731,7 +734,7 @@ module mod_cu_em
       ! Calculate liquid water static energy of lifted parcel
       !
       do i = icb, ict
-        hp(i) = h(nk) + (lv(i)+(cpd-cpw)*t(n,i))*ep(i)*clw(i)
+        hp(i) = h(nk) + (lv(i)+(cpd-cpv)*t(n,i))*ep(i)*clw(i)
       end do
       !
       ! Calculate cloud base mass flux and rates of mixing, m(i),
@@ -1007,8 +1010,8 @@ module mod_cu_em
                 end do
               end if
             else if ( mp(i+1) > d_zero ) then
-              qp(i) = (gz(i+1)-gz(i)+qp(i+1)*(lv(i+1)+t(n,i+1)*(cpv-cpd)) + &
-                       cpd*(t(n,i+1)-t(n,i)))/(lv(i)+t(n,i)*(cpv-cpd))
+              qp(i) = (gz(i+1)-gz(i)+qp(i+1)*(lv(i+1)+t(n,i+1)*(clq-cpd)) + &
+                       cpd*(t(n,i+1)-t(n,i)))/(lv(i)+t(n,i)*(clq-cpd))
               up(i) = up(i+1)
               vp(i) = vp(i+1)
               if ( chemcutran ) then
@@ -1047,7 +1050,7 @@ module mod_cu_em
       if ( (d_two*egrav*dpinv*am) >= d_one/dt ) iflag(n) = 4
       ft(n,1) = ft(n,1) + egrav*dpinv*am*(t(n,2)-t(n,1)+(gz(2)-gz(1))/cpn(1))
       ft(n,1) = ft(n,1) - lvcp(1)*sigd*evap(1)
-      ft(n,1) = ft(n,1) + sigd*wt(2)*(cpw-cpd)*water(2)* &
+      ft(n,1) = ft(n,1) + sigd*wt(2)*(clq-cpd)*water(2)* &
                 (t(n,2)-t(n,1))*dpinv/cpn(1)
       fq(n,1) = fq(n,1) + egrav*mp(2)*(qp(2)-q(n,1))*dpinv + sigd*evap(1)
       fq(n,1) = fq(n,1) + egrav*am*(q(n,2)-q(n,1))*dpinv
@@ -1102,7 +1105,7 @@ module mod_cu_em
               (gz(i)-gz(i-1))*cpinv)) - sigd*lvcp(i)*evap(i)
         ft(n,i) = ft(n,i) + egrav*dpinv*ment(i,i) * &
               (hp(i)-h(i)+t(n,i)*(cpv-cpd)*(q(n,i)-qent(i,i)))*cpinv
-        ft(n,i) = ft(n,i) + sigd*wt(i+1)*(cpw-cpd)*water(i+1) * &
+        ft(n,i) = ft(n,i) + sigd*wt(i+1)*(clq-cpd)*water(i+1) * &
               (t(n,i+1)-t(n,i))*dpinv*cpinv
         fq(n,i) = fq(n,i) + egrav*dpinv * &
               (amp1*(q(n,i+1)-q(n,i))-ad*(q(n,i)-q(n,i-1)))
@@ -1272,7 +1275,6 @@ module mod_cu_em
 
     contains
 
-#include <wlh.inc>
 
       !
       ! Calculate lifting level temperature
@@ -1291,8 +1293,8 @@ module mod_cu_em
         !
         ! calculate certain parcel quantities, including static energy
         !
-        ah0 = (cpd*(d_one-q(n,nk))+cpv*q(n,nk))*t(n,nk) + q(n,nk) * &
-              wlh(t(n,nk)) + gz(nk)
+        ah0 = (cpd*(d_one-q(n,nk))+clq*q(n,nk))*t(n,nk) + q(n,nk) * &
+              (wlhv-cpvmcl*(t(n,nk)-tzero)) + gz(nk)
         cpp = cpd*(d_one-q(n,nk)) + cpv*q(n,nk)
         cpinv = d_one/cpp
         if ( kk == 1 ) then
@@ -1319,10 +1321,10 @@ module mod_cu_em
         do i = nsb, nst
           tg = t(n,i)
           qg = qs(n,i)
-          alv = wlh(tg)
+          alv = wlhv - cpvmcl*(t(n,i)-tzero)
           do j = 1, 2
             s = d_one/(cpd + alv*alv*qg/(rwat*t(n,i)*t(n,i)))
-            ahg = cpd*tg + (cpv-cpd)*q(n,nk)*t(n,i) + alv*qg + gz(i)
+            ahg = cpd*tg + (clq-cpd)*q(n,nk)*t(n,i) + alv*qg + gz(i)
             tg = tg + s*(ah0-ahg)
             !tg = max(tg + s*(ah0-ahg),35.0_rkx)
             !tc = tg - tzero
@@ -1336,7 +1338,7 @@ module mod_cu_em
             ppa = p(n,i)*100.0_rkx
             qg = pfqsat(tg,ppa)
           end do
-          tpk(i) = (ah0-(cpv-cpd)*q(n,nk)*t(n,i)-gz(i)-alv*qg)*rcpd
+          tpk(i) = (ah0-(clq-cpd)*q(n,nk)*t(n,i)-gz(i)-alv*qg)*rcpd
           clw(i) = q(n,nk) - qg
           clw(i) = max(d_zero,clw(i))
           rg = qg/(d_one-q(n,nk))

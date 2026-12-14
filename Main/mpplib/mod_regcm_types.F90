@@ -815,6 +815,7 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:,:) :: cldfrc => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: cldlwc => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: q_detr => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: q_detrl => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: a_detr => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:) :: mfcon => null( )
     real(rkx), pointer, contiguous, dimension(:,:) :: cfero => null( )
@@ -959,6 +960,8 @@ module mod_regcm_types
         heatrt => null( ) ! radiation
     real(rkx), pointer, contiguous, dimension(:,:,:) :: &
         qdetr => null( )  ! conv. detr.
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: &
+        qdetrl => null( ) ! conv. detr., liquid part
     real(rkx), pointer, contiguous, dimension(:,:,:) :: &
         adetr => null( )  ! conv. detr. cover (prognostic cloud fraction)
     real(rkx), pointer, contiguous, dimension(:,:,:) :: &

@@ -76,6 +76,7 @@ module mod_micro_nogtom
   use mod_runparams, only : ichem, iaerosol, iindirect, rcrit
   use mod_runparams, only : budget_compute, iautoconv
   use mod_runparams, only : auto_rate_kessl, rcldiff, rcldiffp
+  use mod_runparams, only : rdeptoff, rovlliqice
   use mod_runparams, only : rkconv, skconv, rcovpmin, rpecons
   use mod_runparams, only : icldfrac
 
@@ -124,6 +125,7 @@ module mod_micro_nogtom
   real(rkx), parameter :: spherefac = (4.0_rkx/3.0_rkx)*mathpi
 
   public :: allocate_mod_nogtom, init_nogtom, nogtom
+
 
   ! Total water and enthalpy budget diagnostics variables
   ! marker for water phase of each species
@@ -178,6 +180,8 @@ module mod_micro_nogtom
   real(rkx), pointer, contiguous, dimension(:,:,:) :: tx
   real(rkx), pointer, contiguous, dimension(:,:,:) :: pf
   real(rkx), pointer, contiguous, dimension(:,:,:) :: qdetr
+  ! liquid fraction of the detrained condensate
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: fdetl
   real(rkx), pointer, contiguous, dimension(:,:,:) :: delz
   real(rkx), pointer, contiguous, dimension(:,:,:) :: ph
   real(rkx), pointer, contiguous, dimension(:,:,:) :: rho
@@ -271,6 +275,7 @@ module mod_micro_nogtom
     call getmem(qx,1,nqx,1,kz,jci1,jci2,ici1,ici2,'cmicro:qx')
     call getmem(tx,1,kz,jci1,jci2,ici1,ici2,'cmicro:tx')
     call getmem(qdetr,1,kz,jci1,jci2,ici1,ici2,'cmicro:qdetr')
+    call getmem(fdetl,1,kz,jci1,jci2,ici1,ici2,'cmicro:fdetl')
     call getmem(delz,1,kz,jci1,jci2,ici1,ici2,'cmicro:delz')
     call getmem(ph,1,kz,jci1,jci2,ici1,ici2,'cmicro:ph')
     call getmem(rho,1,kz,jci1,jci2,ici1,ici2,'cmicro:rho')
@@ -511,6 +516,17 @@ module mod_micro_nogtom
       eeliq(k,j,i) = ep2*esatliq(tx(k,j,i))
       eeice(k,j,i) = ep2*esatice(tx(k,j,i))
       koop(k,j,i) = min(rkoop1-rkoop2*tx(k,j,i),eeliq(k,j,i)/eeice(k,j,i))
+      fdetl(k,j,i) = qliq(k,j,i)
+    end do
+    ! Phases of the detrained condensate given by the cumulus scheme
+    ! (Tiedtke, Kain-Fritsch and Grell updrafts), negative liquid where
+    ! not given (Emanuel)
+    do concurrent ( k = 1:kz, j = jci1:jci2, i = ici1:ici2 )
+      if ( mo2mc%qdetrl(j,i,k) >= d_zero .and. &
+           qdetr(k,j,i) > activqx ) then
+        fdetl(k,j,i) = max(d_zero,min(d_one, &
+                       mo2mc%qdetrl(j,i,k)/qdetr(k,j,i)))
+      end if
     end do
 
     !-------------------------------------
@@ -541,7 +557,7 @@ module mod_micro_nogtom
         ! Detrained water treated here
         if ( lmicro .and. abs(qe) > activqx ) then
           sumq0(1,j,i) = sumq0(1,j,i) + qe*dp*regrav
-          alfaw = qliq(1,j,i)
+          alfaw = fdetl(1,j,i)
           tnew = tnew-(wlhvocp*alfaw+wlhsocp*(d_one-alfaw))*qe
         end if
         sumh0(1,j,i) = sumh0(1,j,i) + dp*tnew
@@ -562,7 +578,7 @@ module mod_micro_nogtom
           ! Detrained water treated here
           if ( lmicro .and. abs(qe) > activqx ) then
             sumq0(k,j,i) = sumq0(k,j,i) + qe*dp*regrav
-            alfaw = qliq(k,j,i)
+            alfaw = fdetl(k,j,i)
             tnew = tnew-(wlhvocp*alfaw+wlhsocp*(d_one-alfaw))*qe
           end if
           sumh0(k,j,i) = sumh0(k,j,i) + dp*tnew
@@ -1066,7 +1082,7 @@ module mod_micro_nogtom
           if ( ldetr ) then
             !qice = 1 if T < 250, qice = 0 if T > 273
             qe = qdetr(k,j,i)
-            alfaw = qliq(k,j,i)
+            alfaw = fdetl(k,j,i)
             convsrce(iqql) = alfaw*qe
             convsrce(iqqi) = (d_one-alfaw)*qe
             qsexp(iqql,iqql) = qsexp(iqql,iqql) + convsrce(iqql)
@@ -1381,7 +1397,7 @@ module mod_micro_nogtom
           ! By considering sedimentation first and including the
           ! implicit loss term in the first guess of ice.
           !--------------------------------------------------------------
-          lactiv = qxfg(iqql) > activqx .and. ltklt0
+          lactiv = qxfg(iqql) > activqx .and. tk < tzero-rdeptoff
           if ( lactiv ) then
             vpice = eeice(k,j,i)/ep2 !saturation vapor pressure wrt ice
             vpliq = eeliq(k,j,i)/ep2 !saturation vapor pressure wrt liq
@@ -1423,7 +1439,7 @@ module mod_micro_nogtom
             ! Use of CCOVER assumes that clouds are completely well
             ! mixed
             !-------------------------------------------------------
-            chng = ccover*(qinew-qice0)
+            chng = rovlliqice*ccover*(qinew-qice0)
             !re-added by Rita 3/2/2022
             infactor = min(icenuclei/15000.0_rkx,d_one)
             chng = chng*min(infactor + (d_one-infactor)* &

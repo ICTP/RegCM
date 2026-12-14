@@ -38,7 +38,8 @@ module mod_cu_grell
   use mod_memutil, only : getmem
   use mod_cu_common, only : cu_cldfrc, cu_cldlwc, cu_cloud_fraction, &
       cu_cloud_water, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qdetr, &
-      cu_qten, cu_tten, cu_uten, cu_vten, cuscheme, total_precip_points
+      cu_qten, cu_tten, cu_uten, cu_vten, cuscheme, total_precip_points, &
+      cu_qdetrl
   use mod_constants, only : d_zero, d_one, d_half, d_r100, dlowval, &
       regrav, egrav, cpd, wlhv, wlhf, rgas, rwat, ep1, ep2, tzero, mathpi
   use mod_runparams, only : iqv, iqc, iqi, ichem, dx, dtcum, ipptls
@@ -473,6 +474,10 @@ module mod_cu_grell
         end if
         if ( ipptls == 2 ) then
           cu_qdetr(j,i,kk) = qdet
+          ! liquid part: deep condensate with the liquid fraction of the
+          ! deep updraft (get_partition_liq_ice), shallow all liquid
+          cu_qdetrl(j,i,kk) = outqc(n,k)*satliqfrac(t2d(n,k)) + &
+                              outqcs(n,k)
         end if
       end do
     end do

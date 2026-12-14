@@ -56,6 +56,7 @@ module mod_params
     namelistfile, nbin, nhbet, nhxkd, nqx, nradfo, nsplit, nuk, &
     q_rel_extrema, qcon, rad_sigma, radclimpath, rcapqadv, &
     rayalpha0, rayhd, rayndamp, rayzd, rcldiff, rcldiffp, rcmtimer, rcovpmin, &
+    rdeptoff, rovlliqice, &
     rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, &
     rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, &
     ricr_ocn, rkconv, rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, &
@@ -219,7 +220,7 @@ module mod_params
 
     namelist /microparam/ stats, budget_compute, &
       iautoconv, auto_rate_kessl, rkconv, skconv,        &
-      rcovpmin, rpecons, rcldiff, rcldiffp
+      rcovpmin, rpecons, rcldiff, rcldiffp, rdeptoff, rovlliqice
 
     namelist /grellparam/ grell_closure, grell_shallow, grell_clwdet, &
       grell_c0_ocn, grell_c0_lnd, grell_entr, grell_edtmin, grell_edtmax, &
@@ -481,6 +482,8 @@ module mod_params
     skconv = 1.0e-3_rkx
     rcldiff = 1.0e-6_rkx
     rcldiffp = 6.0e-5_rkx
+    rdeptoff = 5.0_rkx
+    rovlliqice = 0.65_rkx
     rcovpmin = 0.1_rkx
     rpecons = 5.547e-5_rkx
     !
@@ -1776,6 +1779,8 @@ module mod_params
       call bcast(skconv)
       call bcast(rcldiff)
       call bcast(rcldiffp)
+      call bcast(rdeptoff)
+      call bcast(rovlliqice)
     end if
 
     ! Water vapour, cloud water, ice, rain and snow are always present,

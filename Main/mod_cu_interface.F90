@@ -36,7 +36,7 @@ module mod_cu_interface
   use mod_cu_common, only : cuscheme, total_precip_points, &
       init_mod_cumulus
   use mod_cu_common, only : cu_uten, cu_vten, cu_tten, cu_qten, &
-      cu_prate, cu_ktop, cu_kbot, cu_cldfrc, cu_qdetr, cu_raincc, &
+      cu_prate, cu_ktop, cu_kbot, cu_cldfrc, cu_qdetr, cu_raincc, cu_qdetrl, &
       cu_convpr, cu_chiten, avg_ww, cu_srate, cu_cldlwc, cu_adetr, &
       cu_mfcon, cu_cfero
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
@@ -88,7 +88,7 @@ module mod_cu_interface
     use mod_atm_interface, only : aten, atm1, atm2, atms, ccn, cldfra, &
       cldlwc, convpr, crrate, heatrt, icumbot, icumtop, ktrop, mddom, mo_atm, &
       pptc, q_detr, qdot, rain_cc, sfs, sptc, zpbl, a_detr, mfcon, cfero, &
-      cutdyn, cuqdyn, cutpbl, cuqpbl
+      cutdyn, cuqdyn, cutpbl, cuqpbl, q_detrl
     implicit none
     integer(ik4) :: i, j
     ! Scheme of each point, from the land categories of the domain: the
@@ -189,6 +189,7 @@ module mod_cu_interface
     call assignpnt(icumbot,c2m%kcumbot)
     if ( ichem == 1 ) call assignpnt(convpr,c2m%convpr)
     call assignpnt(q_detr,c2m%q_detr)
+    call assignpnt(q_detrl,c2m%q_detrl)
     if ( icldfrac == 8 ) then
       call assignpnt(a_detr,c2m%a_detr)
       call assignpnt(mfcon,c2m%mfcon)
@@ -301,6 +302,11 @@ module mod_cu_interface
           !$acc kernels
           cu_qdetr(:,:,:) = d_zero
           !$acc end kernels
+          if ( associated(cu_qdetrl) ) then
+            !$acc kernels
+            cu_qdetrl(:,:,:) = d_zero
+            !$acc end kernels
+          end if
         end if
         if ( (any(icup == 5) .or. any(icup == 6)) .and. icldfrac == 8 ) then
           !$acc kernels
@@ -452,6 +458,16 @@ module mod_cu_interface
             any(icup == 6)) ) then
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           c2m%q_detr(j,i,k) = cu_qdetr(j,i,k) * dt
+        end do
+        ! Liquid part from the updraft of Tiedtke, Kain-Fritsch and Grell
+        ! negative for Emanuel, and the microphysics splits the phases
+        do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
+          if ( cuscheme(j,i) == 5 .or. cuscheme(j,i) == 6 .or. &
+               cuscheme(j,i) == 2 ) then
+            c2m%q_detrl(j,i,k) = cu_qdetrl(j,i,k) * dt
+          else
+            c2m%q_detrl(j,i,k) = -d_one
+          end if
         end do
       end if
       ! Prognostic cloud fraction: cover detrained over the step and net

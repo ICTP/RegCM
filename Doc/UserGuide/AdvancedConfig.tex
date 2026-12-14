@@ -1102,6 +1102,10 @@ This namelist controls the NoTo microphysics scheme
  rcldiff = 1.0e-6,          ! Diffusion coefficient for evaporation
  rcldiffp = 6.0e-5,         ! Turbulent erosion coefficient (1/s) of the ice
                             ! part of the prognostic cloud (icldfrac = 8)
+ rdeptoff = 5.0,            ! NoTo: liquid to ice deposition only below
+                            ! 0 C minus rdeptoff (K)
+ rovlliqice = 0.65,         ! NoTo: liquid-ice overlap factor of the
+                            ! deposition rate
  rcovpmin = 0.1,            ! Minimum precipitation coverage
  rpecons = 5.547e-5,        ! Evaporation constant Kessler
  /
