@@ -936,6 +936,12 @@ module mod_clm_histflds
          avgflag='A', long_name='soil ice (vegetated landunits only)', &
          ptr_col=clm3%g%l%c%cws%h2osoi_ice, l2g_scale_type='veg')
 
+    call hist_addfld1d (fname='SOILRESIS',  units='s/m', &
+         avgflag='A', long_name='soil evaporative resistance (Swenson and &
+         &Lawrence 2014, soil_resis_method = 1)', &
+         ptr_col=clm3%g%l%c%cws%soilresis, set_urb=spval, &
+         l2g_scale_type='veg',set_lake=spval,default='inactive')
+
     call hist_addfld1d (fname='SOILWATER_10CM',  units='kg/m2', &
          avgflag='A', long_name='soil liquid water + ice in top 10cm of soil &
          &(veg landunits only)', &

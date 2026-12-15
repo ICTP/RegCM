@@ -122,6 +122,8 @@ module mod_clm_baregroundfluxes
     real(rk8), pointer, contiguous :: frac_sno(:)
     ! soil wetness relative to field capacity
     real(rk8), pointer, contiguous :: soilbeta(:)
+    ! soil evaporative resistance (s/m), negative where soilbeta is used
+    real(rk8), pointer, contiguous :: soilresis(:)
 
     real(rk8), pointer, contiguous :: z0hg_col(:)   ! roughness length, sensible heat [m]
     real(rk8), pointer, contiguous :: z0qg_col(:)   ! roughness length, latent heat [m]
@@ -288,6 +290,7 @@ module mod_clm_baregroundfluxes
     h2osoi_liq     => clm3%g%l%c%cws%h2osoi_liq
     frac_sno       => clm3%g%l%c%cps%frac_sno
     soilbeta       => clm3%g%l%c%cws%soilbeta
+    soilresis      => clm3%g%l%c%cws%soilresis
 
     ! Assign local pointers to derived type members (pft-level)
 
@@ -443,6 +446,9 @@ module mod_clm_baregroundfluxes
       if ( dqh(p) > 0._rk8 ) then
         !dew  (beta is not applied, just like rsoil used to be)
         raiw = forc_rho(c)/(raw)
+      else if ( soilresis(c) >= 0._rk8 ) then
+        ! Swenson and Lawrence 2014 soil resistance is applied
+        raiw = forc_rho(c)/(raw+soilresis(c))
       else
         ! Lee and Pielke 1992 beta is applied
         raiw = soilbeta(c)*forc_rho(c)/(raw)

@@ -2896,6 +2896,8 @@ module mod_clm_typeinit
     cws%soilalpha = nan_r8
     allocate(cws%soilbeta(ibeg:iend))
     cws%soilbeta = nan_r8
+    allocate(cws%soilresis(ibeg:iend))
+    cws%soilresis = -1.0_rk8
     allocate(cws%soilalpha_u(ibeg:iend))
     cws%soilalpha_u = nan_r8
     allocate(cws%zwt(ibeg:iend))

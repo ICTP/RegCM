@@ -39,6 +39,7 @@ module mod_clm_control
   use mod_clm_varctl, only : DoSurfaceSaturate
   use mod_clm_varcon, only : secspday
   use mod_clm_canopyfluxes, only : perchroot, perchroot_alt
+  use mod_clm_biogeophysics1, only : soil_resis_method
 #if (defined LCH4) && (defined CN)
   use mod_clm_varctl, only : anoxia
 #ifndef CENTURY_DECOMP
@@ -174,6 +175,8 @@ module mod_clm_control
     namelist /clm_inparm / tcrit
 
     namelist /clm_inparm / perchroot, perchroot_alt
+
+    namelist /clm_inparm / soil_resis_method
 #ifdef LCH4
     namelist /clm_inparm / anoxia, anoxia_wtsat
 #endif
@@ -460,6 +463,7 @@ module mod_clm_control
 
     call bcast(perchroot)
     call bcast(perchroot_alt)
+    call bcast(soil_resis_method)
 #ifdef LCH4
     call bcast(anoxia)
     call bcast(anoxia_wtsat)
@@ -710,6 +714,8 @@ module mod_clm_control
                    &layers only) = ',perchroot
     write(stdout,*) '   perchroot (PWS based on &
                    &time-integrated active layer only) = ',perchroot
+    write(stdout,*) '   soil evaporation resistance method &
+                   &(0 Lee-Pielke beta, 1 SL14) = ',soil_resis_method
 #ifdef LCH4
     write(stdout,*) &
       ' anoxia (applied to soil decomposition)             = ',anoxia

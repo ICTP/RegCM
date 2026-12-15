@@ -195,6 +195,8 @@ module mod_clm_canopyfluxes
    real(rk8), pointer, contiguous :: snow_depth(:) ! snow height (m)
    ! soil wetness relative to field capacity
    real(rk8), pointer, contiguous :: soilbeta(:)
+   ! soil evaporative resistance (s/m), negative where soilbeta is used
+   real(rk8), pointer, contiguous :: soilresis(:)
    real(rk8), pointer, contiguous :: lat(:)      ! latitude (radians)
    real(rk8), pointer, contiguous :: decl(:)     ! declination angle (radians)
    real(rk8), pointer, contiguous :: max_dayl(:) !maximum daylength for this column (s)
@@ -642,6 +644,7 @@ module mod_clm_canopyfluxes
    frac_sno       => clm3%g%l%c%cps%frac_sno_eff
    snow_depth     => clm3%g%l%c%cps%snow_depth
    soilbeta       => clm3%g%l%c%cws%soilbeta
+   soilresis      => clm3%g%l%c%cws%soilresis
    decl           => clm3%g%l%c%cps%decl
    max_dayl       => clm3%g%l%c%cps%max_dayl
 
@@ -1216,7 +1219,8 @@ module mod_clm_canopyfluxes
      !$acc parallel loop gang vector private(p,c,g,deldT) copyin(filterp, &
      !$acc& pcolumn,pgridcell,rah,elai,esai,rb,fdry,laisun,rssun,laisha,rssha, &
      !$acc& forc_rho,btran,fwet,h2ocan,frac_veg_nosno,raw,snow_depth,uaf, &
-     !$acc& soilbeta,t_grnd,thm,qg,forc_q,efeb,frac_sno,t_soisno,snl, &
+     !$acc& soilbeta,soilresis,t_grnd,thm,qg,forc_q,efeb,frac_sno, &
+     !$acc& t_soisno,snl, &
      !$acc& frac_h2osfc,t_h2osfc,sabv,air,bir,cir,tlbef,forc_pbot,temp1,temp2, &
      !$acc& forc_th,zldis,ustar,thv,ur) copy(wtg,wtl0,wta0,wtal,qflx_tran_veg, &
      !$acc& wtgq,wtlq0,wtaq0,wtalq,efe,dt_veg,t_veg,del,err,qflx_evap_veg, &
@@ -1302,6 +1306,9 @@ module mod_clm_canopyfluxes
        if (delq(p) < 0._rk8) then
          !dew. Do not apply beta for negative flux (follow old rsoil)
          wtgq(p) = frac_veg_nosno(p)/(raw(p,2)+rdl)
+       else if ( soilresis(c) >= 0._rk8 ) then
+         ! Swenson and Lawrence 2014 soil resistance, no litter resistance
+         wtgq(p) = frac_veg_nosno(p)/(raw(p,2)+soilresis(c))
        else
          wtgq(p) = soilbeta(c)*frac_veg_nosno(p)/(raw(p,2)+rdl)
        end if

@@ -27,6 +27,10 @@ module mod_clm_biogeophysics1
 
   public :: Biogeophysics1   ! Calculate leaf temperature and surface fluxes
 
+  ! Soil evaporation: 0 => Lee and Pielke 1992 beta factor,
+  ! 1 => dry surface layer resistance of Swenson and Lawrence 2014
+  integer(ik4), public :: soil_resis_method = 1
+
   contains
   !
   ! This is the main subroutine to execute the calculation of leaf temperature
@@ -214,6 +218,8 @@ module mod_clm_biogeophysics1
     real(rk8) ,pointer, contiguous :: soilalpha(:)
     !factor that reduces ground evaporation
     real(rk8) ,pointer, contiguous :: soilbeta(:)
+    !soil evaporative resistance (s/m), negative where soilbeta is used
+    real(rk8) ,pointer, contiguous :: soilresis(:)
     !Urban factor that reduces ground saturated specific humidity (-)
     real(rk8) ,pointer, contiguous :: soilalpha_u(:)
 
@@ -228,6 +234,14 @@ module mod_clm_biogeophysics1
     real(rk8) :: degdT   !d(eg)/dT
     real(rk8) :: qsatgdT !d(qsatg)/dT
     real(rk8) :: fac     !soil wetness of surface layer
+    ! dry surface layer resistance (Swenson and Lawrence 2014)
+    real(rk8) :: aird    !air dry volumetric soil water
+    real(rk8) :: d0      !water vapour diffusivity in air (m2/s)
+    real(rk8) :: eps     !air filled pore space
+    real(rk8) :: dg      !water vapour diffusivity in soil (m2/s)
+    real(rk8) :: vwc_liq !volumetric liquid water of the top layer
+    real(rk8) :: eff_por_top !effective porosity of the top layer
+    real(rk8) :: dsl     !dry surface layer thickness (mm)
     real(rk8) :: psit    !negative potential of soil
     real(rk8) :: hr      !relative humidity
     real(rk8) :: hr_road_perv  !relative humidity for urban pervious road
@@ -294,6 +308,7 @@ module mod_clm_biogeophysics1
     h2osoi_liq    => clm3%g%l%c%cws%h2osoi_liq
     soilalpha     => clm3%g%l%c%cws%soilalpha
     soilbeta      => clm3%g%l%c%cws%soilbeta
+    soilresis     => clm3%g%l%c%cws%soilresis
     soilalpha_u   => clm3%g%l%c%cws%soilalpha_u
     sucsat        => clm3%g%l%c%cps%sucsat
     t_soisno      => clm3%g%l%c%ces%t_soisno
@@ -388,6 +403,7 @@ module mod_clm_biogeophysics1
       ! at ground surface
 
       qred = 1._rk8
+      soilresis(c) = -1.0_rk8
       if (ityplun(l)/=istwet .AND. ityplun(l)/=istice ) then
         if (ityplun(l) == istsoil .or. ityplun(l) == istcrop) then
           wx   = (h2osoi_liq(c,1)/denh2o+h2osoi_ice(c,1)/denice)/dz(c,1)
@@ -412,6 +428,20 @@ module mod_clm_biogeophysics1
                               frac_sno(c)+ frac_h2osfc(c)
           else   !when water content of ths top layer is more than that at F.C.
             soilbeta(c) = 1._rk8
+          end if
+          if ( soil_resis_method == 1 ) then
+            ! Swenson and Lawrence 2014 dry surface layer resistance
+            vwc_liq = max(h2osoi_liq(c,1),1.0e-6_rk8)/(dz(c,1)*denh2o)
+            eff_por_top = max(0.01_rk8,watsat(c,1) - &
+                     min(watsat(c,1),h2osoi_ice(c,1)/(dz(c,1)*denice)))
+            aird = watsat(c,1)*(sucsat(c,1)/1.e7_rk8)**(1._rk8/bsw(c,1))
+            d0 = 2.12e-5_rk8*(t_soisno(c,1)/273.15_rk8)**1.75_rk8
+            eps = watsat(c,1) - aird
+            dg = eps*d0*(eps/watsat(c,1))**(3._rk8/max(3._rk8,bsw(c,1)))
+            dsl = 15._rk8*max(0.001_rk8,(0.8_rk8*eff_por_top-vwc_liq)) / &
+                  max(0.001_rk8,(0.8_rk8*watsat(c,1)-aird))
+            dsl = min(max(dsl,0._rk8),200._rk8)
+            soilresis(c) = min(1.e6_rk8,dsl/(dg*eps*1.e3_rk8)+20._rk8)
           end if
 
           soilalpha(c) = qred

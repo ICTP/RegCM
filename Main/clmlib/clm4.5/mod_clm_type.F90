@@ -2492,6 +2492,9 @@ module mod_clm_type
     real(rk8), pointer, contiguous, dimension(:) :: soilalpha => null()
     !factor that reduces ground evaporation L&P1992(-)
     real(rk8), pointer, contiguous, dimension(:) :: soilbeta => null()
+    !soil evaporative resistance Swenson and Lawrence 2014 (s/m),
+    !negative where the beta factor is used
+    real(rk8), pointer, contiguous, dimension(:) :: soilresis => null()
     !urban factor that reduces ground saturated specific humidity (-)
     real(rk8), pointer, contiguous, dimension(:) :: soilalpha_u => null()
     !water table depth
