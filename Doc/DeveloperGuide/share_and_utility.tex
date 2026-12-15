@@ -7493,6 +7493,7 @@ into the codes, and writes the names back in the settings printout.
     sundqvist (0), xu-randall (1), thompson (2), gultepe-isaac (3),
     teixeira (4), tompkins (5), echam5 (6), digital (7), prognostic (8) \\
   \code{radiation\_scheme} & \code{irrtm} & ccm (0), rrtmg (1) \\
+  \code{ocean\_flux} & \code{iocnflux} & none (0), zeng (1), coare (2) \\
 \end{longtable}
 
 \noindent The codes 1 and 3 of \code{icup} and 1 of \code{ipptls} have
@@ -7508,7 +7509,8 @@ mod_scheme_names
 \subsection{Interfaces}
 
 The \code{kind} argument is one of \code{'pbl'}, \code{'cumulus'},
-\code{'microphysics'}, \code{'cloud\_fraction'} and \code{'radiation'}.
+\code{'microphysics'}, \code{'cloud\_fraction'}, \code{'radiation'} and
+\code{'ocean\_flux'}.
 
 \begin{longtable}{L{4.5cm} L{9.5cm}}
   \toprule
@@ -7542,7 +7544,8 @@ same name. The names are at most 16 characters.
 \textbf{Aliases.} \code{kf} and \code{kainfritsch} are accepted for
 \code{kain-fritsch}, \code{shinhong} for \code{shin-hong}, \code{xuran} and
 \code{xurandall} for \code{xu-randall}, \code{frictionless} for
-\code{none}.
+\code{none}, \code{coare3}, \code{coare3.5} and \code{coare35} for
+\code{coare}.
 
 \textbf{Adding a scheme.} A new scheme is an entry (name and code) in the
 table of its kind; the dimension of the table parameter grows by one.

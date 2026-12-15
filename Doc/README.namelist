@@ -319,8 +319,9 @@
 !
 ! The physics schemes are selected by name (case insensitive, '-' or '_'
 ! accepted). A namelist with the old integer keys (ibltyp, icup_lnd,
-! icup_ocn, ipptls, icldfrac, irrtm, icumcloud) is not read any more:
-! convert it with Tools/Scripts/convert_namelist_schemes.py
+! icup_ocn, ipptls, icldfrac, irrtm, iocnflux, icumcloud) is not read any
+! more: convert it with Tools/Scripts/convert_namelist_schemes.py, which
+! also moves izengrough to zengparam and drops removed parameters
 !
  &physicsparam
  iboudy  =          5,  ! Lateral Boundary conditions scheme
@@ -391,18 +392,11 @@
                         !   1 => Coupling activated
  ioasiscpl =        0,  ! Use of OASIS3_MCT5.0 (last update: 2023-02-01)
                         !   1 => Coupling activated
- iocnflux =         1,  ! Ocean flux scheme
-                        !   0 => None (fluxes from a coupled model)
-                        !   1 => Zeng et al. (1998)
-                        !   2 => COARE 3.5 (Fairall et al. 2003,
-                        !        Edson et al. 2013)
-   izengrough =     1,  ! Zeng momentum roughness length
-                        !   1 => Hersbach (2010, ECMWF), no iteration,
-                        !        no gustiness
-                        !   2 => Charnock 0.018 + smooth flow (Smith 1988),
-                        !        iterative with gustiness
-                        !   3 => Charnock from 0.011 to 0.018 with the
-                        !        wind (COARE 3.0), iterative with gustiness
+ ocean_flux = 'zeng',   ! Ocean flux scheme
+                        !   'none'  => None (fluxes from a coupled model)
+                        !   'zeng'  => Zeng et al. (1998), see zengparam
+                        !   'coare' => COARE 3.5 (Fairall et al. 2003,
+                        !              Edson et al. 2013)
                         ! The heat and moisture roughness lengths are the
                         ! COARE 3.5 ones for both schemes.
  ipgf    =          0,  ! Pressure gradient force scheme
@@ -756,6 +750,18 @@
                          ! in-cloud water with kf_cldrad (not tuned: 1
                          ! gives an ice water path several times MODIS,
                          ! smaller values weaken the SW cloud effect)
+ /
+!
+! Zeng ocean flux scheme control (read with ocean_flux = 'zeng')
+!
+ &zengparam
+ izengrough = 1,  ! Momentum roughness length
+                  !   1 => Hersbach (2010, ECMWF), no iteration,
+                  !        no gustiness
+                  !   2 => Charnock 0.018 + smooth flow (Smith 1988),
+                  !        iterative with gustiness
+                  !   3 => Charnock from 0.011 to 0.018 with the
+                  !        wind (COARE 3.0), iterative with gustiness
  /
 !
 ! Holtslag PBL scheme control

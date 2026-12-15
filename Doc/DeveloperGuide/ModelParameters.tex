@@ -40,12 +40,12 @@ still set it fail at the read.
 
 The physics schemes are selected in \code{physicsparam} by name, with the
 string variables \code{pbl\_scheme}, \code{cumulus\_land},
-\code{cumulus\_ocean}, \code{microphysics}, \code{cloud\_fraction} and
-\code{radiation\_scheme}, local to \code{param}. Right after the read,
+\code{cumulus\_ocean}, \code{microphysics}, \code{cloud\_fraction},
+\code{radiation\_scheme} and \code{ocean\_flux}, local to \code{param}. Right after the read,
 the internal function \code{physics\_code} converts each name into the
 integer code used everywhere else in the model (\code{ibltyp},
 \code{icup\_lnd}, \code{icup\_ocn}, \code{ipptls}, \code{icldfrac},
-\code{irrtm} in \verb=mod_runparams=) with \code{scheme\_code} of
+\code{irrtm}, \code{iocnflux} in \verb=mod_runparams=) with \code{scheme\_code} of
 \verb=Share/mod_scheme_names.F90=, and stops the model with the message of
 \code{scheme\_code} when the name is unknown. The settings printout writes
 the scheme names back with \code{scheme\_name}. A new scheme gets its name
@@ -56,7 +56,8 @@ Groups belonging to a scheme are read only when that scheme is selected,
 for example \code{microparam} only with \code{ipptls}~=~2 (NoTo), the
 convection groups according to \code{icup}, \code{dynparam},
 \code{hydroparam} and \code{nonhydroparam} according to \code{idynamic},
-\code{rrtmparam} only with \code{irrtm}~=~1 (RRTMG), \code{chemparam}
+\code{rrtmparam} only with \code{irrtm}~=~1 (RRTMG), \code{zengparam}
+only with \code{iocnflux}~=~1 (Zeng), \code{chemparam}
 only with \code{ichem}~=~1 and \code{oasisparam} only with
 \code{ioasiscpl}~=~1.
 

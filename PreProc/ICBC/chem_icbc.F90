@@ -71,14 +71,14 @@ program chem_icbc
   logical :: carb_aging_control
   integer(ik4) :: ichem, iclimaaer
   integer(ik4) :: iboudy, isladvec, iqmsl, &
-    ipgf, iemiss, lakemod, iocnflux, iocncpl, iwavcpl,      &
-    izengrough, idcsst, iseaice, ioasiscpl,        &
+    ipgf, iemiss, lakemod, iocncpl, iwavcpl,                &
+    idcsst, iseaice, ioasiscpl,                    &
     iclimao3, isolconst,                 &
     islab_ocean, itweak, ghg_year_const, idiffu, icopcpl, iwhitecap, &
     ifixsolar, year_offset, ichdustparam, irceideal
   character(len=16) :: pbl_scheme, cumulus_land, cumulus_ocean, &
-    microphysics, cloud_fraction, radiation_scheme
-  logical :: lconst2050, ccm_h2otab
+    microphysics, cloud_fraction, radiation_scheme, ocean_flux
+  logical :: lconst2050, ccm_h2otab, lcuforcing
   real(rkx) :: temp_tend_maxval, wind_tend_maxval, fixedsolarval
   character(len=8) :: scenario
   character(len=256) :: radclimpath
@@ -98,9 +98,9 @@ program chem_icbc
 
   ! As in Main/mod_params.F90: only ichem and iclimaaer are used here
   namelist /physicsparam/ pbl_scheme, iboudy, isladvec, iqmsl,    &
-    cumulus_land, cumulus_ocean, ipgf, iemiss, lakemod,           &
+    cumulus_land, cumulus_ocean, lcuforcing, ipgf, iemiss, lakemod, &
     microphysics, idiffu,                                         &
-    iocnflux, iocncpl, iwavcpl, icopcpl, izengrough,              &
+    ocean_flux, iocncpl, iwavcpl, icopcpl,                        &
     ichem, scenario, idcsst, iwhitecap, iseaice,                  &
     cloud_fraction, radiation_scheme, ccm_h2otab, iclimao3,       &
     iclimaaer, isolconst, islab_ocean, itweak, temp_tend_maxval,  &

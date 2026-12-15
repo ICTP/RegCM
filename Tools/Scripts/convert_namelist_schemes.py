@@ -16,11 +16,18 @@
 #
 #   ibltyp   -> pbl_scheme         icldfrac -> cloud_fraction
 #   icup_lnd -> cumulus_land       irrtm    -> radiation_scheme
-#   icup_ocn -> cumulus_ocean      icumcloud   removed
-#   ipptls   -> microphysics
+#   icup_ocn -> cumulus_ocean      iocnflux -> ocean_flux
+#   ipptls   -> microphysics       icumcloud   removed
 #
-# and removes the parameters no more read: iconvlwp (&physicsparam), tc0
-# and cllwcv (&cldparam).
+# moves izengrough from &physicsparam to a new &zengparam group (read by
+# the model only with ocean_flux = 'zeng'), and removes the parameters no
+# more read:
+#
+#   &physicsparam  iconvlwp
+#   &cldparam      tc0, cllwcv
+#   &microparam    iautoconv, auto_rate_kessl, skconv
+#   &tiedtkeparam  entshalp, rtaufac, lmfscvliq
+#   &grellparam    grell_c0_ocn, grell_c0_lnd, grell_capmax, grell_evfact
 #
 # The SUBEX microphysics (ipptls = 1) is removed: it becomes noto, with a
 # warning. The Kuo (1) and Betts-Miller (3) cumulus are removed: the
@@ -44,29 +51,49 @@ NAMES = {
     'icldfrac': ('cloud_fraction', {0: 'sundqvist', 1: 'xu-randall',
                                     2: 'thompson', 3: 'gultepe-isaac',
                                     4: 'teixeira', 5: 'tompkins',
-                                    6: 'echam5', 7: 'digital'}),
+                                    6: 'echam5', 7: 'digital',
+                                    8: 'prognostic'}),
     'irrtm': ('radiation_scheme', {0: 'ccm', 1: 'rrtmg'}),
+    'iocnflux': ('ocean_flux', {0: 'none', 1: 'zeng', 2: 'coare'}),
 }
 CUMULUS = {0: 'none', -1: 'shallow', 2: 'grell', 4: 'emanuel', 5: 'tiedtke',
            6: 'kain-fritsch'}
 REMOVED_CUMULUS = {1: 'Kuo', 3: 'Betts-Miller'}
 
+# parameters no more read, by namelist group
+REMOVED = {
+    'physicsparam': {'iconvlwp'},
+    'cldparam': {'tc0', 'cllwcv'},
+    'microparam': {'iautoconv', 'auto_rate_kessl', 'skconv'},
+    'tiedtkeparam': {'entshalp', 'rtaufac', 'lmfscvliq'},
+    'grellparam': {'grell_c0_ocn', 'grell_c0_lnd', 'grell_capmax',
+                   'grell_evfact'},
+}
+
 LINE = re.compile(r'^(\s*)(\w+)(\s*=\s*)([-+]?\d+)(\s*,?)(.*)$')
 
 
 def convert(text, path):
-    out, ingroup, incld = [], False, False
+    out, group, zeng = [], None, None
+    has_zengparam = re.search(r'^\s*&zengparam\b', text,
+                              re.IGNORECASE | re.MULTILINE) is not None
     for line in text.splitlines(keepends=True):
         s = line.strip().lower()
         if s.startswith('&'):
-            ingroup = s.startswith('&physicsparam')
-            incld = s.startswith('&cldparam')
+            group = s[1:].split()[0] if len(s) > 1 else None
         elif s.startswith('/'):
-            ingroup = False
-            incld = False
+            out.append(line)
+            if group == 'physicsparam' and zeng is not None and \
+                    not has_zengparam:
+                out.append(' &zengparam\n izengrough = %s,\n /\n' % zeng)
+            group = None
+            continue
+        ingroup = group == 'physicsparam'
         k = s.split('=')[0].strip()
-        if ((ingroup and k == 'iconvlwp') or
-                (incld and k in ('tc0', 'cllwcv'))) and '=' in s:
+        if '=' in s and k in REMOVED.get(group, ()):
+            continue
+        if ingroup and k == 'izengrough' and '=' in s:
+            zeng = s.split('=')[1].split(',')[0].split('!')[0].strip()
             continue
         m = LINE.match(line.rstrip('\n')) if ingroup else None
         if not m or m.group(2).lower() not in NAMES and \

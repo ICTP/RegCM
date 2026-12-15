@@ -64,7 +64,7 @@
  cumulus_land = 'none',
  cumulus_ocean = 'none',
  microphysics = 'noto',
- iocnflux =        1,
+ ocean_flux = 'zeng',
  idcsst = 0,
  irceideal = 1,
  scenario = 'CONST',

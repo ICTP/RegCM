@@ -662,12 +662,15 @@ is no scheme that works best everywhere, therefore we advice to always do some
 sensitivity experiments to select the best scheme for your application.
 
 The physics schemes (planetary boundary layer, cumulus convection,
-microphysics, cloud fraction and radiation) are selected by name. The names
+microphysics, cloud fraction, radiation and ocean surface fluxes) are
+selected by name. The names
 are case insensitive, and \verb='-'= and \verb='_'= are equivalent. The
 older integer keys (\verb=ibltyp=, \verb=icup_lnd=, \verb=icup_ocn=,
-\verb=ipptls=, \verb=icldfrac=, \verb=irrtm=, \verb=icumcloud=) are no
-longer read: a namelist file using them can be converted with the script
-\verb=Tools/Scripts/convert_namelist_schemes.py=. The Kuo and Betts-Miller
+\verb=ipptls=, \verb=icldfrac=, \verb=irrtm=, \verb=iocnflux=,
+\verb=icumcloud=) are no longer read: a namelist file using them can be
+converted with the script \verb=Tools/Scripts/convert_namelist_schemes.py=,
+which also moves \verb=izengrough= to the \verb=zengparam= namelist and
+drops the parameters that are no longer read. The Kuo and Betts-Miller
 cumulus schemes and the SUBEX microphysics are no longer available.
 
 {\footnotesize
@@ -741,18 +744,11 @@ cumulus schemes and the SUBEX microphysics are no longer available.
                         !   1 => Coupling activated
  ioasiscpl =        0,  ! Use of OASIS3_MCT5.0 (last update: 2023-02-01)
                         !   1 => Coupling activated
- iocnflux =         1,  ! Ocean flux scheme
-                        !   0 => None (fluxes from a coupled model)
-                        !   1 => Zeng et al. (1998)
-                        !   2 => COARE 3.5 (Fairall et al. 2003,
-                        !        Edson et al. 2013)
-   izengrough =     1,  ! Zeng momentum roughness length
-                        !   1 => Hersbach (2010, ECMWF), no iteration,
-                        !        no gustiness
-                        !   2 => Charnock 0.018 + smooth flow (Smith 1988),
-                        !        iterative with gustiness
-                        !   3 => Charnock from 0.011 to 0.018 with the
-                        !        wind (COARE 3.0), iterative with gustiness
+ ocean_flux = 'zeng',   ! Ocean flux scheme
+                        !   'none'  => None (fluxes from a coupled model)
+                        !   'zeng'  => Zeng et al. (1998), see zengparam
+                        !   'coare' => COARE 3.5 (Fairall et al. 2003,
+                        !              Edson et al. 2013)
                         ! The heat and moisture roughness lengths are the
                         ! COARE 3.5 ones for both schemes.
  ipgf    =          0,  ! Pressure gradient force scheme
@@ -1285,6 +1281,26 @@ then reduces to a bound on the boundary layer correction of
 \item Again, read carefully the Reference Manual before attempting any tuning,
 and report in any work modification of this parameters.
 \end{enumerate}
+
+\subsection{zengparam namelist}
+
+You are allowed here to choose the momentum roughness length of the Zeng
+ocean flux scheme selected above in \ref{physicsparam} with
+\verb|ocean_flux = 'zeng'|. The namelist is read only with this scheme.
+
+{\footnotesize
+\begin{Verbatim}
+ &zengparam
+ izengrough = 1,  ! Momentum roughness length
+                  !   1 => Hersbach (2010, ECMWF), no iteration,
+                  !        no gustiness
+                  !   2 => Charnock 0.018 + smooth flow (Smith 1988),
+                  !        iterative with gustiness
+                  !   3 => Charnock from 0.011 to 0.018 with the
+                  !        wind (COARE 3.0), iterative with gustiness
+ /
+\end{Verbatim}
+}
 
 \subsection{holtslagparam namelist}
 

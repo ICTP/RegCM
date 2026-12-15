@@ -39,8 +39,8 @@
 #   omega -rho g wa (large scale subsidence)
 #   geostrophic wind ug, vg (target file)
 # Surface: surface_forcing_temp = "surface_flux": hfss, hfls (constant
-# fluxes, run with iocnflux = 0) and ustar (ustarfix); "ts": the SST ts_forc
-# (run with the ocean scheme, iocnflux 1 or 2).
+# fluxes, run with ocean_flux = 'none') and ustar (ustarfix); "ts": the SST
+# ts_forc (run with the ocean scheme, ocean_flux 'zeng' or 'coare').
 #
 # LES reference: for every hour of the LES files LES0.nc ... LESn.nc
 # (hourly means of the ensemble members), on the column levels below the
@@ -270,7 +270,8 @@ def main():
     print('%s: %d levels, surface %s, written %s.txt, %s_target.txt' % (
         c['case'], len(zfull), c['tforc'], base, base))
     if c['tforc'] == 'surface_flux':
-        print('  run with iocnflux = 0, ustarfix = %g (shf %.2f, lhf %.2f '
+        print('  run with ocean_flux = none, ustarfix = %g (shf %.2f, '
+              'lhf %.2f '
               'W/m2)' % (c['ustar'], c['shf'], c['lhf']))
     else:
         print('  run with the ocean scheme, SST %.2f K' % c['sst'])

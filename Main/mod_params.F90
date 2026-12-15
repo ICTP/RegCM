@@ -158,9 +158,10 @@ module mod_params
     integer(ik4) :: i, j, k, ns
     integer(ik8) :: mdate0, mdate1, mdate2
     ! Names of the physics schemes (mod_scheme_names), the integer codes
-    ! ibltyp, icup_lnd, icup_ocn, ipptls, icldfrac, irrtm of the model
+    ! ibltyp, icup_lnd, icup_ocn, ipptls, icldfrac, irrtm, iocnflux of
+    ! the model
     character(len=16) :: pbl_scheme, cumulus_land, cumulus_ocean, &
-      microphysics, cloud_fraction, radiation_scheme
+      microphysics, cloud_fraction, radiation_scheme, ocean_flux
     integer(ik4) :: hspan, ipunit
     integer(ik4) :: n, len_path
     character(len=32) :: appdat
@@ -193,7 +194,7 @@ module mod_params
     namelist /physicsparam/ pbl_scheme, iboudy, isladvec, iqmsl,    &
       cumulus_land, cumulus_ocean, lcuforcing, ipgf, iemiss, lakemod, &
       microphysics, idiffu,                                         &
-      iocnflux, iocncpl, iwavcpl, icopcpl, izengrough,              &
+      ocean_flux, iocncpl, iwavcpl, icopcpl,                        &
       ichem, scenario, idcsst, iwhitecap, iseaice,                  &
       cloud_fraction, radiation_scheme, ccm_h2otab,                 &
       iclimao3,                                                     &
@@ -256,6 +257,8 @@ module mod_params
       carb_aging_control
 
     namelist /uwparam/ atwo, rstbl, czero, nuk
+
+    namelist /zengparam/ izengrough
 
     namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
       lmoistn2, lsctop
@@ -383,8 +386,7 @@ module mod_params
     idiffu = 1
     ipgf = 0
     iemiss = 0
-    iocnflux = 1
-    izengrough = 1
+    ocean_flux = 'zeng'
     iocncpl = 0
     iwavcpl = 0
     icopcpl = 0
@@ -575,6 +577,10 @@ module mod_params
     rstbl = 1.5_rkx
     czero = 5.869_rkx
     nuk   = 5.0_rkx
+    !
+    ! zengparam ;
+    !
+    izengrough = 1
     !
     ! holtslagparam ;
     ! Settings from C. Torma
@@ -816,8 +822,9 @@ module mod_params
         write(stderr,*) 'Error reading physicsparam namelist'
         write(stderr,*) 'Note: the schemes are selected by name: '// &
           'pbl_scheme, cumulus_land, cumulus_ocean, microphysics, '// &
-          'cloud_fraction, radiation_scheme replace ibltyp, icup_lnd, '// &
-          'icup_ocn, ipptls, icldfrac, irrtm; icumcloud and '// &
+          'cloud_fraction, radiation_scheme, ocean_flux replace '// &
+          'ibltyp, icup_lnd, icup_ocn, ipptls, icldfrac, irrtm, '// &
+          'iocnflux; izengrough is in zengparam; icumcloud and '// &
           'icldmstrat are removed.'
         call fatal(__FILE__,__LINE__, &
                    'INPUT NAMELIST READ ERROR')
@@ -832,6 +839,7 @@ module mod_params
       ipptls = physics_code('microphysics',microphysics)
       icldfrac = physics_code('cloud_fraction',cloud_fraction)
       irrtm = physics_code('radiation',radiation_scheme)
+      iocnflux = physics_code('ocean_flux',ocean_flux)
       if ( ibltyp == 2 .and. ipptls == 0 ) then
         write(stderr,*) 'ERROR in physicsparam: the UW boundary layer '// &
           'needs a microphysics scheme (its subgrid condensation is '// &
@@ -1051,13 +1059,20 @@ module mod_params
           end if
         end if
       end if
-      if ( iocnflux < 0 .or. iocnflux > 2 ) then
-        call fatal(__FILE__,__LINE__, &
-                   'UNSUPPORTED OCEAN FLUX SCHEME.')
-      end if
-      if ( izengrough < 1 .or. izengrough > 3 ) then
-        call fatal(__FILE__,__LINE__, &
-                   'UNSUPPORTED ZENG OCEAN ROUGHNESS (izengrough).')
+      if ( iocnflux == 1 ) then
+        rewind(ipunit)
+        read (ipunit, nml=zengparam, iostat=iretval, err=123)
+        if ( iretval /= 0 ) then
+          write(stdout,*) 'Using default Zeng parameter.'
+#ifdef DEBUG
+        else
+          write(stdout,*) 'Read zengparam OK'
+#endif
+        end if
+        if ( izengrough < 1 .or. izengrough > 3 ) then
+          call fatal(__FILE__,__LINE__, &
+                     'UNSUPPORTED ZENG OCEAN ROUGHNESS (izengrough).')
+        end if
       end if
       if ( any(icup < -1) .or. any(icup > 6) ) then
         call fatal(__FILE__,__LINE__, &
@@ -2385,7 +2400,8 @@ module mod_params
       end if
       write(stdout,'(a,a)') '  Microphysics scheme         : ', &
         trim(scheme_name('microphysics',ipptls))
-      write(stdout,'(a,i2)') '  Ocean Flux scheme           : ', iocnflux
+      write(stdout,'(a,a)') '  Ocean Flux scheme           : ', &
+        trim(scheme_name('ocean_flux',iocnflux))
       if ( iocnflux == 1 ) then
         write(stdout,'(a,i2)') '  Zeng roughness formula      : ', izengrough
       end if
@@ -3452,6 +3468,7 @@ module mod_params
 118 call fatal(__FILE__,__LINE__, 'Error reading CHEMPARAM')
 120 call fatal(__FILE__,__LINE__, 'Error reading CPLPARAM')
 121 call fatal(__FILE__,__LINE__, 'Error reading TWEAKPARAM')
+123 call fatal(__FILE__,__LINE__, 'Error reading ZENGPARAM')
 #ifdef OASIS
 122 call fatal(__FILE__,__LINE__, 'Error reading OASISPARAM')
 #endif

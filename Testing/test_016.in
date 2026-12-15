@@ -75,7 +75,7 @@
  cumulus_land = 'grell',
  cumulus_ocean = 'grell',
  microphysics = 'noto',
- iocnflux =        1,
+ ocean_flux = 'zeng',
  iocncpl =          1,
  ipgf    =          0,
  iemiss  =          0,

@@ -79,7 +79,7 @@
  cumulus_land = 'none',
  cumulus_ocean = 'none',
  microphysics = 'noto',
- iocnflux =        1,
+ ocean_flux = 'zeng',
  ipgf    =          0,
  iemiss  =          0,
  lakemod =          0,

@@ -242,7 +242,7 @@ def main():
     fobs, dtfrc = read_forcing(frc)
     obs = read_obs(obsf)
     settings = {'frcfile': frc, 'taurelax': '1.0e12', 'tauwind': '10800.0',
-                'irad': '1', 'iocnflux': '1',
+                'irad': '1', 'ocean_flux': 'zeng',
                 'ndays': '%.4f' % ((len(fobs) - 1) * dtfrc / 86400.0)}
     for s in a.set:
         k, v = s.split('=', 1)

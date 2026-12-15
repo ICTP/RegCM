@@ -75,22 +75,23 @@
 
  &physicsparam
  iboudy  =          5,  ! Lateral Boundary conditions scheme
- ibltyp  =          1,  ! Boundary layer scheme
- icup_lnd =          5, ! Cumulus convection scheme Over Land
- icup_ocn =          5, ! Cumulus convection scheme Over Ocean
- ipptls  =          2,  ! Moisture scheme
- iocnflux =        1,  ! Ocean flux scheme (1 Zeng, 2 COARE 3.5)
-   izengrough =     1,  ! Zeng ocean roughness (1 ECMWF)
+ pbl_scheme = 'holtslag', ! Boundary layer scheme
+ cumulus_land = 'tiedtke', ! Cumulus convection scheme Over Land
+ cumulus_ocean = 'tiedtke', ! Cumulus convection scheme Over Ocean
+ microphysics = 'noto', ! Moisture scheme
+ ocean_flux = 'zeng', ! Ocean flux scheme (1 Zeng, 2 COARE 3.5)
  scenario =   'SSP585', ! IPCC Scenario to use in A1B,A2,B1,B2
  idcsst   =          0, ! Use diurnal cycle sst scheme
  iseaice  =          0, ! Model seaice effects
- iconvlwp =          0, ! Use convective algo for lwp in the large-scale
- icldfrac =          1, ! Cloud fraction algorithm
- irrtm    =          0, ! Use RRTM radiation scheme instead of CCSM
+ cloud_fraction = 'xu-randall', ! Cloud fraction algorithm
+ radiation_scheme = 'ccm', ! Use RRTM radiation scheme instead of CCSM
  isolconst =         0, ! Use a constant 1367 W/m^2 instead of the prescribed
  iclimao3 =          1, ! Use O3 climatic dataset from SPARC CMIP5
  iclimaaer =         3, ! Use AEROSOL climatic dataset from AERGLOB for non
  radclimpath = '/home/grp20/rundir/input/RCMDATA/MERRA2/OPPMONTH',
+ /
+ &zengparam
+ izengrough = 1,
  /
 
  &cldparam

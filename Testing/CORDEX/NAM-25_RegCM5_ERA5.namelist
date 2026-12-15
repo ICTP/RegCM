@@ -66,22 +66,23 @@
  /
  &physicsparam
  iboudy  =          5,
- ibltyp  =          1,
- icup_lnd =         5,
- icup_ocn =         5,
- ipptls  =          2,
- iocnflux =        1,
-   izengrough =     1,
+ pbl_scheme = 'holtslag',
+ cumulus_land = 'tiedtke',
+ cumulus_ocean = 'tiedtke',
+ microphysics = 'noto',
+ ocean_flux = 'zeng',
  scenario =   'SSP585',
  idcsst   =          0,
  iseaice  =          1,
- iconvlwp =          0,
- icldfrac =          0,
- irrtm    =          0,
+ cloud_fraction = 'sundqvist',
+ radiation_scheme = 'ccm',
  iclimao3 =          1,
  isolconst =         0,
  iclimaaer =         2,
  radclimpath = 'MERRA2/OPPMONTH',
+ /
+ &zengparam
+ izengrough = 1,
  /
  &cldparam
  /

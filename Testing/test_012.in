@@ -72,7 +72,7 @@
  cumulus_land = 'emanuel',
  cumulus_ocean = 'emanuel',
  microphysics = 'noto',
- iocnflux =        1,
+ ocean_flux = 'zeng',
  ipgf    =          0,
  iemiss  =          0,
  lakemod =          1,

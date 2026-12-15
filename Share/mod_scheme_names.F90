@@ -25,6 +25,7 @@
 !                             gultepe-isaac 3, teixeira 4, tompkins 5,
 !                             echam5 6, digital 7, prognostic 8
 !   radiation_scheme irrtm    ccm 0, rrtmg 1
+!   ocean_flux       iocnflux none 0, zeng 1, coare 2
 !
 ! The names are case insensitive, with '-' or '_'. The codes of the
 ! removed schemes (Kuo and Betts-Miller cumulus, SUBEX microphysics, in
@@ -68,14 +69,17 @@ module mod_scheme_names
     scheme_entry('prognostic',8) ]
   type(scheme_entry), dimension(2), parameter :: rad = [ &
     scheme_entry('ccm',0), scheme_entry('rrtmg',1) ]
+  type(scheme_entry), dimension(3), parameter :: ocean = [ &
+    scheme_entry('none',0), scheme_entry('zeng',1), &
+    scheme_entry('coare',2) ]
 
   public :: scheme_code, scheme_name, scheme_list
 
   contains
   !
   ! Code of the scheme name of a kind (pbl, cumulus, microphysics,
-  ! cloud_fraction, radiation), unknown_scheme if not a scheme of the kind;
-  ! msg explains why.
+  ! cloud_fraction, radiation, ocean_flux), unknown_scheme if not a scheme
+  ! of the kind; msg explains why.
   !
   integer(ik4) function scheme_code(kind,name,msg) result(code)
     implicit none
@@ -95,6 +99,8 @@ module mod_scheme_names
         n = 'xu-randall'
       case ( 'frictionless' )
         n = 'none'
+      case ( 'coare3', 'coare3.5', 'coare35' )
+        n = 'coare'
     end select
     select case ( kind )
       case ( 'pbl' )
@@ -121,6 +127,8 @@ module mod_scheme_names
         end if
       case ( 'radiation' )
         code = lookup(rad)
+      case ( 'ocean_flux' )
+        code = lookup(ocean)
       case default
         msg = 'unknown kind of scheme '//trim(kind)
         return
@@ -164,6 +172,8 @@ module mod_scheme_names
         name = rlookup(cloud)
       case ( 'radiation' )
         name = rlookup(rad)
+      case ( 'ocean_flux' )
+        name = rlookup(ocean)
       case default
         name = 'unknown'
     end select
@@ -203,6 +213,8 @@ module mod_scheme_names
         call append(cloud)
       case ( 'radiation' )
         call append(rad)
+      case ( 'ocean_flux' )
+        call append(ocean)
     end select
 
     contains

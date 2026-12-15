@@ -310,16 +310,16 @@ $-0.25\,\overline{H}$ and the latent heat flux $0.1\,\overline{LE}$,
 in daytime the peaks are $1.125\,\pi\,\overline{H}$ and
 $0.95\,\pi\,\overline{LE}$. Over the ocean (a positive SST in the
 profile file) the ocean scheme of the model, \code{zengocndrv}
-(\code{iocnflux} = 1, with \code{izengrough}) or \code{coare3\_drv}
-(\code{iocnflux} = 2), gives every step the fluxes, the drag
+(\code{ocean\_flux} = \code{'zeng'}, with \code{izengrough}) or
+\code{coare3\_drv} (\code{ocean\_flux} = \code{'coare'}), gives every step the fluxes, the drag
 \code{uvdrag} and the friction velocity from the lowest level and the
 SST, on open water, with a net shortwave radiation at the surface of
 daily mean \code{ocnsw} (200~W~m$^{-2}$) in a half sine and a net
 longwave \code{ocnlw} (50~W~m$^{-2}$), used by the COARE cool skin;
-with \code{iocnflux} = 0 the ocean fluxes are the constant daily means
+with \code{ocean\_flux} = \code{'none'} the ocean fluxes are the constant daily means
 of the profile file. With \code{ustarfix} $> 0$ the friction velocity of
-the surface drag of these columns (land, and ocean with \code{iocnflux}
-= 0) is \code{ustarfix} instead of the neutral logarithmic law one.
+the surface drag of these columns (land, and ocean with \code{ocean\_flux}
+= \code{'none'}) is \code{ustarfix} instead of the neutral logarithmic law one.
 The microphysics (\code{lnoto}, default true) is NoTo with the Sundqvist
 cloud fraction (\code{icldfrac} = 0), as in the model with
 \code{ipptls} = 2. As in \verb=mod_cu_interface=, the condensate
@@ -383,7 +383,7 @@ The namelist has a \code{scmparam} group (\code{infile},
 \code{tauwtg}, \code{zwtg}, \code{tauwind}, \code{windfac},
 \code{lgeos}, \code{ustarfix}, \code{ladvt}, \code{isplit},
 \code{csplit}, \code{omfac},
-\code{iocnflux}, \code{izengrough}, \code{ocnsw}, \code{ocnlw},
+\code{ocean\_flux}, \code{izengrough}, \code{ocnsw}, \code{ocnlw},
 \code{lnoto}, \code{irad}, \code{dtrad}, \code{dtabem},
 \code{albland}, \code{cldinhom}, \code{cldinhom\_ice}, \code{scenario}, \code{rrtmdir} and
 the scheme names
@@ -401,7 +401,8 @@ layer, \code{tiedtke} (default), \code{kain-fritsch}, \code{emanuel},
 \code{wsm7}, \code{wdm7} for the microphysics, \code{sundqvist}
 (default), \code{xu-randall}, \code{prognostic} (NoTo only) for the
 cloud fraction and \code{ccm}
-(default), \code{rrtmg} for the radiation. Every \code{nout} steps (default one hour)
+(default), \code{rrtmg} for the radiation, \code{zeng} (default),
+\code{coare}, \code{none} for the ocean fluxes. Every \code{nout} steps (default one hour)
 the output has per column a \verb=STEP= line (time, local hour, surface
 fluxes, PBL height and top level, the moisture factor of the eddy
 diffusivity \code{hqfac} computed as in \code{holtbl}, cloud type, top
@@ -591,8 +592,8 @@ driver (\url{https://github.com/GdR-DEPHY/DEPHY-SCM}, cases
 \end{itemize}
 The cases run with \code{irad} = 0 (the radiative cooling is in the
 forcing), no relaxation (\code{taurelax} = $10^{12}$~s), \code{lgeos} =
-true, and BOMEX with \code{iocnflux} = 0 and \code{ustarfix} = 0.28, RICO
-with \code{iocnflux} = 1 and no surface radiation for the ocean scheme
+true, and BOMEX with \code{ocean\_flux} = \code{'none'} and \code{ustarfix} = 0.28, RICO
+with \code{ocean\_flux} = \code{'zeng'} and no surface radiation for the ocean scheme
 (\code{ocnsw} = \code{ocnlw} = 0).
 
 The reference is the Meso-NH LES ensemble of the HIGH-TUNE project
@@ -687,7 +688,7 @@ budget.
 
 The time series forcing is the \code{frcfile} of \code{\&scmparam} (one
 column, read instead of \code{tgtfile}): per record the SST, the buoy
-fluxes (used with \code{iocnflux} = 0) and per level $\omega$, the
+fluxes (used with \code{ocean\_flux} = \code{'none'}) and per level $\omega$, the
 horizontal advection tendencies of $T$ and $q$ and the observed $T$, $q$,
 $u$, $v$, the targets of the relaxations \code{taurelax} and
 \code{tauwind}; the driver interpolates linearly in time between the

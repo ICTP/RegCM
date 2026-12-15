@@ -97,16 +97,16 @@ for case in $cases; do
       *itcz) extra="$extra ndays = 1.0, tauwtg = 10800.0, tauwind = 10800.0," ;;
       *toga) extra="$extra frcfile = '$here/scm_toga_forcing.txt',
         ndays = 3.0, taurelax = 1.0e12, tauwind = 10800.0, irad = 1,
-        iocnflux = 1," ;;
+        ocean_flux = 'zeng'," ;;
       *bomex*) extra="$extra ndays = 0.25, irad = 0, taurelax = 1.0e12,
-        lgeos = .true., iocnflux = 0, ustarfix = 0.28," ;;
+        lgeos = .true., ocean_flux = 'none', ustarfix = 0.28," ;;
       *rico) extra="$extra ndays = 1.0, irad = 0, taurelax = 1.0e12,
-        lgeos = .true., iocnflux = 1, ocnsw = 0.0, ocnlw = 0.0," ;;
+        lgeos = .true., ocean_flux = 'zeng', ocnsw = 0.0, ocnlw = 0.0," ;;
       *fire|*fire_wsm5|*fire_wdm7|*fire_rrtmg) extra="$extra ndays = 1.0, irad = 1,
         ladvt = .true.,
-        taurelax = 1.0e12, lgeos = .true., iocnflux = 1," ;;
+        taurelax = 1.0e12, lgeos = .true., ocean_flux = 'zeng'," ;;
       *fire_seq) extra="$extra ndays = 1.0, irad = 1, ladvt = .true.,
-        taurelax = 1.0e12, lgeos = .true., iocnflux = 1, isplit = 1,
+        taurelax = 1.0e12, lgeos = .true., ocean_flux = 'zeng', isplit = 1,
         csplit = 'rad pbl cu mic'," ;;
       *) extra="$extra ndays = 1.0," ;;
     esac

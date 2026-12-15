@@ -141,8 +141,8 @@ with time scale taurelax (1 day) to the ERA5 monthly mean profiles at
 surface fluxes follow a half sine in local time with the ERA5 daily
 means (small night values). Ocean columns (an SST in the profile file)
 get the fluxes, drag and friction velocity from the ocean scheme of the
-model (iocnflux 1 Zeng with izengrough, 2 COARE 3.5; 0 the prescribed
-ERA5 means) on the lowest level and the SST, every step. NoTo gets the
+model (ocean_flux 'zeng' with izengrough, 'coare' COARE 3.5; 'none' the
+prescribed ERA5 means) on the lowest level and the SST, every step. NoTo gets the
 cumulus tendencies and detrained condensate, the large scale omega and
 the input T tendency as radiative heating, carries cloud water, ice,
 rain and snow (not advected) and gives the large scale rain; its
@@ -199,7 +199,8 @@ Options of &scmparam beyond the forcing above:
   lgeos              with tauwind = 0, Coriolis around the target winds
                      (the geostrophic wind) instead of the initial ones
   ustarfix           friction velocity (m/s) of the surface drag of land
-                     columns and of ocean columns with iocnflux = 0 (0,
+                     columns and of ocean columns with ocean_flux =
+                     'none' (0,
                      default: neutral log law)
   tauwtg, zwtg       weak temperature gradient: above zwtg (2000 m) and
                      below 100 hPa the large scale omega is the one that
@@ -331,8 +332,9 @@ radiation (ladvt = .true.), the LES (4 members) is overcast, LWP from
 about 130 g/m2 at night to 45 g/m2 in the afternoon.
 
 scm_les.py runs a case with its settings (taurelax = 1e12, lgeos; BOMEX
-irad = 0, iocnflux = 0 and ustarfix = 0.28, RICO irad = 0, iocnflux = 1,
-ocnsw = ocnlw = 0, FIRE irad = 1, ladvt, iocnflux = 1) and prints the hourly PBL height, cloud type, LWP and largest
+irad = 0, ocean_flux = 'none' and ustarfix = 0.28, RICO irad = 0,
+ocean_flux = 'zeng', ocnsw = ocnlw = 0, FIRE irad = 1, ladvt, ocean_flux =
+'zeng') and prints the hourly PBL height, cloud type, LWP and largest
 cloud fraction against the LES range, and the profiles over the
 evaluation window (BOMEX hours 3-6, RICO 20-24, FIRE the whole day):
 
@@ -366,7 +368,7 @@ below 25 hPa (30 levels):
 
 The forcing is a time series (frcfile of &scmparam, read instead of
 tgtfile, one column): omega, horizontal advection of T and q, SST and
-the buoy fluxes (used with iocnflux = 0), and the observed T, q, u, v
+the buoy fluxes (used with ocean_flux = 'none'), and the observed T, q, u, v
 as targets of taurelax and tauwind, linear in time between the six
 hourly records. scm_toga.py runs the case with interactive radiation,
 the ocean fluxes of the model on the observed SST, the winds relaxed to

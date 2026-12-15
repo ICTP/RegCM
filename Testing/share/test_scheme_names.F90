@@ -52,12 +52,17 @@ program test_scheme_names
     'cloud prognostic')
   call check(scheme_code('radiation','ccm',msg) == 0,'radiation ccm')
   call check(scheme_code('radiation','rrtmg',msg) == 1,'radiation rrtmg')
+  call check(scheme_code('ocean_flux','none',msg) == 0,'ocean none')
+  call check(scheme_code('ocean_flux','zeng',msg) == 1,'ocean zeng')
+  call check(scheme_code('ocean_flux','coare',msg) == 2,'ocean coare')
   ! case, separators, blanks and aliases
   call check(scheme_code('cumulus','  Kain_Fritsch',msg) == 6, &
     'case and separator insensitive')
   call check(scheme_code('cumulus','KF',msg) == 6,'alias kf')
   call check(scheme_code('pbl','ShinHong',msg) == 5,'alias shinhong')
   call check(scheme_code('cloud_fraction','xuran',msg) == 1,'alias xuran')
+  call check(scheme_code('ocean_flux','COARE3.5',msg) == 2, &
+    'alias coare3.5')
   ! removed and unknown
   call check(scheme_code('cumulus','kuo',msg) == unknown_scheme .and. &
     index(msg,'historical') > 0,'kuo removed')
@@ -79,5 +84,8 @@ program test_scheme_names
   call check(scheme_name('cumulus',1) == 'unknown','no name for code 1')
   call check(index(scheme_list('radiation'),'ccm, rrtmg') == 1, &
     'list of radiation schemes')
+  call check(scheme_name('ocean_flux',1) == 'zeng','name of ocean flux 1')
+  call check(index(scheme_list('ocean_flux'),'none, zeng, coare') == 1, &
+    'list of ocean flux schemes')
   call test_end('test_scheme_names')
 end program test_scheme_names

@@ -52,7 +52,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GROUPS = {
     'scmparam': ['dtstep', 'ndays', 'nout', 'dxkm', 'taurelax', 'zrelax',
                  'tgtfile', 'tauwtg', 'zwtg', 'tauwind', 'windfac', 'omfac',
-                 'iocnflux', 'izengrough', 'ocnsw', 'ocnlw', 'lnoto',
+                 'ocean_flux', 'izengrough', 'ocnsw', 'ocnlw', 'lnoto',
                  'irad', 'dtrad', 'dtabem', 'albland', 'scenario',
                  'cumulus', 'lgeos', 'ustarfix', 'cloud_fraction', 'ladvt',
                  'lcuforc',

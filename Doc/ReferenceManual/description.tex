@@ -2898,8 +2898,8 @@ same piecewise linear profile used in the remap.
 \subsection{Ocean flux Parameterization}
 
 Two bulk schemes compute the fluxes over open water, chosen with
-\texttt{iocnflux}: the scheme of \cite{Zeng_98} (1, the default) and
-COARE~3.5 (2). Sensible heat (${\rm SH}$), latent heat (${\rm LH}$), and
+\texttt{ocean\_flux}: the scheme of \cite{Zeng_98} (\texttt{'zeng'}, the
+default) and COARE~3.5 (\texttt{'coare'}). Sensible heat (${\rm SH}$), latent heat (${\rm LH}$), and
 momentum ($\tau$) fluxes between the sea surface and lower atmosphere are
 calculated with the bulk aerodynamic algorithms,
 
@@ -2923,7 +2923,8 @@ $z_{0q} = z_{0t} = \min(1.6\times10^{-4},\,5.8\times10^{-5}\,R_r^{-0.72})$,
 with the roughness Reynolds number $R_r = u_\ast z_0/\nu$.
 
 The Zeng scheme describes all stability conditions. The momentum roughness
-length is chosen with \texttt{izengrough}. With the default (1) the
+length is chosen with \texttt{izengrough} of the \texttt{zengparam}
+namelist. With the default (1) the
 roughness length and the drag coefficient are the fit of
 \cite{Hersbach_10} to the neutral wind, and the stability is computed once
 from the bulk Richardson number, without iteration and without gustiness.

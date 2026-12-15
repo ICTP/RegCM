@@ -64,16 +64,18 @@
 ! Coriolis force turns them around the initial winds times windfac, or
 ! with lgeos = .true. around the target winds times windfac, which are
 ! then the geostrophic wind (BOMEX, RICO).
-! Land columns (and ocean columns with iocnflux = 0): the surface fluxes
+! Land columns (and ocean columns with ocean_flux = 'none'): the surface fluxes
 ! follow a half sine diurnal cycle in local solar time (daylight from 6
 ! to 18), with the daily means of the profile file: at night the
 ! sensible heat flux is -0.25 and the latent heat flux 0.1 times the
 ! daily mean, the daytime half sine keeps the mean; ocean columns with
-! iocnflux = 0 keep the fluxes of the profile file constant. With
+! ocean_flux = 'none' keep the fluxes of the profile file constant. With
 ! ustarfix > 0 the friction velocity of the surface drag of the land
-! columns and of the ocean columns with iocnflux = 0 is ustarfix (BOMEX)
+! columns and of the ocean columns with ocean_flux = 'none' is ustarfix
+! (BOMEX)
 ! instead of the neutral log law one. Ocean columns with
-! iocnflux = 1 (Zeng, with izengrough) or 2 (COARE 3.5): the fluxes,
+! ocean_flux = 'zeng' (with izengrough) or 'coare' (COARE 3.5): the
+! fluxes,
 ! the drag and the friction velocity come from the ocean scheme of the
 ! model on the SST of the profile file, every step, with a net
 ! shortwave radiation at the surface of daily mean ocnsw in a half sine
@@ -146,7 +148,7 @@
 ! of the South America test.
 ! With frcfile (one column, e.g. scm_toga_forcing.txt) the forcing is a
 ! time series instead: omega, horizontal advection of T and q, SST,
-! prescribed surface fluxes (iocnflux = 0) and the observed T, q, u, v
+! prescribed surface fluxes (ocean_flux = 'none') and the observed T, q, u, v
 ! as relaxation and wind targets, linear in time between its records;
 ! tgtfile is then not read.
 !
@@ -290,9 +292,9 @@ program scm_coupled
   integer(ik4) :: irad, iyear, imonth, nrad, nabs, icumulus, kty, ipbl, &
     imicro, iday0
   ! Scheme names of the namelist (codes icumulus, ipbl, imicro, icldfrac,
-  ! irrtm of the model)
+  ! irrtm, iocnflux of the model)
   character(len=16) :: cumulus, cloud_fraction, pbl_scheme, microphysics, &
-    radiation_scheme
+    radiation_scheme, ocean_flux
   character(len=256) :: msg
   real(rkx), allocatable, dimension(:) :: ocnsw_now, ocnlw_now
   ! TOA reflected short wave, outgoing long wave, all sky and clear sky
@@ -329,7 +331,7 @@ program scm_coupled
   namelist /scmparam/ infile, outfile, dtstep, dtcum, ndays, nout, dxkm, &
     taurelax, zrelax, tgtfile, tauwtg, zwtg, tauwind, windfac,    &
     omfac, lgeos, ustarfix, ladvt, lcuforc, isplit, csplit, frcfile, &
-    iocnflux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
+    ocean_flux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
     radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice, &
     icldrei, iccmswcld, phasefile
@@ -384,7 +386,7 @@ program scm_coupled
   isplit = 0
   csplit = 'rad pbl cu mic'
   ustarfix = 0.0_rkx
-  iocnflux = 1
+  ocean_flux = 'zeng'
   izengrough = 1
   ocnsw = 200.0_rkx
   ocnlw = 50.0_rkx
@@ -556,6 +558,8 @@ program scm_coupled
   end if
   irrtm = scheme_code('radiation',radiation_scheme,msg)
   if ( irrtm == unknown_scheme ) call scm_error(trim(msg))
+  iocnflux = scheme_code('ocean_flux',ocean_flux,msg)
+  if ( iocnflux == unknown_scheme ) call scm_error(trim(msg))
   ! Defaults by radiation scheme, as the model (mod_params)
   if ( cldinhom_ice < d_zero ) then
     if ( irrtm == 1 ) then
