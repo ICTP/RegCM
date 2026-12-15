@@ -406,8 +406,8 @@ module mod_params
     radiation_scheme = 'ccm'
     ccm_h2otab = .true.
     islab_ocean = 0
-    iclimao3 = 0
-    iclimaaer = 0
+    iclimao3 = 1
+    iclimaaer = 4
     radclimpath = 'OPPMONTH'
     isolconst = 0
     year_offset = 0
@@ -1615,6 +1615,18 @@ module mod_params
             write(stderr,*) 'Forcing scenario from dattyp to SSP534'
             scenario = 'SSP534'
           end if
+        end if
+      end if
+      ! The ozone datasets exist only for the RCP (and CONST), SSP and
+      ! CMIP7 scenarios: the built in climatology for the others
+      if ( iclimao3 == 1 ) then
+        if ( scenario(1:3) /= 'RCP' .and. scenario(1:3) /= 'rcp' .and. &
+             scenario(1:5) /= 'CONST' .and. &
+             scenario(1:3) /= 'SSP' .and. scenario(1:3) /= 'ssp' .and. &
+             scenario(1:6) /= 'SCEN7-' .and. scenario(1:6) /= 'scen7-' ) then
+          write(stderr,*) 'No ozone dataset for scenario '// &
+            trim(scenario)//': using iclimao3 = 0'
+          iclimao3 = 0
         end if
       end if
     end if
