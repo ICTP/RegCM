@@ -74,10 +74,10 @@ module mod_micro_nogtom
   use mod_runparams, only : iqqs => iqs !snow
   use mod_runparams, only : dt, rdt, dtsec
   use mod_runparams, only : ichem, iaerosol, iindirect, rcrit
-  use mod_runparams, only : budget_compute, iautoconv
-  use mod_runparams, only : auto_rate_kessl, rcldiff, rcldiffp
+  use mod_runparams, only : budget_compute
+  use mod_runparams, only : rcldiff, rcldiffp
   use mod_runparams, only : rdeptoff, rovlliqice
-  use mod_runparams, only : rkconv, skconv, rcovpmin, rpecons
+  use mod_runparams, only : rkconv, rcovpmin, rpecons
   use mod_runparams, only : icldfrac
 
 #ifdef DEBUG
@@ -93,10 +93,11 @@ module mod_micro_nogtom
 
   ! critical autoconversion
   real(rkx), parameter :: rlcritsnow = 4.e-5_rkx
+  ! Snow autoconversion rate (1/s) at 0 C
+  real(rkx), parameter :: skconv = 1.0e-3_rkx
 
   real(rkx), parameter :: rldcp = d_one/wlhfocp  ! Cp/Lf
   ! 1/autoconversion time scale (s)
-  real(rkx), parameter :: autocrit_kessl = 5.e-4_rkx
   real(rkx), parameter :: rclcrit_land = 5.e-4_rkx
   real(rkx), parameter :: rclcrit_sea = 3.e-4_rkx
   real(rkx), parameter :: rprc1 = 3.e2_rkx  ! in Sundqvist = 300
@@ -1505,59 +1506,51 @@ module mod_micro_nogtom
           !---------------------------------------------------------------
           rainaut = 0.0_rkx ! Make compiler happy
           if ( ql_incld > d_zero ) then
-            select case (iautoconv)
-              case (1) ! Kessler(1969)
-                ! rate = k*max(ql-qcrit,0), implicit coefficient rate/ql
-                rainaut = dt*auto_rate_kessl * &
-                  max(ql_incld-autocrit_kessl,d_zero)/ql_incld
-                qsimp(iqql,iqqv) = d_zero
-                qsimp(iqqr,iqql) = qsimp(iqqr,iqql) + rainaut
-              case (2) ! Sundqvist
-                !alpha1 = min(rkconv*dt,ql_incld)
-                alpha1 = rkconv*dt
-                acrit = xlcrit(j,i)
-                if ( lccn ) then
-                  if ( ccn(k,j,i) > 0._rkx ) then
-                    ! aerosol second indirect effect on autoconversion
-                    ! threshold, rcrit is a critical cloud radius for cloud
-                    ! water undergoing autoconversion
-                    ! ccn = number of ccn /m3
-                    acrit = ccn(k,j,i)*spherefac * &
-                        ((rcrit*1e-6_rkx)**3)*rhoh2o/dens
-                  end if
-                end if
-                !-------------------------------------------------------
-                ! parameters for cloud collection by rain and snow.
-                ! note that with new prognostic variable it is now
-                ! possible to replace this with an explicit collection
-                ! parametrization to be replaced by
-                ! Khairoutdinov and Kogan [2000]:
-                !-------------------------------------------------------
-                if ( covptot > rcovpmin ) then
-                  precip = (rainp+snowp)/covptot
-                  cfpr = d_one + rprc1*sqrt(max(precip,d_zero))
-                  alpha1 = alpha1*cfpr
-                  acrit = acrit/cfpr
-                end if
+            ! Sundqvist autoconversion
+            !alpha1 = min(rkconv*dt,ql_incld)
+            alpha1 = rkconv*dt
+            acrit = xlcrit(j,i)
+            if ( lccn ) then
+              if ( ccn(k,j,i) > 0._rkx ) then
+                ! aerosol second indirect effect on autoconversion
+                ! threshold, rcrit is a critical cloud radius for cloud
+                ! water undergoing autoconversion
+                ! ccn = number of ccn /m3
+                acrit = ccn(k,j,i)*spherefac * &
+                    ((rcrit*1e-6_rkx)**3)*rhoh2o/dens
+              end if
+            end if
+            !-------------------------------------------------------
+            ! parameters for cloud collection by rain and snow.
+            ! note that with new prognostic variable it is now
+            ! possible to replace this with an explicit collection
+            ! parametrization to be replaced by
+            ! Khairoutdinov and Kogan [2000]:
+            !-------------------------------------------------------
+            if ( covptot > rcovpmin ) then
+              precip = (rainp+snowp)/covptot
+              cfpr = d_one + rprc1*sqrt(max(precip,d_zero))
+              alpha1 = alpha1*cfpr
+              acrit = acrit/cfpr
+            end if
 
-                ! security for exp for some compilers
-                arg = (ql_incld/acrit)**2
-                if ( arg < 25.0_rkx ) then
-                  rainaut = alpha1*(d_one - exp(-arg))
-                else
-                  rainaut = alpha1
-                end if
-                ! clean up
-                qsimp(iqql,iqqv) = d_zero
-                if ( ltkgt0 ) then
-                  qsimp(iqqr,iqql) = qsimp(iqqr,iqql) + rainaut
-                else
-                  !-----------------------
-                  ! rain freezes instantly
-                  !-----------------------
-                  qsimp(iqqs,iqql) = qsimp(iqqs,iqql) + rainaut
-                end if
-            end select
+            ! security for exp for some compilers
+            arg = (ql_incld/acrit)**2
+            if ( arg < 25.0_rkx ) then
+              rainaut = alpha1*(d_one - exp(-arg))
+            else
+              rainaut = alpha1
+            end if
+            ! clean up
+            qsimp(iqql,iqqv) = d_zero
+            if ( ltkgt0 ) then
+              qsimp(iqqr,iqql) = qsimp(iqqr,iqql) + rainaut
+            else
+              !-----------------------
+              ! rain freezes instantly
+              !-----------------------
+              qsimp(iqqs,iqql) = qsimp(iqqs,iqql) + rainaut
+            end if
 #ifdef DEBUG
             if ( stats ) then
               if ( ltkgt0 ) then

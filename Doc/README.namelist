@@ -626,12 +626,7 @@
  &microparam
  stats = .false.,           ! Produce debug variables in output files
  budget_compute = .false.,  ! Verify enthalpy and moisture conservation
- iautoconv = 2,             !  Choose the autoconversion paramaterization
-                            ! => 1 Kessler (1969)
-                            ! => 2 Sundqvist
- auto_rate_kessl = 1.e-3,   ! Autoconversion coefficient for iautoconv=1
- rkconv = 0.5e-4,           ! Autoconversion coefficient for iautoconv=2
- skconv = 1.0e-3,           ! Autoconversion coefficient for snow
+ rkconv = 0.5e-4,           ! Sundqvist autoconversion coefficient
  rcldiff = 1.0e-6,          ! Diffusion coefficient for evaporation
  rcldiffp = 6.0e-5,         ! Turbulent erosion coefficient (1/s) of the ice
                             ! part of the prognostic cloud (icldfrac = 8)
@@ -655,13 +650,9 @@
  grell_shallow = .true.,  ! Shallow convection with the Grell scheme
  grell_clwdet = 0.02,     ! Condensate detrainment of deep updrafts,
                           ! times the updraft mass detrainment
- grell_c0_ocn = 0.004,    ! Deep autoconversion rate (1/m), ocean
- grell_c0_lnd = 0.002,    ! Deep autoconversion rate (1/m), land
  grell_entr = 7.0e-5,     ! Deep updraft entrainment rate (1/m)
  grell_edtmin = 0.1,      ! Min ratio downdraft/updraft base mass flux
  grell_edtmax = 1.0,      ! Max ratio downdraft/updraft base mass flux
- grell_capmax = 75.0,     ! Max depth (hPa) of the capping inversion
- grell_evfact = 0.25,     ! Rain evaporation factor
  grell_tcrit = 258.0,     ! Detrained condensate is ice below (K)
  grell_c0_shal = 0.001,   ! Shallow autoconversion rate (1/m)
  grell_clwdet_shal = 0.001, ! Shallow condensate detrainment
@@ -704,7 +695,6 @@
 !
  &tiedtkeparam
  entrdd  = 3.0e-4,      ! Entrainment rate for cumulus downdrafts
- entshalp = 2.0,        ! shallow entrainment factor for entrorg
  entrpen_lnd = 0.5e-3,  ! Entrainment rate for penetrative convection
  entrpen_ocn = 0.5e-3,  ! Entrainment rate for penetrative convection
  detrpen_lnd = 0.75e-4, ! Detrainment rate for penetrative convection
@@ -730,8 +720,6 @@
  lmfcapebl = .true.,    ! Subtract the boundary layer CAPE production
                       ! from CAPE in the deep convection closure
                       ! (Bechtold et al. 2014)
- rtaufac = 4.0,       ! Factor on the convective time scale of the deep
-                      ! CAPE closure
  rcapqadv = 0.8,      ! Weight of the CAPE before the large scale
                       ! tendencies and of the moisture convergence in
                       ! the deep closure (IFS RCAPQADV, 0 = off)

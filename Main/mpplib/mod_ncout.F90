@@ -32,20 +32,20 @@ module mod_ncout
     perturb_frac_topo, perturb_frac_ts, perturb_frac_u, perturb_frac_v, &
     pmip4_experiment, pmip4_grid, pmip4_model, pmip4_variant, prestr, pthsep, &
     ssttyp
-  use mod_runparams, only : adyndif, alphae, atwo, auto_rate_kessl, &
+  use mod_runparams, only : adyndif, alphae, atwo, &
     base_state_ts0, betae, budget_compute, &
     carb_aging_control, chechgact, &
     chemsimtype, chtrname, ckh, clfrcv, coef_ccn, coeffr, coeffs, &
     cpldt, cu, czero, damp, detrpen_lnd, detrpen_ocn, diffu_hgtf, &
     do_qflux_adj, do_restore_sst, dtabem, dtche, dtcum, dtmax, dtrad, &
     dtsec, dtsrf, elcrit_lnd, elcrit_lnd_max, elcrit_lnd_min, elcrit_ocn, &
-    entp, entrdd, entrpen_lnd, entrpen_ocn, entshalp, epmax_lnd, &
+    entp, entrdd, entrpen_lnd, entrpen_ocn, epmax_lnd, &
     epmax_lnd_max, epmax_lnd_min, epmax_ocn, fixedsolarval, &
     gas_tweak_factors, ghg_year_const, gnu1, gnu2, &
-    grell_c0_lnd, grell_c0_ocn, grell_c0_shal, grell_capmax, grell_closure, &
+    grell_c0_shal, grell_closure, &
     grell_clwdet, grell_clwdet_shal, grell_edtmax, grell_edtmin, grell_entr, &
-    grell_entr_shal, grell_evfact, grell_shallow, grell_tcrit, hsigma, &
-    iaerosol, iautoconv, ibltyp, iboudy, iceflglw, iceflgsw, ichbion, &
+    grell_entr_shal, grell_shallow, grell_tcrit, hsigma, &
+    iaerosol, ibltyp, iboudy, iceflglw, iceflgsw, ichbion, &
     ichcumtra, ichdiag, ichdrdepo, ichdustemd, &
     ichdustparam, ichebdy, ichecold, ichem, ichjphcld, ichlinox, ichremcvc, &
     ichremlsc, ichsolver, ichsursrc, icld, icldfrac, iclimaaer, &
@@ -69,9 +69,9 @@ module mod_ncout
     rcovpmin, rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, &
     ricr_ocn, rkconv, rcapqadv, &
-    rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, rtaufac, &
+    rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, rstbl, &
     scenario, sigd, sigd_max, &
-    sigd_min, sigs, sigs_max, sigs_min, skconv, solar_tweak, &
+    sigd_min, sigs, sigs_max, sigs_min, solar_tweak, &
     sst_restore_timescale, sst_tweak, stability_enhance, stats, t_extrema, &
     temp_tend_maxval, temperature_tweak, tlcrit, uoffc, upstream_mode, &
     ustarmax, uvrotate, wind_tend_maxval, year_offset, &
@@ -3873,13 +3873,7 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_logical('micro_budget_verification',budget_compute))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_integer('micro_autoconversion_option',iautoconv))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('micro_autoconv_kessl',auto_rate_kessl))
-          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_autoconv_timescale_sund',rkconv))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('micro_snowautoconv_timescale_sund',skconv))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('micro_turbulent_evaporation_coeff',rcldiff))
           call outstream_addatt(outstream(i)%ncout(j), &
@@ -3899,19 +3893,11 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('grell_clwdet',grell_clwdet))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_c0_ocn',grell_c0_ocn))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_c0_lnd',grell_c0_lnd))
-          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('grell_entr',grell_entr))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('grell_edtmin',grell_edtmin))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('grell_edtmax',grell_edtmax))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_capmax',grell_capmax))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('grell_evfact',grell_evfact))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('grell_tcrit',grell_tcrit))
           call outstream_addatt(outstream(i)%ncout(j), &
@@ -4007,16 +3993,12 @@ module mod_ncout
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_logical('tiedtke_deep_pbl_cape_closure',lmfcapebl))
           call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('tiedtke_cape_closure_time_factor',rtaufac))
-          call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('tiedtke_moisture_convergence_closure', &
                               rcapqadv))
           call outstream_addatt(outstream(i)%ncout(j), &
            ncattribute_real8('tiedtke_detrainment_rate_deep_land',detrpen_lnd))
           call outstream_addatt(outstream(i)%ncout(j), &
            ncattribute_real8('tiedtke_detrainment_rate_deep_ocean',detrpen_ocn))
-          call outstream_addatt(outstream(i)%ncout(j), &
-            ncattribute_real8('tiedtke_shallow_entrainment',entshalp))
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('tiedtke_downdraft_entrainment',entrdd))
           call outstream_addatt(outstream(i)%ncout(j), &

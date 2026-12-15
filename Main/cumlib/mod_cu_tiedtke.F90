@@ -36,14 +36,14 @@ module mod_cu_tiedtke
   use mod_runparams, only : icldfrac, lcuforcing
   use mod_runparams, only : k2_const, kfac_deep, kfac_shal, iconvcf
   use mod_runparams, only : rcrit
-  use mod_runparams, only : entrdd, entshalp, entrpen_lnd, entrpen_ocn
+  use mod_runparams, only : entrdd, entrpen_lnd, entrpen_ocn
   use mod_runparams, only : detrpen_lnd, detrpen_ocn
   use mod_runparams, only : rprc_ocn, rprc_lnd
   use mod_runparams, only : rhebc_ocn, rhebc_lnd, rcuc_lnd, rcuc_ocn
   use mod_runparams, only : rcpec_ocn, rcpec_lnd
   use mod_runparams, only : lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
           lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-          rtaufac, rcapqadv
+          rcapqadv
   use mod_regcm_types, only : mod_2_cum
 
   implicit none
@@ -56,6 +56,10 @@ module mod_cu_tiedtke
   public :: ktype, pmfu
 
   real(rkx), parameter :: rhow = 1000.0_rkx
+  ! Shallow and mid-level entrainment factor on entrpen
+  real(rkx), parameter :: entshalp = 2.0_rkx
+  ! Factor on the convective time scale of the deep CAPE closure
+  real(rkx), parameter :: rtaufac = 4.0_rkx
   ! Least moist static energy excess (J/kg) of the updraught at cloud
   ! base for the shallow closure, the least excess at the source
   real(rkx), parameter :: dhshmin = cpd*0.2_rkx + wlhv*1.0e-4_rkx

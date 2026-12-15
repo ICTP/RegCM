@@ -19,7 +19,7 @@ module mod_params
     alarm_in_bdy, alarm_out_atm, alarm_out_che, alarm_out_lak, alarm_out_nwf, &
     alarm_out_opt, alarm_out_rad, alarm_out_sav, alarm_out_shf, &
     alarm_out_srf, alarm_out_sts, alarm_out_sub, allocate_mod_runparams, &
-    alphae, atwo, auto_rate_kessl, &
+    alphae, atwo, &
     base_state_ts0, bdydate1, betae, bk, budget_compute, carb_aging_control, &
     ccm_h2otab, lcuforcing, icldrei, iccmswcld, &
     chechgact, chemsimtype, chtrname, ckh, cldinhom, cldinhom_ice, clfrcv, &
@@ -29,13 +29,13 @@ module mod_params
     doing_restart, dsigma, dt, dt2, dtabem, dtau, dtbdys, dtcb, dtche, dtcum, &
     dtmax, dtrad, dtsec, dtsplit, dtsq, dtsrf, dx, dx16, dx2, dx4, dx8, dxsq, &
     elcrit_lnd, elcrit_lnd_max, elcrit_lnd_min, elcrit_ocn, entp, entrdd, &
-    entrpen_lnd, entrpen_ocn, entshalp, epmax_lnd, epmax_lnd_max, &
+    entrpen_lnd, entrpen_ocn, epmax_lnd, epmax_lnd_max, &
     epmax_lnd_min, epmax_ocn, fixedsolarval, gas_tweak_factors, &
-    ghg_year_const, gnu1, gnu2, grell_c0_lnd, grell_c0_ocn, grell_c0_shal, &
-    grell_capmax, grell_closure, grell_clwdet, grell_clwdet_shal, &
-    grell_edtmax, grell_edtmin, grell_entr, grell_entr_shal, grell_evfact, &
+    ghg_year_const, gnu1, gnu2, grell_c0_shal, &
+    grell_closure, grell_clwdet, grell_clwdet_shal, &
+    grell_edtmax, grell_edtmin, grell_entr, grell_entr_shal, &
     grell_shallow, grell_tcrit, hsigma, &
-    iaerosol, iautoconv, ibltyp, iboudy, iceflglw, iceflgsw, icetriggert, &
+    iaerosol, ibltyp, iboudy, iceflglw, iceflgsw, icetriggert, &
     ichbion, ichcumtra, ichdiag, ichdrdepo, ichdustemd, ichdustparam, &
     ichebdy, ichecold, ichem, ichjphcld, ichlinox, ichremcvc, ichremlsc, &
     ichsolver, ichsursrc, icld, icldfrac, iclimaaer, iclimao3, &
@@ -61,8 +61,8 @@ module mod_params
     rcpec_lnd, rcpec_ocn, rcrit, rcuc_lnd, rcuc_ocn, rdstemfac, rdt, rdx, &
     rdxsq, rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, &
     ricr_ocn, rkconv, rocemfac, rpecons, rprc_lnd, rprc_ocn, rrtm_extend, &
-    rstbl, rtaufac, scenario, sigd, sigd_max, sigd_min, sigma, sigs, &
-    sigs_max, sigs_min, skconv, solar_tweak, sst_restore_timescale, &
+    rstbl, scenario, sigd, sigd_max, sigd_min, sigma, sigs, &
+    sigs_max, sigs_min, solar_tweak, sst_restore_timescale, &
     sst_tweak, stability_enhance, stats, syncro_che, syncro_cpl, syncro_cum, &
     syncro_dbg, syncro_emi, syncro_rad, syncro_radfor, syncro_rep, &
     syncro_srf, t_extrema, temp_tend_maxval, temperature_tweak, tlcrit, twt, &
@@ -220,12 +220,11 @@ module mod_params
       coef_ccn, icldrei, iccmswcld
 
     namelist /microparam/ stats, budget_compute, &
-      iautoconv, auto_rate_kessl, rkconv, skconv,        &
+      rkconv, &
       rcovpmin, rpecons, rcldiff, rcldiffp, rdeptoff, rovlliqice
 
     namelist /grellparam/ grell_closure, grell_shallow, grell_clwdet, &
-      grell_c0_ocn, grell_c0_lnd, grell_entr, grell_edtmin, grell_edtmax, &
-      grell_capmax, grell_evfact, grell_tcrit, grell_c0_shal,             &
+      grell_entr, grell_edtmin, grell_edtmax, grell_tcrit, grell_c0_shal, &
       grell_clwdet_shal, grell_entr_shal
 
     namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
@@ -238,11 +237,11 @@ module mod_params
       sigd_min, sigd_max
 
     namelist /tiedtkeparam/ entrdd, entrpen_lnd, entrpen_ocn, &
-      detrpen_lnd, detrpen_ocn, entshalp, rcuc_lnd, rcuc_ocn, &
+      detrpen_lnd, detrpen_ocn, rcuc_lnd, rcuc_ocn, &
       rcpec_lnd, rcpec_ocn, rhebc_lnd, rhebc_ocn, rprc_ocn, rprc_lnd, &
       lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
       lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-      rtaufac, rcapqadv
+      rcapqadv
 
     namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, &
       kf_convrate, kf_trigger, kf_rhtrig, kf_rad_min,  &
@@ -475,12 +474,9 @@ module mod_params
                ! 1 => Tompkins
                ! 2 => Lohmann and Karcher
                ! 3 => Gierens
-    iautoconv = 2 !  Choose the autoconversion paramaterization
                   ! => 1 Kessler (1969)
                   ! => 2 Sundqvist
-    auto_rate_kessl = 1.e-3_rkx
     rkconv = 0.5e-4_rkx ! 1.0/20000.0
-    skconv = 1.0e-3_rkx
     rcldiff = 1.0e-6_rkx
     rcldiffp = 6.0e-5_rkx
     rdeptoff = 5.0_rkx
@@ -494,13 +490,9 @@ module mod_params
     grell_closure = 0        ! Deep closure: 0 ensemble mean of the 16
     grell_shallow = .true.   ! Grell-Freitas-Li shallow convection
     grell_clwdet = 0.02_rkx  ! Condensate detrainment / mass detrainment
-    grell_c0_ocn = 0.004_rkx ! Autoconversion rate (1/m), ocean
-    grell_c0_lnd = 0.002_rkx ! Autoconversion rate (1/m), land
     grell_entr = 7.0e-5_rkx  ! Updraft entrainment rate (1/m)
     grell_edtmin = 0.1_rkx   ! Min downdraft/updraft base mass flux
     grell_edtmax = 1.0_rkx   ! Max downdraft/updraft base mass flux
-    grell_capmax = 75.0_rkx  ! Max capping inversion depth (hPa)
-    grell_evfact = 0.25_rkx  ! Rain evaporation factor
     grell_tcrit = 258.0_rkx  ! Detrained condensate is ice below (K)
     grell_c0_shal = 0.001_rkx      ! Shallow autoconversion rate (1/m)
     grell_clwdet_shal = 0.001_rkx  ! Shallow condensate detrainment
@@ -534,7 +526,6 @@ module mod_params
     detrpen_lnd = 0.75e-4_rkx   ! Detrainment rate for penetrative convection
     detrpen_ocn = 0.75e-4_rkx   ! Detrainment rate for penetrative convection
     entrdd  = 3.0e-4_rkx   ! Entrainment rate for cumulus downdrafts
-    entshalp = 2.0_rkx      ! shallow entrainment factor for entrpen
     rcuc_lnd = 0.05_rkx     ! Convective cloud cover for rain evporation
     rcuc_ocn = 0.05_rkx     ! Convective cloud cover for rain evporation
     rcpec_lnd = 5.55e-5_rkx ! Coefficient for rain evaporation below cloud
@@ -556,7 +547,6 @@ module mod_params
     lmfsmooth = .false. ! smoot of mass fluxes for tracers
     lmfwstar  = .false. ! Grant w* closure for shallow conv
     lmfcapebl = .true.  ! Boundary layer CAPE in deep closure
-    rtaufac = 4.0_rkx      ! Factor on the deep CAPE closure time scale
     rcapqadv = 0.8_rkx     ! Moisture convergence weight in deep closure
     !
     ! kfparam ;
@@ -966,11 +956,6 @@ module mod_params
         end if
         if ( budget_compute ) then
           write(stdout,*) 'Will check the total enthalpy and moisture'
-        end if
-        if ( iautoconv /= 1 .and. iautoconv /= 2 ) then
-          write(stderr,*) 'iautoconv must be 1 (Kessler) or 2 (Sundqvist): ', &
-            iautoconv
-          call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
         end if
       end if
 
@@ -1793,12 +1778,9 @@ module mod_params
     if ( ipptls == 2 ) then
       call bcast(stats)
       call bcast(budget_compute)
-      call bcast(iautoconv)
-      call bcast(auto_rate_kessl)
       call bcast(rcovpmin)
       call bcast(rpecons)
       call bcast(rkconv)
-      call bcast(skconv)
       call bcast(rcldiff)
       call bcast(rcldiffp)
       call bcast(rdeptoff)
@@ -1847,13 +1829,9 @@ module mod_params
       call bcast(grell_closure)
       call bcast(grell_shallow)
       call bcast(grell_clwdet)
-      call bcast(grell_c0_ocn)
-      call bcast(grell_c0_lnd)
       call bcast(grell_entr)
       call bcast(grell_edtmin)
       call bcast(grell_edtmax)
-      call bcast(grell_capmax)
-      call bcast(grell_evfact)
       call bcast(grell_tcrit)
       call bcast(grell_c0_shal)
       call bcast(grell_clwdet_shal)
@@ -1892,7 +1870,6 @@ module mod_params
 
     if ( any(icup == 5) ) then
       call bcast(entrdd)
-      call bcast(entshalp)
       call bcast(entrpen_lnd)
       call bcast(entrpen_ocn)
       call bcast(detrpen_lnd)
@@ -1916,7 +1893,6 @@ module mod_params
       call bcast(lmfsmooth)
       call bcast(lmfwstar)
       call bcast(lmfcapebl)
-      call bcast(rtaufac)
       call bcast(rcapqadv)
     end if
 
@@ -2885,14 +2861,8 @@ module mod_params
         write(stdout,'(a,l11)') '  Statistics output                 : ', stats
         write(stdout,'(a,l11)') &
           '  Budget check                      : ', budget_compute
-        write(stdout,'(a,i11)') &
-          '  Autoconversion scheme             : ', iautoconv
-        write(stdout,'(a,es11.4)') &
-          '  Autoconversion rate Kessler       : ', auto_rate_kessl
         write(stdout,'(a,es11.4)') &
           '  Liquid autoconversion (rkconv)    : ', rkconv
-        write(stdout,'(a,es11.4)') &
-          '  Ice autoconversion (skconv)       : ', skconv
         write(stdout,'(a,f11.6)') &
           '  Min precipitation coverage        : ', rcovpmin
         write(stdout,'(a,es11.4)') &
@@ -2926,16 +2896,10 @@ module mod_params
           grell_shallow
         write(stdout,'(a,f11.4)') '  Detrainment (grell_clwdet)    : ', &
           grell_clwdet
-        write(stdout,'(a,2es11.3)') '  Autoconversion ocean, land    : ', &
-          grell_c0_ocn, grell_c0_lnd
         write(stdout,'(a,es11.3)') '  Entrainment (grell_entr)      : ', &
           grell_entr
         write(stdout,'(a,2f11.4)') '  Downdraft edtmin, edtmax      : ', &
           grell_edtmin, grell_edtmax
-        write(stdout,'(a,f11.4)') '  Max cap depth (grell_capmax)  : ', &
-          grell_capmax
-        write(stdout,'(a,f11.4)') '  Rain evaporation (evfact)     : ', &
-          grell_evfact
         write(stdout,'(a,f11.4)') '  Ice temperature (grell_tcrit) : ', &
           grell_tcrit
         if ( grell_shallow ) then
@@ -2952,8 +2916,7 @@ module mod_params
           grell_clwdet, grell_clwdet_shal
         call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
       end if
-      if ( grell_c0_ocn < 0.0_rkx .or. grell_c0_lnd < 0.0_rkx .or. &
-           grell_c0_shal < 0.0_rkx ) then
+      if ( grell_c0_shal < 0.0_rkx ) then
         write(stderr,*) 'Negative Grell autoconversion rate'
         call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
       end if
@@ -3031,8 +2994,6 @@ module mod_params
         write(stdout,'(a,es11.4)') &
           '  Entrainment rate downdrafts       : ', entrdd
         write(stdout,'(a,f11.6)') &
-          '  Shallow entrainment factor        : ', entshalp
-        write(stdout,'(a,f11.6)') &
           '  Conv. cover rain evap. land       : ', rcuc_lnd
         write(stdout,'(a,f11.6)') &
           '  Conv. cover rain evap. ocean      : ', rcuc_ocn
@@ -3065,8 +3026,6 @@ module mod_params
           '  Grant w* shallow closure          : ', lmfwstar
         write(stdout,'(a,l11)') &
           '  PBL CAPE in deep closure          : ', lmfcapebl
-        write(stdout,'(a,f11.2)') &
-          '  CAPE closure time scale factor    : ', rtaufac
         write(stdout,'(a,f11.2)') &
           '  Moisture convergence closure      : ', rcapqadv
       end if

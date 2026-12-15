@@ -171,19 +171,19 @@ program scm_coupled
     ifopt, ifrad, jce1, jce1ga, jce1gb, jce2, jce2ga, jce2gb, jci1, jci1ga, &
     jci2, jci2ga, jdi1, jdi2, kz, kzm1, kzm2, kzp1, kzp2, kzp3, kzp4, ntr, &
     sixteenth_dayspy, vernal_equinox
-  use mod_runparams, only : auto_rate_kessl, &
+  use mod_runparams, only : &
     budget_compute, cldinhom, cldinhom_ice, icldrei, iccmswcld, clfrcv, &
     cu_cfmax, declin, &
     detrpen_lnd, &
     detrpen_ocn, dt, dtabem, dtcum, dtrad, dtsec, dx, dxsq, eccen, eccf, &
     lcuforcing, &
-    entrdd, entrpen_lnd, entrpen_ocn, entshalp, iaerosol, &
-    atwo, czero, iautoconv, ibltyp, ichem, iclimaaer, iclimao3, icldfrac, &
+    entrdd, entrpen_lnd, entrpen_ocn, iaerosol, &
+    atwo, czero, ibltyp, ichem, iclimaaer, iclimao3, icldfrac, &
     iconvcf, nuk, rstbl, alphae, betae, coeffr, coeffs, cu, damp, dtmax, &
     elcrit_lnd, elcrit_ocn, entp, epmax_lnd, epmax_ocn, minorig, &
     sigd, sigs, tlcrit, grell_closure, grell_shallow, &
-    grell_clwdet, grell_c0_ocn, grell_c0_lnd, grell_entr, grell_edtmin, &
-    grell_edtmax, grell_capmax, grell_evfact, grell_tcrit, grell_c0_shal, &
+    grell_clwdet, grell_entr, grell_edtmin, &
+    grell_edtmax, grell_tcrit, grell_c0_shal, &
     grell_clwdet_shal, grell_entr_shal, icup, &
     icup_lnd, icup_ocn, idirect, iindirect, iocnflux, &
     ipptls, iqc, iqi, iqr, iqs, iqv, irrtm, istochastic, itweak, iwavcpl, &
@@ -200,8 +200,8 @@ program scm_coupled
     rdeptoff, rovlliqice, &
     rcmtimer, rcovpmin, rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rdt, &
     rh0land, rh0oce, rhebc_lnd, rhebc_ocn, ricr_lnd, ricr_ocn, &
-    rkconv, rpecons, rprc_lnd, rprc_ocn, rtaufac, rcapqadv, scenario, &
-    scon, skconv, solcon, zhnew_fac
+    rkconv, rpecons, rprc_lnd, rprc_ocn, rcapqadv, scenario, &
+    scon, solcon, zhnew_fac
   use mod_memutil, only : getmem, memory_init
   use mod_regcm_types, only : ik4, ik8, micro_2_mod, mod_2_cum, mod_2_micro, &
     mod_2_pbl, mod_2_rad, pbl_2_mod, rad_2_mod, rk8, rkx
@@ -339,22 +339,20 @@ program scm_coupled
     entp, sigd, sigs, coeffr, coeffs, cu,                       &
     betae, dtmax, alphae, damp, epmax_ocn, epmax_lnd
   namelist /grellparam/ grell_closure, grell_shallow, grell_clwdet, &
-    grell_c0_ocn, grell_c0_lnd, grell_entr, grell_edtmin, grell_edtmax, &
-    grell_capmax, grell_evfact, grell_tcrit, grell_c0_shal, &
+    grell_entr, grell_edtmin, grell_edtmax, grell_tcrit, grell_c0_shal, &
     grell_clwdet_shal, grell_entr_shal
   namelist /tiedtkeparam/ entrdd, entrpen_lnd, entrpen_ocn, &
-    detrpen_lnd, detrpen_ocn, entshalp, rcuc_lnd, rcuc_ocn, &
+    detrpen_lnd, detrpen_ocn, rcuc_lnd, rcuc_ocn, &
     rcpec_lnd, rcpec_ocn, rhebc_lnd, rhebc_ocn, rprc_ocn, rprc_lnd, &
     lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
     lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-    rtaufac, rcapqadv
+    rcapqadv
   namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, &
     kf_convrate, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max, &
     kf_radlcl, kf_cldrad, kf_cldwfac
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
     rh0oce, rh0land, larcticcorr
-  namelist /microparam/ iautoconv, &
-    auto_rate_kessl, rkconv, skconv, rcovpmin,   &
+  namelist /microparam/ rkconv, rcovpmin,   &
     rpecons, rcldiff, rcldiffp, rdeptoff, rovlliqice
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
     lmoistn2, lsctop
@@ -395,7 +393,6 @@ program scm_coupled
   detrpen_lnd = 0.75e-4_rkx
   detrpen_ocn = 0.75e-4_rkx
   entrdd = 3.0e-4_rkx
-  entshalp = 2.0_rkx
   rcuc_lnd = 0.05_rkx
   rcuc_ocn = 0.05_rkx
   rcpec_lnd = 5.55e-5_rkx
@@ -415,7 +412,6 @@ program scm_coupled
   lmfsmooth = .false.
   lmfwstar = .false.
   lmfcapebl = .true.
-  rtaufac = 4.0_rkx
   rcapqadv = 0.8_rkx
   k2_const = 500.0_rkx
   kfac_shal = 0.035_rkx
@@ -449,10 +445,7 @@ program scm_coupled
   rh0land = 0.85_rkx
   rh0oce = 0.80_rkx
   larcticcorr = .true.
-  iautoconv = 2
-  auto_rate_kessl = 1.e-3_rkx
   rkconv = 0.5e-4_rkx
-  skconv = 1.0e-3_rkx
   rcldiff = 1.0e-6_rkx
   rcldiffp = 6.0e-5_rkx
   rdeptoff = 5.0_rkx
@@ -486,13 +479,9 @@ program scm_coupled
   grell_closure = 0
   grell_shallow = .true.
   grell_clwdet = 0.02_rkx
-  grell_c0_ocn = 0.004_rkx
-  grell_c0_lnd = 0.002_rkx
   grell_entr = 7.0e-5_rkx
   grell_edtmin = 0.1_rkx
   grell_edtmax = 1.0_rkx
-  grell_capmax = 75.0_rkx
-  grell_evfact = 0.25_rkx
   grell_tcrit = 258.0_rkx
   grell_c0_shal = 0.001_rkx
   grell_clwdet_shal = 0.001_rkx

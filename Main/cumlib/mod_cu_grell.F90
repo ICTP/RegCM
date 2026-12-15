@@ -45,9 +45,9 @@ module mod_cu_grell
   use mod_runparams, only : iqv, iqc, iqi, ichem, dx, dtcum, ipptls
   use mod_runparams, only : dtsec, lcuforcing
   use mod_runparams, only : grell_closure, grell_shallow, grell_clwdet
-  use mod_runparams, only : grell_c0_ocn, grell_c0_lnd, grell_entr
-  use mod_runparams, only : grell_edtmin, grell_edtmax, grell_capmax
-  use mod_runparams, only : grell_evfact, grell_tcrit, grell_c0_shal
+  use mod_runparams, only : grell_entr
+  use mod_runparams, only : grell_edtmin, grell_edtmax
+  use mod_runparams, only : grell_tcrit, grell_c0_shal
   use mod_runparams, only : grell_clwdet_shal, grell_entr_shal
   use mod_runparams, only : kfac_deep, kfac_shal, k2_const, iconvcf
   use mod_regcm_types, only : mod_2_cum
@@ -62,6 +62,14 @@ module mod_cu_grell
   ! In-cloud water (kg/kg) of the cover of the detrained condensate for
   ! the prognostic cloud fraction
   real(rkx), public, parameter :: qcov_grell = 4.0e-3_rkx
+
+  ! Deep autoconversion rate (1/m) over ocean and land
+  real(rkx), parameter :: grell_c0_ocn = 0.004_rkx
+  real(rkx), parameter :: grell_c0_lnd = 0.002_rkx
+  ! Deep: max depth (hPa) of the capping inversion
+  real(rkx), parameter :: grell_capmax = 75.0_rkx
+  ! Deep: rain evaporation factor
+  real(rkx), parameter :: grell_evfact = 0.25_rkx
 
   ! Driver parameters, as in the WRF driver
   real(rkx), parameter :: ccnclean = 250.0_rkx

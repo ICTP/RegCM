@@ -35,12 +35,12 @@ program scm_tiedtke
     ici2, idi1, idi2, idynamic, jce1, jce1ga, jce1gb, jce2, jce2ga, jce2gb, &
     jci1, jci2, jdi1, jdi2, kz, kzm1, kzp1, ntr
   use mod_runparams, only : detrpen_lnd, detrpen_ocn, dtcum, dx, entrdd, &
-    entrpen_lnd, entrpen_ocn, entshalp, iaerosol, ichem, iconvcf, &
+    entrpen_lnd, entrpen_ocn, iaerosol, ichem, iconvcf, &
     icup, icup_lnd, icup_ocn, iindirect, ipptls, iqc, iqi, iqv, k2_const, &
     kfac_deep, kfac_shal, lepcld, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, nqx, &
     rcpec_lnd, rcpec_ocn, rcuc_lnd, rcuc_ocn, rhebc_lnd, rhebc_ocn, rprc_lnd, &
-    rprc_ocn, rtaufac, rcapqadv
+    rprc_ocn, rcapqadv
   use mod_memutil, only : getmem, memory_init
   use mod_regcm_types, only : ik4, mod_2_cum, rkx
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_kbot, cu_ktop, &
@@ -65,11 +65,11 @@ program scm_tiedtke
 
   namelist /scmparam/ infile, outfile, dtcum, dxkm
   namelist /tiedtkeparam/ entrdd, entrpen_lnd, entrpen_ocn, &
-    detrpen_lnd, detrpen_ocn, entshalp, rcuc_lnd, rcuc_ocn, &
+    detrpen_lnd, detrpen_ocn, rcuc_lnd, rcuc_ocn, &
     rcpec_lnd, rcpec_ocn, rhebc_lnd, rhebc_ocn, rprc_ocn, rprc_lnd, &
     lmfpen, lmfmid, lmfdd, lepcld, lmfdudv, &
     lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
-    rtaufac, rcapqadv
+    rcapqadv
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf
 
   ! Defaults: as in Main/mod_params.F90
@@ -82,7 +82,6 @@ program scm_tiedtke
   detrpen_lnd = 0.75e-4_rkx
   detrpen_ocn = 0.75e-4_rkx
   entrdd = 3.0e-4_rkx
-  entshalp = 2.0_rkx
   rcuc_lnd = 0.05_rkx
   rcuc_ocn = 0.05_rkx
   rcpec_lnd = 5.55e-5_rkx
@@ -102,7 +101,6 @@ program scm_tiedtke
   lmfsmooth = .false.
   lmfwstar = .false.
   lmfcapebl = .true.
-  rtaufac = 4.0_rkx
   rcapqadv = 0.8_rkx
   k2_const = 500.0_rkx
   kfac_shal = 0.035_rkx

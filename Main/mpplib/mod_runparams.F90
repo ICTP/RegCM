@@ -280,18 +280,11 @@ module mod_runparams
   logical, public :: grell_shallow
   ! Condensate detrainment coefficient of deep and mid-level updrafts
   real(rkx), public :: grell_clwdet
-  ! Deep: autoconversion rate (1/m) over ocean and land
-  real(rkx), public :: grell_c0_ocn
-  real(rkx), public :: grell_c0_lnd
   ! Deep: updraft entrainment rate (1/m)
   real(rkx), public :: grell_entr
   ! Deep: min and max downdraft to updraft base mass flux ratio
   real(rkx), public :: grell_edtmin
   real(rkx), public :: grell_edtmax
-  ! Deep: max depth (hPa) of the capping inversion
-  real(rkx), public :: grell_capmax
-  ! Deep: rain evaporation factor
-  real(rkx), public :: grell_evfact
   ! Detrained condensate is ice below this temperature (K)
   real(rkx), public :: grell_tcrit
   ! Shallow: autoconversion rate (1/m), condensate detrainment coefficient
@@ -342,8 +335,6 @@ module mod_runparams
   logical, public :: lmfwstar  = .false. ! Grant w* closure for shallow conv
   ! Subtract the boundary layer CAPE production in the deep closure
   logical, public :: lmfcapebl = .true.
-  ! Factor multiplying the convective time scale of the deep CAPE closure
-  real(rkx), public :: rtaufac = 4.0_rkx
   real(rkx), public :: rcapqadv = 0.8_rkx
 
   real(rkx), public :: entrdd  ! entrainment rate for cumulus downdrafts
@@ -365,7 +356,6 @@ module mod_runparams
   real(rkx), public :: rprc_ocn  ! coeff for conversion from cloud water
   real(rkx), public :: detrpen_lnd ! Detrainment rate for penetrative conv
   real(rkx), public :: detrpen_ocn ! Detrainment rate for penetrative conv
-  real(rkx), public :: entshalp  ! shallow entrainment factor for entrorg
 
   ! Kain-Fritsch parameter
 
@@ -513,13 +503,8 @@ module mod_runparams
   ! Total water and enthalpy budget on/off
   logical, public :: stats
   logical, public :: budget_compute
-  ! Super saturation option
-  ! Choose the autoconversion paramaterization
-  integer(ik4), public :: iautoconv
   ! autoconversion values
-  real(rkx), public :: auto_rate_kessl
   real(rkx), public :: rkconv
-  real(rkx), public :: skconv
   real(rkx), public :: rcldiff
   real(rkx), public :: rcldiffp
   ! NoTo liquid to ice deposition: onset (K below 0 C), overlap factor

@@ -30,7 +30,7 @@
 #   scm_les.py bomex
 #   scm_les.py rico --set lmfscv=.false.
 #   scm_les.py bomex --set cumulus=kain-fritsch Kain-Fritsch
-#   scm_les.py rico --sweep entshalp=1.0,2.0,3.0
+#   scm_les.py rico --sweep entrpen_ocn=0.5e-3,1.0e-3
 #   scm_les.py bomex --save bomex.out           keep the output
 #
 # The SCM condensate is the grid mean cloud water + ice of the

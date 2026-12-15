@@ -22,7 +22,7 @@
 #   scm_tiedtke.py                              run with the RegCM defaults
 #   scm_tiedtke.py --list                       show the parameters
 #   scm_tiedtke.py --set entrpen_ocn=1.0e-3 --set lmfwstar=.true.
-#   scm_tiedtke.py --sweep entshalp=1,2,3       one run per value
+#   scm_tiedtke.py --sweep rcuc_ocn=0.03,0.05   one run per value
 #   scm_tiedtke.py --plot tiedtke.png           profiles (needs matplotlib)
 #   scm_tiedtke.py --save run.out --compare reference/scm_tiedtke.out
 #   scm_tiedtke.py --check test.out reference/scm_tiedtke.out
@@ -56,13 +56,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 GROUPS = {
     'scmparam': ['dtcum', 'dxkm'],
     'tiedtkeparam': ['entrdd', 'entrpen_lnd', 'entrpen_ocn', 'detrpen_lnd',
-                     'detrpen_ocn', 'entshalp', 'rcuc_lnd', 'rcuc_ocn',
+                     'detrpen_ocn', 'rcuc_lnd', 'rcuc_ocn',
                      'rcpec_lnd', 'rcpec_ocn', 'rhebc_lnd', 'rhebc_ocn',
                      'rprc_ocn', 'rprc_lnd',
                      'lmfpen', 'lmfmid', 'lmfdd', 'lepcld', 'lmfdudv',
                      'lmfscv', 'lmfuvdis', 'lmftrac', 'lmfsmooth',
-                     'lmfwstar', 'lmfcapebl', 'rtaufac',
-                     'rcapqadv'],
+                     'lmfwstar', 'lmfcapebl', 'rcapqadv'],
     'cldparam': ['kfac_deep', 'kfac_shal', 'k2_const', 'iconvcf'],
 }
 GROUP_OF = {v: g for g, vs in GROUPS.items() for v in vs}

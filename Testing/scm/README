@@ -338,7 +338,7 @@ evaluation window (BOMEX hours 3-6, RICO 20-24, FIRE the whole day):
 
   ./scm_les.py bomex
   ./scm_les.py rico --set cumulus=kain-fritsch
-  ./scm_les.py rico --sweep entshalp=1.0,2.0,3.0
+  ./scm_les.py rico --sweep entrpen_ocn=0.5e-3,1.0e-3
   ./scm_les.py fire --set rh0oce=0.93
 
 "make check" runs the three against reference/scm_coupled_bomex.dig,
