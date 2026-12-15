@@ -1027,7 +1027,8 @@ core and surface parameterisations.  Common inputs prepared before each
 radiation call include the solar zenith angle, surface temperature and
 emissivity, spectrally resolved surface albedos (direct and diffuse, visible
 and near-infrared), cloud fraction, cloud liquid and ice water paths with
-particle effective radii, a climatological or chemistry-module ozone profile,
+particle effective radii, the monthly ozone of the scenario dataset (the
+default), a climatological or a chemistry-module ozone profile,
 and aerosol optical properties when the chemistry or climatological aerosol
 module is active.
 
@@ -1067,8 +1068,8 @@ $k = 0.67$ over land and $0.80$ over sea, bounded to $[4, 20]$~$\mu$m.
 Without the chemistry module, \texttt{iclimaaer} selects the aerosol
 optical properties seen by both radiation schemes.  A prescribed aerosol
 is always present: \texttt{iclimaaer}~=~0 uses the natural background
-alone, 2 the MERRA2 reanalysis and 4 the simple plumes plus the natural
-background, both described below (1 takes the aerosol of the chemistry
+alone, 2 the MERRA2 reanalysis and 4 (the default) the simple plumes plus
+the natural background, both described below (1 takes the aerosol of the chemistry
 boundary conditions).  Runs driven by reanalysis should use MERRA2 for
 1980--2020; runs driven by CMIP6 or CMIP7 models always use
 \texttt{iclimaaer}~=~4, which the model sets for these boundary

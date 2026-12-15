@@ -97,13 +97,30 @@ $> for dir in AEROSOL GHG O3 SOLAR; do cd $dir; \
 $> cd $REGCM_GLOBEDAT
 \end{Verbatim}
 
+\section{Ozone Dataset}
+
+The radiation schemes use by default (\verb=iclimao3= 1) the monthly ozone
+dataset of the scenario: the CMIP5 SPARC ozone in \verb=O3CLIMA= for the
+RCP and CONST scenarios, the CMIP6 ozone in \verb=CMIP6/O3= (downloaded
+above) for the SSP scenarios and the CMIP7 ozone in \verb=CMIP7/O3= for the
+SCEN7-xx scenarios.  With \verb=iclimao3= 0, and for the CMIP3 scenarios,
+the model uses a built in climatological profile and needs no file.
+
+\begin{Verbatim}
+$> cd $REGCM_GLOBEDAT
+$> for dir in O3CLIMA CMIP7/O3; do mkdir -p $dir; cd $dir; \
+    wget ${ICTP_DATASITE}/$dir/ -O - | \
+    wget -A ".nc" -l1 --no-parent --base=${ICTP_DATASITE}/$dir/ \
+      -nd -Fri -; cd $REGCM_GLOBEDAT; done
+\end{Verbatim}
+
 \section{Aerosol Dataset}
 \label{aerosoldata}
 
 The model needs a prescribed aerosol in the radiation scheme, and it must
 {\bf not} be run without aerosol.  The MACv2 natural background aerosol
 climatology is {\bf required} for all runs without the chemistry module
-(\verb=iclimaaer= 0, the default, and 4):
+(\verb=iclimaaer= 4, the default, and 0):
 
 \begin{Verbatim}
 $> cd $REGCM_GLOBEDAT
@@ -116,7 +133,7 @@ $> cd $REGCM_GLOBEDAT
 \end{Verbatim}
 
 The simple plume anthropogenic aerosol used with it (\verb=iclimaaer= 4,
-always used for CMIP6 and CMIP7 driven runs) is in the \verb=CMIP6/AEROSOL=
+the default, always used for CMIP6 and CMIP7 driven runs) is in the \verb=CMIP6/AEROSOL=
 directory downloaded above.  Runs driven by reanalysis for the period
 1980--2020 should use the MERRA2 aerosol (\verb=iclimaaer= 2, path in
 \verb=radclimpath=).  The MERRA2 aerosol optical properties are available

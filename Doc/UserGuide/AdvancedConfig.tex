@@ -797,8 +797,13 @@ cumulus schemes and the SUBEX microphysics are no longer available.
                         ! tables (Collins et al. 2002), read from
                         ! CCM/abs_ems_factors_fastvx.c030508.nc in inpglob.
                         ! .false. uses the original CCM3 fits (no file)
- iclimao3 =          0, ! Use O3 climatic dataset from SPARC CMIP5
- iclimaaer =         0, ! Prescribed (non interactive) aerosol affecting the
+ iclimao3 =          1, ! Ozone for the radiation schemes:
+                        ! 1 => monthly ozone dataset of the scenario: CMIP5
+                        !      SPARC for RCP and CONST, CMIP6 for SSP, CMIP7
+                        !      for SCEN7-xx (O3 directories in inpglob)
+                        ! 0 => built in climatological profile, used also
+                        !      for the CMIP3 scenarios (no dataset)
+ iclimaaer =         4, ! Prescribed (non interactive) aerosol affecting the
                         ! radiation schemes when ichem = 0. The model must
                         ! NOT run without aerosol: all options include one.
                         ! 0 => MACv2 natural background climatology only
@@ -811,7 +816,7 @@ cumulus schemes and the SUBEX microphysics are no longer available.
                         !      after 2020.
                         ! 4 => CMIP6/CMIP7 simple plume (anthropogenic)
                         !      plus the MACv2 natural background. Forced
-                        !      when dattyp is CMIP6 or CMIP7.
+                        !      when dattyp is CMIP6 or CMIP7. Default.
                         ! 3 (simple plumes alone) is not allowed and is
                         ! changed into 4. Must be 0 when ichem = 1.
  radclimpath = 'OPPMONTH',! Path to the MERRA2 dataset for iclimaaer == 2
