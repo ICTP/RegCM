@@ -190,7 +190,8 @@ program scm_coupled
     iceflglw, iceflgsw, icld, imcica, inflglw, inflgsw, irng, liqflglw, &
     liqflgsw, rrtm_extend, syncro_radfor, &
     izengrough, k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, &
-    kf_rad_max, kf_rad_min, kf_rhtrig, kf_trigger, &
+    kf_rad_max, kf_rad_min, kf_rhtrig, kf_trigger, kf_radlcl, kf_cldrad, &
+    kf_cldwfac, &
     kfac_deep, kfac_shal, lambm0, larcticcorr, lepcld, lmfcapebl, &
     lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, &
@@ -348,7 +349,8 @@ program scm_coupled
     lmfscv, lmfuvdis, lmftrac, lmfsmooth, lmfwstar, lmfcapebl, &
     rtaufac, rcapqadv
   namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, &
-    kf_convrate, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max
+    kf_convrate, kf_trigger, kf_rhtrig, kf_rad_min, kf_rad_max, &
+    kf_radlcl, kf_cldrad, kf_cldwfac
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
     rh0oce, rh0land, larcticcorr
   namelist /microparam/ iautoconv, &
@@ -506,7 +508,10 @@ program scm_coupled
   kf_trigger = 3
   kf_rhtrig = 0.75_rkx
   kf_rad_min = 1000.0_rkx
-  kf_rad_max = 2000.0_rkx
+  kf_rad_max = 4000.0_rkx
+  kf_radlcl = .true.
+  kf_cldrad = .true.
+  kf_cldwfac = 1.0_rkx
   kf_max_dtcape = 3600.0_rkx
   istochastic = 0
 

@@ -548,7 +548,11 @@ of \code{\&kfparam} and the model defaults. Its trigger gets as
 vertical velocity the one of the large scale omega, $-\omega/(\rho g)$,
 a smooth few mm/s, where the 3D model gives it the resolved, noisier,
 vertical velocity averaged in time: in the column KF triggers less
-often than in the model at the same grid spacing (\code{dxkm}). As
+often than in the model at the same grid spacing (\code{dxkm}). For
+the same reason the updraft radius stays at \code{kf\_rad\_min}, unless
+\code{kf\_radlcl} takes it from the height of the LCL: over the ocean the
+LCL is low and the radius again \code{kf\_rad\_min}, so that the ocean
+columns depend on \code{kf\_rad\_min} with either choice. As
 in the model, with NoTo its detrained condensate goes to the
 microphysics in \code{qdetr} (and its detrained mass is the cover
 source of the prognostic cloud fraction), its rain and snow

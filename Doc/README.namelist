@@ -747,9 +747,22 @@
  kf_rhtrig = 0.75,       ! LCL relative humidity above which the trigger
                          ! gets the perturbation (kf_trigger = 3)
  kf_rad_min = 1000.0,    ! Updraft radius (m) without large scale ascent
- kf_rad_max = 2000.0,    ! Updraft radius (m) with large scale ascent
+ kf_rad_max = 4000.0,    ! Updraft radius (m) with large scale ascent
                          ! (0.1 m/s above the threshold), also the limits
-                         ! of the stochastic radius
+                         ! of the LCL and of the stochastic radius
+ kf_radlcl = .true.,     ! Updraft radius from the height of the LCL (at
+                         ! least the top of the source layer) instead of
+                         ! the large scale ascent, as in the multiscale
+                         ! KF of WRF
+ kf_cldrad = .true.,     ! Convective cloud for the radiation as in the
+                         ! multiscale KF of WRF: cover 0.14 (deep) or 0.07
+                         ! (shallow) times log(1+500 mass flux), at least
+                         ! 0.01, with the condensate of the undiluted
+                         ! updraft as in-cloud water
+ kf_cldwfac = 1.0,       ! Fraction of the updraft condensate taken as
+                         ! in-cloud water with kf_cldrad (not tuned: 1
+                         ! gives an ice water path several times MODIS,
+                         ! smaller values weaken the SW cloud effect)
  /
 !
 ! Holtslag PBL scheme control
@@ -951,6 +964,10 @@
                  !      same broadband albedo per class as the CLM
                  !      tables; 0 => CLM 4.5 tables.
                  !      ialblawr = 1 takes precedence.
+ soil_resis_method = 1, ! Soil evaporation: 0 => Lee and Pielke 1992
+                        ! beta factor; 1 => dry surface layer
+                        ! resistance (Swenson and Lawrence 2014, as
+                        ! CLM5); history field SOILRESIS
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,

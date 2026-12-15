@@ -1221,9 +1221,22 @@ to \verb='grell'=, \verb='emanuel'=, \verb='tiedtke'= or
  kf_rhtrig = 0.75,       ! LCL relative humidity above which the trigger
                          ! gets the perturbation (kf_trigger = 3)
  kf_rad_min = 1000.0,    ! Updraft radius (m) without large scale ascent
- kf_rad_max = 2000.0,    ! Updraft radius (m) with large scale ascent
+ kf_rad_max = 4000.0,    ! Updraft radius (m) with large scale ascent
                          ! (0.1 m/s above the threshold), also the limits
-                         ! of the stochastic radius
+                         ! of the LCL and of the stochastic radius
+ kf_radlcl = .true.,     ! Updraft radius from the height of the LCL (at
+                         ! least the top of the source layer) instead of
+                         ! the large scale ascent, as in the multiscale
+                         ! KF of WRF
+ kf_cldrad = .true.,     ! Convective cloud for the radiation as in the
+                         ! multiscale KF of WRF: cover 0.14 (deep) or 0.07
+                         ! (shallow) times log(1+500 mass flux), at least
+                         ! 0.01, with the condensate of the undiluted
+                         ! updraft as in-cloud water
+ kf_cldwfac = 1.0,       ! Fraction of the updraft condensate taken as
+                         ! in-cloud water with kf_cldrad (not tuned: 1
+                         ! gives an ice water path several times MODIS,
+                         ! smaller values weaken the SW cloud effect)
  /
 \end{Verbatim}
 }
@@ -1245,6 +1258,20 @@ and shallow updrafts with their mass detrainment. A larger
 \verb=grell_clwdet_shal= thickens the trade cumulus deck: the default
 0.001 keeps it close to the observed cover, 0.02 overclouds the trades
 several times.
+\item In the Kain-Fritsch scheme the entrainment is \verb=kf_entrate=
+divided by the updraft radius. By default (\verb=kf_radlcl = .true.=)
+the radius is the height of the LCL, at least the top of the updraft
+source layer, within \verb=kf_rad_min= and \verb=kf_rad_max=; with
+\verb=kf_radlcl = .false.= it grows between the same limits with the
+large scale ascent at the LCL (Kain 2004).
+By default (\verb=kf_cldrad = .true.=) the convective cloud passed to the
+radiation follows the multiscale Kain-Fritsch scheme of WRF, its
+in-cloud water is \verb=kf_cldwfac= times the condensate of the
+undiluted updraft, and
+\verb=iconvcf=, \verb=kfac_deep=, \verb=kfac_shal= and \verb=k2_const=
+are not used for this scheme. \verb=kf_cldwfac= is not tuned: with 1
+the ice water path of the convective regions is several times the
+MODIS one, smaller values weaken the shortwave cloud effect.
 \item With \verb=lmfcapebl = .true.= (the default) the Tiedtke deep
 convection closure removes from CAPE the part produced by the boundary layer heating, as in the
 ECMWF IFS \citep{Bechtold_14}. It acts only on convection starting in the
@@ -1779,6 +1806,10 @@ file.
  fsnowoptics = 'snicar_optics_5bnd_c090915.nc',
  fsnowaging = 'snicar_drdt_bst_fit_60_c070416.nc',
  hist_nhtfrq = 0,
+ soil_resis_method = 1, ! Soil evaporation: 0 => Lee and Pielke 1992
+                        ! beta factor; 1 => dry surface layer
+                        ! resistance (Swenson and Lawrence 2014, as
+                        ! CLM5); history field SOILRESIS
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,

@@ -381,6 +381,16 @@ module mod_runparams
   ! Updraft radius (m) range: entrainment is kf_entrate / radius
   real(rkx), public :: kf_rad_min
   real(rkx), public :: kf_rad_max
+  ! Updraft radius from the LCL height, max(zlcl, top of the source
+  ! layer) within kf_rad_min, kf_rad_max (multiscale KF of WRF)
+  logical, public :: kf_radlcl
+  ! Convective cloud for the radiation as in the multiscale KF of WRF:
+  ! cover 0.14 (deep) or 0.07 (shallow) times log(1+500 mfu), at least
+  ! 0.01, in-cloud water of the undiluted updraft
+  logical, public :: kf_cldrad
+  ! Fraction of the updraft condensate taken as in-cloud water of the
+  ! convective cloud with kf_cldrad
+  real(rkx), public :: kf_cldwfac
 
   real(rkx), public :: rad_sigma ! spread of the lognormal
 

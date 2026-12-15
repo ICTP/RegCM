@@ -62,7 +62,8 @@ GROUPS = {
     'rrtmparam': ['inflgsw', 'iceflgsw', 'liqflgsw', 'inflglw', 'iceflglw',
                   'liqflglw', 'icld', 'irng', 'imcica'],
     'kfparam': ['kf_entrate', 'kf_dpp', 'kf_max_dtcape', 'kf_convrate',
-                'kf_trigger', 'kf_rhtrig', 'kf_rad_min', 'kf_rad_max'],
+                'kf_trigger', 'kf_rhtrig', 'kf_rad_min', 'kf_rad_max',
+                'kf_radlcl', 'kf_cldrad', 'kf_cldwfac'],
     'tiedtkeparam': [
         'entrdd', 'entrpen_lnd', 'entrpen_ocn', 'detrpen_lnd',
         'detrpen_ocn', 'entshalp', 'rcuc_lnd', 'rcuc_ocn', 'rcpec_lnd',

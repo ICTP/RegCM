@@ -36,6 +36,7 @@ module mod_cu_kf
   use mod_runparams, only : kf_entrate, kf_convrate, kf_dpp, kf_max_dtcape
   use mod_runparams, only : kf_rhtrig
   use mod_runparams, only : kf_rad_min, kf_rad_max, kf_trigger
+  use mod_runparams, only : kf_radlcl, kf_cldrad, kf_cldwfac
   use mod_runparams, only : k2_const, kfac_shal, kfac_deep, iconvcf
   use mod_runparams, only : istochastic, rad_sigma
   use mod_runparams, only : ichem, icldfrac
@@ -686,17 +687,24 @@ module mod_cu_kf
           rholcl = plcl/(rdry*tvlcl)
           lcl = klcl
           let = lcl
-          ! make RAD a function of background vertical velocity.
-          ! (Kain (2004) Eq. 6)
-          if ( wkl < d_zero ) then
-            rad = kf_rad_min
-          else if ( wkl > 0.1_rkx ) then
-            rad = kf_rad_max
+          if ( kf_radlcl ) then
+            ! RAD from the height of the LCL, at least the top of the
+            ! source layer (multiscale KF, Zheng et al. (2016)).
+            rad = max(zlcl,z0(kpbl,np))
+            rad = min(max(rad,kf_rad_min),kf_rad_max)
           else
-            rad = kf_rad_min + (kf_rad_max-kf_rad_min) * wkl/0.1_rkx
+            ! make RAD a function of background vertical velocity.
+            ! (Kain (2004) Eq. 6)
+            if ( wkl < d_zero ) then
+              rad = kf_rad_min
+            else if ( wkl > 0.1_rkx ) then
+              rad = kf_rad_max
+            else
+              rad = kf_rad_min + (kf_rad_max-kf_rad_min) * wkl/0.1_rkx
+            end if
           end if
 
-          ! For istochastic = 1, the ramp value becomes the median of a
+          ! For istochastic = 1, the radius above becomes the median of a
           ! lognormal distribution from which rad is drawn, truncated to
           ! kf_rad_min, kf_rad_max
 
@@ -1816,7 +1824,31 @@ module mod_cu_kf
       !   Evaluation of cloudiness parameterizations using a cumulus
       !   ensemble model, Mon. Wea. Rev., 119, 342-367, 1991.
       !
-      if ( ishall == 1 )  then
+      if ( kf_cldrad ) then
+        !
+        ! Multiscale KF (Alapaty et al. (2012), Herwehe et al. (2014)):
+        ! cover 0.14 (deep) or 0.07 (shallow) times log(1+500 mfu), at
+        ! least 0.01 where the updraft has mass flux, and kf_cldwfac
+        ! times the condensate of the undiluted updraft as in-cloud
+        ! water (g m-3).
+        !
+        do nk = klcl-1, ltop1
+          umf_new = umf(nk)/dxsq
+          if ( umf_new > d_zero ) then
+            if ( ishall == 1 ) then
+              xcldfra = 0.07_rkx*log(d_one+500.0_rkx*umf_new)
+              xcldfra = min(max(xcldfra,0.01_rkx),0.2_rkx)
+              cldfra_sh_kf(nk,np) = xcldfra
+            else
+              xcldfra = 0.14_rkx*log(d_one+500.0_rkx*umf_new)
+              xcldfra = min(max(xcldfra,0.01_rkx),0.6_rkx)
+              cldfra_dp_kf(nk,np) = xcldfra
+            end if
+            cldlwc_kf(nk,np) = kf_cldwfac*d_1000*p0(nk,np) / &
+              (rdry*t0(nk,np))*max(qliq(nk)+qice(nk),d_zero)
+          end if
+        end do
+      else if ( ishall == 1 )  then
         do nk = klcl-1, ltop1
           umf_new = umf(nk)/dxsq
           xcldfra = cu_cloud_fraction(iconvcf,2,umf_new,z0(nk,np), &

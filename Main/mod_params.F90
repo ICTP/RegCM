@@ -48,7 +48,8 @@ module mod_params
     istochastic, itweak, itweak_greenhouse_gases, itweak_solar_irradiance, &
     itweak_sst, itweak_temperature, iwavcpl, iwhitecap, izengrough, &
     k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, kf_rad_max, &
-    kf_rad_min, kf_rhtrig, kf_trigger, kfac_deep, &
+    kf_rad_min, kf_rhtrig, kf_trigger, kf_radlcl, kf_cldrad, kf_cldwfac, &
+    kfac_deep, &
     kfac_shal, lakemod, larcticcorr, lconst2050, lepcld, liqflglw, liqflgsw, &
     lmfcapebl, lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lstand, lsync, minorig, &
@@ -245,7 +246,7 @@ module mod_params
 
     namelist /kfparam/ kf_entrate, kf_dpp, kf_max_dtcape, &
       kf_convrate, kf_trigger, kf_rhtrig, kf_rad_min,  &
-      kf_rad_max, istochastic
+      kf_rad_max, kf_radlcl, kf_cldrad, kf_cldwfac, istochastic
 
     namelist /kfstochastic/ rad_sigma
 
@@ -568,8 +569,13 @@ module mod_params
     kf_max_dtcape = 3600.0_rkx ! Consumption time of CAPE high limit
     kf_trigger = 3        ! 1 Kain (2004), 3 plus RH perturbation
     kf_rhtrig = 0.75_rkx  ! LCL relative humidity of the trigger perturbation
-    kf_rad_min = 1000.0_rkx ! Updraft radius (m), no large scale ascent
-    kf_rad_max = 2000.0_rkx ! Updraft radius (m), large scale ascent
+    kf_rad_min = 1000.0_rkx ! Updraft radius (m), lower limit
+    kf_rad_max = 4000.0_rkx ! Updraft radius (m), upper limit
+    kf_radlcl = .true.      ! Updraft radius from the LCL height
+    kf_cldrad = .true.      ! Multiscale KF convective cloud for radiation
+    ! Fraction of updraft condensate in the cloud: not tuned, 1 gives
+    ! IWP several times MODIS, smaller values weaken SW CRE
+    kf_cldwfac = 1.0_rkx
     rad_sigma = 0.0_rkx ! Deterministic
     !
     ! uwparam ;
@@ -1038,6 +1044,10 @@ module mod_params
         end if
         if ( kf_rhtrig < 0.5_rkx .or. kf_rhtrig > 0.9_rkx ) then
           write(stderr,*) 'kf_rhtrig out of range 0.5-0.9: ', kf_rhtrig
+          call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
+        end if
+        if ( kf_cldwfac <= 0.0_rkx .or. kf_cldwfac > 1.0_rkx ) then
+          write(stderr,*) 'kf_cldwfac out of range (0,1]: ', kf_cldwfac
           call fatal(__FILE__,__LINE__,'PARAMETER ERROR')
         end if
         if ( kf_rad_min <= 0.0_rkx .or. kf_rad_max < kf_rad_min ) then
@@ -1907,6 +1917,9 @@ module mod_params
       call bcast(kf_rhtrig)
       call bcast(kf_rad_min)
       call bcast(kf_rad_max)
+      call bcast(kf_radlcl)
+      call bcast(kf_cldrad)
+      call bcast(kf_cldwfac)
       call bcast(istochastic)
       if ( istochastic == 1 ) then
         call bcast(rad_sigma)
@@ -3063,6 +3076,12 @@ module mod_params
           '  Trigger RH threshold        : ', kf_rhtrig
         write(stdout,'(a,2f11.3)') &
           '  Updraft radius min, max     : ', kf_rad_min, kf_rad_max
+        write(stdout,'(a,l11)') &
+          '  Updraft radius from LCL     : ', kf_radlcl
+        write(stdout,'(a,l11)') &
+          '  Multiscale KF cloud         : ', kf_cldrad
+        write(stdout,'(a,f11.6)') &
+          '  KF cloud water fraction     : ', kf_cldwfac
         write(stdout,'(a,i11)') &
           '  Stochastic parameterization       : ', istochastic
         if ( istochastic == 1 ) then
