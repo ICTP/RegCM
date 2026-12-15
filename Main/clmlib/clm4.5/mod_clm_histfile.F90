@@ -2638,6 +2638,7 @@ module mod_clm_histfile
     integer(ik4) :: nflds_onfile
     integer(ik4) :: t  ! tape index
     integer(ik4) :: f  ! field index
+    integer(ik4) :: fm, n ! master list field index
     integer(ik4), allocatable :: itemp2d(:,:)     ! 2D temporary
     real(rk8), pointer, contiguous :: hbuf(:,:)               ! history buffer
     real(rk8), pointer, contiguous :: hbuf1d(:)               ! 1d history buffer
@@ -3047,6 +3048,25 @@ module mod_clm_histfile
             call strip_null(tape(t)%hlist(f)%field%c2l_scale_type)
             call strip_null(tape(t)%hlist(f)%field%l2g_scale_type)
             call strip_null(tape(t)%hlist(f)%avgflag)
+            ! The pointer index is the one of the field with the same
+            ! name in the master list of this build: the restart file
+            ! may come from a build with another list of fields.
+            fm = 0
+            do n = 1, nfmaster
+              if ( masterlist(n)%field%name == &
+                   tape(t)%hlist(f)%field%name ) then
+                fm = n
+                exit
+              end if
+            end do
+            if ( fm == 0 ) then
+              write(stderr,*) 'History field ', &
+                trim(tape(t)%hlist(f)%field%name), &
+                ' of the restart file not in this build'
+              call fatal(__FILE__,__LINE__, &
+                trim(subname)//' ERROR: unknown history field on restart')
+            end if
+            tape(t)%hlist(f)%field%hpindex = masterlist(fm)%field%hpindex
             type1d_out = trim(tape(t)%hlist(f)%field%type1d_out)
             select case (trim(type1d_out))
               case (nameg)
