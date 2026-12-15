@@ -2885,11 +2885,11 @@ module mod_cu_tiedtke
               ! 1-(tw-tzero)/dtmelt of the snow at the wet bulb zero:
               ! the layer melts the part of the incoming snow between
               ! the levels above (twp) and here (tw), within the
-              ! relaxation limit
+              ! relaxation limit. Nothing melts where tw is below twp.
               rsa = min(d_one,max(d_zero,d_one-(twp(n)-tzero)/dtmelt))
               rsb = max(d_zero,d_one-(tw-tzero)/dtmelt)
               if ( rsa > d_zero ) then
-                fmel = d_one - rsb/rsa
+                fmel = max(d_zero,d_one - rsb/rsa)
               else
                 fmel = d_one
               end if

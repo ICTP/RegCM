@@ -877,7 +877,9 @@ steps:
     diminishing implementation of the \cite{Godunov_59} method described in
     \cite{hubbard2003three}, in advective form, with timestep $\Delta t_a$.
     The scheme is split in the three directions (vertical, meridional,
-    zonal), and the vertical step is done twice with half the timestep.
+    zonal). The vertical step is split in each column into as many
+    sub-steps as needed to keep its vertical Courant number at most one
+    (one sub-step where it is already below one, at most 20).
     The transport of the density is part of the flux form continuity in
     the sound waves, so after the advection $\Pi$ is computed from the
     density and the advected $\Theta_v$ with equation \ref{molochbase_eos}.

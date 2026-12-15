@@ -80,6 +80,8 @@ module mod_moloch
   real(rkx), pointer, contiguous, dimension(:,:) :: iden => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: p0 => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: wfw => null( )
+  ! number of vertical advection sub-steps of each column
+  integer(ik4), pointer, contiguous, dimension(:,:) :: nvsub => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: zpby => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: zpbw => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: zdiv2 => null( )
@@ -180,7 +182,8 @@ module mod_moloch
   public :: allocate_moloch, init_moloch, moloch
 
   logical, parameter :: do_bdy          = .true.
-  logical, parameter :: do_vadvtwice    = .true.
+  ! Largest number of vertical advection sub-steps of a column
+  integer(ik4), parameter :: maxvsub = 20
   logical, parameter :: do_phys         = .true.
   logical, parameter :: do_convection   = .true.
   logical, parameter :: do_microphysics = .true.
@@ -239,6 +242,7 @@ module mod_moloch
     call getmem(wz,jce1gb,jce2gb,ice1gb,ice2gb,1,kz,'moloch:wz')
     call getmem(p0,jce1gb,jce2gb,ice1gb,ice2gb,1,kz,'moloch:p0')
     call getmem(wfw,jce1,jce2,ice1,ice2,1,kzp1,'moloch:wfw')
+    call getmem(nvsub,jce1,jce2,ice1,ice2,'moloch:nvsub')
     call getmem(wx,jce1ga,jce2ga,ice1ga,ice2ga,1,kz,'moloch:wx')
     call getmem(zpby,jce1,jce2,ici1,ice2ga,1,kz,'moloch:zpby')
     call getmem(zpbw,jci1,jce2ga,ice1,ice2,1,kz,'moloch:zpbw')
@@ -1033,22 +1037,33 @@ module mod_moloch
     integer(ik4) :: k1, k1p1
     integer(ik4) :: ih, ihm1
     integer(ik4) :: jh, jhm1
+    integer(ik4) :: n, nvmax
+    real(rkx) :: zdtz, zcmax
 
     dtrdx = dta*rdx
     dtrdy = dta*rdx ! DY == DX for RegCM grid
     dtrdz = dta*rdzita
-    if ( do_vadvtwice ) then
-      dtrdz = 0.5_rkx * dtrdz
-    end if
 
-    ! Vertical advection
+    ! Vertical advection, in nvsub sub-steps in each column: one, or
+    ! more where the vertical Courant number of the whole step is larger
+    ! than one, so that it is at most one in each sub-step (at most
+    ! maxvsub sub-steps).
     do concurrent ( j = jce1:jce2, i = ice1:ice2 )
       wfw(j,i,1) = d_zero
       wfw(j,i,kzp1) = d_zero
+      zcmax = d_zero
+      do k = 2, kz
+        zcmax = max(zcmax, abs(s(j,i,k)) * dtrdz * &
+          max(d_one,max(fmz(j,i,k-1),fmz(j,i,k))/fmzf(j,i,k)))
+      end do
+      zcmax = min(zcmax,real(maxvsub,rkx))
+      nvsub(j,i) = max(1,ceiling(zcmax))
     end do
+    nvmax = maxval(nvsub)
 
     do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kzm1 )
-      zamu = s(j,i,k+1) * dtrdz
+      zdtz = dtrdz / real(nvsub(j,i),rkx)
+      zamu = s(j,i,k+1) * zdtz
       if ( zamu >= d_zero ) then
         is = d_one
         k1 = k + 1
@@ -1077,21 +1092,24 @@ module mod_moloch
                                              (d_one-zphi)*pp(j,i,k))
     end do
     do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
+      zdtz = dtrdz / real(nvsub(j,i),rkx)
       if ( .not. mo_lcap .and. k == 1 ) then
         ! Uncapped: fmzf = 0 at the top interface, s = wfw = 0
         zrfmu = d_zero
       else
-        zrfmu = dtrdz * fmz(j,i,k)/fmzf(j,i,k)
+        zrfmu = zdtz * fmz(j,i,k)/fmzf(j,i,k)
       end if
-      zrfmd = dtrdz * fmz(j,i,k)/fmzf(j,i,k+1)
+      zrfmd = zdtz * fmz(j,i,k)/fmzf(j,i,k+1)
       zdv = (s(j,i,k)*zrfmu - s(j,i,k+1)*zrfmd) * pp(j,i,k)
       wz(j,i,k) = pp(j,i,k) - wfw(j,i,k)*zrfmu + wfw(j,i,k+1)*zrfmd + zdv
     end do
 
-    if ( do_vadvtwice ) then
+    do n = 2, nvmax
 
       do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kzm1 )
-        zamu = s(j,i,k+1) * dtrdz
+        if ( n > nvsub(j,i) ) cycle
+        zdtz = dtrdz / real(nvsub(j,i),rkx)
+        zamu = s(j,i,k+1) * zdtz
         if ( zamu >= d_zero ) then
           is = d_one
           k1 = k + 1
@@ -1120,18 +1138,20 @@ module mod_moloch
           ((d_one+zphi)*wz(j,i,k+1) + (d_one-zphi)*wz(j,i,k))
       end do
       do concurrent ( j = jce1:jce2, i = ice1:ice2, k = 1:kz )
+        if ( n > nvsub(j,i) ) cycle
+        zdtz = dtrdz / real(nvsub(j,i),rkx)
         if ( .not. mo_lcap .and. k == 1 ) then
           ! Uncapped: fmzf = 0 at the top interface, s = wfw = 0
           zrfmu = d_zero
         else
-          zrfmu = dtrdz * fmz(j,i,k)/fmzf(j,i,k)
+          zrfmu = zdtz * fmz(j,i,k)/fmzf(j,i,k)
         end if
-        zrfmd = dtrdz * fmz(j,i,k)/fmzf(j,i,k+1)
+        zrfmd = zdtz * fmz(j,i,k)/fmzf(j,i,k+1)
         zdv = (s(j,i,k)*zrfmu - s(j,i,k+1)*zrfmd) * wz(j,i,k)
         wz(j,i,k) = wz(j,i,k) - wfw(j,i,k)*zrfmu + wfw(j,i,k+1)*zrfmd + zdv
       end do
 
-    end if
+    end do
 
     call exchange_bt(wz,2,jce1,jce2,ice1,ice2,1,kz)
 
