@@ -41,6 +41,7 @@ module mod_cmip7_cccma
   integer(ik4), parameter :: cccma_last_year = 2021
 
   public :: read_3d_cccma, read_2d_cccma, read_fx_cccma, read_sst_cccma
+  public :: read_co2_cccma, co2_file_cccma
 
   contains
 
@@ -460,6 +461,112 @@ module mod_cmip7_cccma
         v%var = v%var + 273.15_rkx
       end where
     end subroutine read_sst_cccma
+
+    !
+    ! File of the monthly CO2 of the year: ten years from the year ending
+    ! in 1, the first 1850-1860 and the last 2021.
+    !
+    character(len=1024) function co2_file_cccma(year) result(filename)
+      implicit none
+      integer(ik4), intent(in) :: year
+      integer(ik4) :: y1, y2
+      if ( year <= 1860 ) then
+        y1 = 1850
+        y2 = 1860
+      else
+        y1 = ((year-1)/10)*10 + 1
+        y2 = min(y1+9,cccma_last_year)
+      end if
+      write(filename,'(a,i0.4,a,i0.4,a)') &
+        trim(cmip7_path(year,'mon',cccma_version,'co2')), &
+        y1, '01-', y2, '12.nc'
+    end function co2_file_cccma
+    !
+    ! Monthly CO2 (ppm) on the 19 pressure levels of the GCM grid. The
+    ! values in the files are ppm, against their units attribute (mol
+    ! mol-1): mole fractions below 1 are converted. Missing values below
+    ! the ground take the value of the level above.
+    !
+    subroutine read_co2_cccma(year,month,v)
+      implicit none
+      integer(ik4), intent(in) :: year, month
+      type(cmip7_3d_var), intent(inout) :: v
+      character(len=1024) :: filename
+      integer(ik4) :: istatus, idimid, ivarid, irec, y1, i, j, k, k1, k2, kd
+      integer(ik4), dimension(4) :: istart, icount
+
+      filename = co2_file_cccma(year)
+      if ( v%ncid /= -1 .and. filename /= v%filename ) then
+        istatus = nf90_close(v%ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error close file '//trim(v%filename)//'.')
+        v%ncid = -1
+      end if
+      if ( v%ncid == -1 ) then
+        v%filename = filename
+        istatus = nf90_open(trim(v%filename),nf90_nowrite,v%ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error opening file '//trim(v%filename)//'.')
+        istatus = nf90_inq_varid(v%ncid,'co2',v%ivar)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error find co2 var in '//trim(v%filename)//'.')
+        istatus = nf90_inq_dimid(v%ncid,'time',idimid)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error find time dim')
+        istatus = nf90_inquire_dimension(v%ncid,idimid,len=v%nrec)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error inquire time dim')
+        if ( .not. associated(v%hcoord) ) then
+          allocate(v%hcoord)
+          call read_hcoord_cccma(v%ncid,v%hcoord%lon1d,v%hcoord%lat1d)
+          v%ni = size(v%hcoord%lon1d)
+          v%nj = size(v%hcoord%lat1d)
+          allocate(v%vcoord)
+          istatus = nf90_inq_dimid(v%ncid,'plev',idimid)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error find plev dim')
+          istatus = nf90_inquire_dimension(v%ncid,idimid,len=v%nk)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error inquire plev')
+          call getmem(v%vcoord%plev,1,v%nk,'cmip7_cccma:plev')
+          istatus = nf90_inq_varid(v%ncid,'plev',ivarid)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error find plev var')
+          istatus = nf90_get_var(v%ncid,ivarid,v%vcoord%plev)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error read plev var')
+          call getmem(v%var,1,v%ni,1,v%nj,1,v%nk,'cmip7_cccma:co2')
+        end if
+      end if
+      if ( year <= 1860 ) then
+        y1 = 1850
+      else
+        y1 = ((year-1)/10)*10 + 1
+      end if
+      irec = (year-y1)*12 + month
+      call cmip7_check_record(irec,v%nrec,v%filename)
+      istart = [ 1, 1, 1, irec ]
+      icount = [ v%ni, v%nj, v%nk, 1 ]
+      istatus = nf90_get_var(v%ncid,v%ivar,v%var,istart,icount)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error read co2 from '//trim(v%filename)//'.')
+      ! From the lowest to the highest pressure
+      if ( v%vcoord%plev(1) > v%vcoord%plev(v%nk) ) then
+        k1 = v%nk
+        k2 = 1
+        kd = -1
+      else
+        k1 = 1
+        k2 = v%nk
+        kd = 1
+      end if
+      do k = k1+kd, k2, kd
+        do j = 1, v%nj
+          do i = 1, v%ni
+            if ( v%var(i,j,k) > 1.0e19_rkx ) then
+              v%var(i,j,k) = v%var(i,j,k-kd)
+            end if
+          end do
+        end do
+      end do
+      if ( maxval(v%var) < 1.0_rkx ) then
+        v%var = v%var * 1.0e6_rkx
+      end if
+    end subroutine read_co2_cccma
 
 end module mod_cmip7_cccma
 

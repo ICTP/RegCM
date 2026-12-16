@@ -35,7 +35,7 @@ module mod_cmip7_ecea
   character(len=*), parameter :: ecea_version = 'v20260910'
 
   public :: read_3d_ecea, read_2d_ecea, read_fx_ecea, read_sst_ecea
-  public :: read_co2_ecea
+  public :: read_co2_ecea, co2_file_ecea
 
   contains
 
@@ -468,20 +468,28 @@ module mod_cmip7_ecea
     ! latitude band. The files hold 50 years from 1850, the last one
     ! 2000-2021.
     !
-    subroutine read_co2_ecea(year,month,co2)
+    character(len=1024) function co2_file_ecea(year) result(filename)
       implicit none
-      integer(ik4), intent(in) :: year, month
-      real(rkx), dimension(:), intent(out) :: co2
-      character(len=1024) :: filename
-      integer(ik4) :: istatus, ncid, ivar, y1, y2
-      integer(ik4), dimension(3) :: istart, icount
-      real(rkx), dimension(1,1,1) :: val
-
+      integer(ik4), intent(in) :: year
+      integer(ik4) :: y1, y2
       y1 = 1850 + ((year-1850)/50)*50
       y2 = min(y1+49,2021)
       write(filename,'(a,i0.4,a,i0.4,a)') &
           trim(cmip7_path(year,'mon',ecea_version,'co2')), &
           y1, '01-', y2, '12.nc'
+    end function co2_file_ecea
+
+    subroutine read_co2_ecea(year,month,co2)
+      implicit none
+      integer(ik4), intent(in) :: year, month
+      real(rkx), dimension(:), intent(out) :: co2
+      character(len=1024) :: filename
+      integer(ik4) :: istatus, ncid, ivar, y1
+      integer(ik4), dimension(3) :: istart, icount
+      real(rkx), dimension(1,1,1) :: val
+
+      y1 = 1850 + ((year-1850)/50)*50
+      filename = co2_file_ecea(year)
       istatus = nf90_open(filename,nf90_nowrite,ncid)
       call cmip7_error(istatus,__FILE__,__LINE__, &
         'Error opening file '//trim(filename)//'.')

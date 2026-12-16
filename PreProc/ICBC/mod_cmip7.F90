@@ -30,8 +30,8 @@ module mod_cmip7
   use mod_memutil, only : getmem
   use mod_grid, only : dlat, dlon, pa, pjd, pju, pjv, sigmah, tlayer, topogm, &
     topou, topov, ulat, ulon, vlat, vlon, xlat, xlon, z0, za, zetau, zetav
-  use mod_kdinterp, only : h_interpolate_cont, h_interpolator_create, &
-    h_interpolator_destroy
+  use mod_kdinterp, only : h_interpolate_cont, h_interpolator, &
+    h_interpolator_create, h_interpolator_destroy
   use mod_write, only : pd4, ps4, q4, t4, ts4, u4, v4
   use mod_vectutil, only : crs2dot, ucrs2dot, vcrs2dot
   use mod_mksst, only : readsst
@@ -41,9 +41,10 @@ module mod_cmip7
   use mod_vertint, only : intgtb, intlin, intlog, intpsn, intv1, intv2, &
     intv3, intz1, intz3, intzps
   use netcdf
-  use mod_cmip7_ecea, only : read_2d_ecea, read_3d_ecea, read_fx_ecea, &
-    read_co2_ecea
-  use mod_cmip7_cccma, only : read_2d_cccma, read_3d_cccma, read_fx_cccma
+  use mod_cmip7_ecea, only : co2_file_ecea, read_2d_ecea, read_3d_ecea, &
+    read_fx_ecea, read_co2_ecea
+  use mod_cmip7_cccma, only : co2_file_cccma, read_2d_cccma, read_3d_cccma, &
+    read_fx_cccma, read_co2_cccma
   use mod_cmip7_cnrm, only : read_2d_cnrm, read_3d_cnrm, read_fx_cnrm
   use mod_cmip7_ukesm, only : read_2d_ukesm, read_3d_ukesm, read_fx_ukesm
 
@@ -634,20 +635,31 @@ module mod_cmip7
     !
     ! Greenhouse gases of the GCM for the months of the run, in the file
     ! domname_GHG.nc read by the model (mod_ipcc_scenario) in place of
-    ! the scenario values. EC-Earth3-ESM-1-1 gives the global mean CO2.
+    ! the scenario values, with the dimensions of the GCM data:
+    !   EC-Earth3-ESM-1-1  global mean near surface CO2       (time)
+    !   CanESM5-1          CO2 on 19 pressure levels          (jx,iy,plev,time)
+    ! The horizontal fields are interpolated on the model cross points.
+    ! Without the data of all the months no file is written, and the
+    ! model takes the gases from the scenario.
     !
     subroutine write_cmip7_ghg( )
       implicit none
       character(len=1024) :: filename
-      integer(ik4) :: nmon, n, y, m, y1, m1, y2, m2, d, h
-      integer(ik4) :: istatus, ncid, idtim, ivdat, ivco2
-      integer(ik4), allocatable, dimension(:) :: idate
-      real(rkx), allocatable, dimension(:) :: co2
+      integer(ik4) :: nmon, n, y, m, y1, m1, y2, m2, d, h, nk
+      integer(ik4) :: istatus, ncid, idtim, idlev, idjx, idiy
+      integer(ik4) :: ivdat, ivlev, ivco2
+      logical :: lgrid, lexist
+      real(rkx) :: vmin, vmax
       real(rkx), dimension(1) :: val
+      real(rkx), pointer, contiguous, dimension(:,:,:) :: co2h => null( )
+      type(cmip7_3d_var) :: co2v
+      type(h_interpolator) :: hint
 
       select case (cmip7_model)
         case ( 'EC-Earth3-ESM-1-1' )
-          continue
+          lgrid = .false.
+        case ( 'CanESM5-1' )
+          lgrid = .true.
         case default
           write (stdout,*) 'No GCM greenhouse gases for ', trim(cmip7_model)
           return
@@ -655,21 +667,36 @@ module mod_cmip7
       call split_idate(globidate1,y1,m1,d,h)
       call split_idate(globidate2,y2,m2,d,h)
       nmon = (y2-y1)*12 + m2 - m1 + 1
-      allocate(idate(nmon), co2(nmon))
       y = y1
       m = m1
       do n = 1, nmon
-        idate(n) = y*100 + m
-        call read_co2_ecea(y,m,val)
-        co2(n) = val(1)
-        m = m + 1
-        if ( m > 12 ) then
-          m = 1
-          y = y + 1
+        select case (cmip7_model)
+          case ( 'EC-Earth3-ESM-1-1' )
+            filename = co2_file_ecea(y)
+          case default
+            filename = co2_file_cccma(y)
+        end select
+        inquire(file=filename,exist=lexist)
+        if ( .not. lexist ) then
+          write (stdout,*) 'No GCM CO2 for ', y, m, ': ', trim(filename)
+          write (stdout,*) 'The model will use the scenario gases.'
+          return
         end if
+        call next_month(y,m)
       end do
+
+      nk = 1
+      if ( lgrid ) then
+        co2v%vname = 'co2'
+        call read_co2_cccma(y1,m1,co2v)
+        nk = co2v%nk
+        call h_interpolator_create(hint,co2v%hcoord%lat1d, &
+                                   co2v%hcoord%lon1d,xlat,xlon)
+        call getmem(co2h,1,jx,1,iy,1,nk,'cmip7:co2h')
+      end if
+
       filename = trim(dirglob)//pthsep//trim(domname)//'_GHG.nc'
-      istatus = nf90_create(filename,nf90_clobber,ncid)
+      istatus = nf90_create(filename,ior(nf90_clobber,nf90_netcdf4),ncid)
       call cmip7_error(istatus,__FILE__,__LINE__,'Error create '//filename)
       istatus = nf90_def_dim(ncid,'time',nmon,idtim)
       call cmip7_error(istatus,__FILE__,__LINE__,'Error define time dim')
@@ -679,27 +706,85 @@ module mod_cmip7
       call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
       istatus = nf90_put_att(ncid,ivdat,'units','yyyymm')
       call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
-      istatus = nf90_def_var(ncid,'co2',nf90_double,idtim,ivco2)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error define co2 var')
+      if ( lgrid ) then
+        istatus = nf90_def_dim(ncid,'jx',jx,idjx)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error define jx dim')
+        istatus = nf90_def_dim(ncid,'iy',iy,idiy)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error define iy dim')
+        istatus = nf90_def_dim(ncid,'plev',nk,idlev)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error define plev dim')
+        istatus = nf90_def_var(ncid,'plev',nf90_double,idlev,ivlev)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error define plev var')
+        istatus = nf90_put_att(ncid,ivlev,'units','Pa')
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error plev attribute')
+        istatus = nf90_def_var(ncid,'co2',nf90_float, &
+                               [idjx,idiy,idlev,idtim],ivco2)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error define co2 var')
+        istatus = nf90_def_var_deflate(ncid,ivco2,1,1,1)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error co2 deflate')
+      else
+        istatus = nf90_def_var(ncid,'co2',nf90_double,idtim,ivco2)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error define co2 var')
+      end if
       istatus = nf90_put_att(ncid,ivco2,'long_name', &
         'Mole fraction of carbon dioxide in air')
       call cmip7_error(istatus,__FILE__,__LINE__,'Error co2 attribute')
-      istatus = nf90_put_att(ncid,ivco2,'units','1e-6')
+      istatus = nf90_put_att(ncid,ivco2,'units','ppm')
       call cmip7_error(istatus,__FILE__,__LINE__,'Error co2 attribute')
       istatus = nf90_put_att(ncid,nf90_global,'source_model',cmip7_model)
       call cmip7_error(istatus,__FILE__,__LINE__,'Error global attribute')
       istatus = nf90_enddef(ncid)
       call cmip7_error(istatus,__FILE__,__LINE__,'Error enddef')
-      istatus = nf90_put_var(ncid,ivdat,idate)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error write date')
-      istatus = nf90_put_var(ncid,ivco2,co2)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error write co2')
+      if ( lgrid ) then
+        istatus = nf90_put_var(ncid,ivlev,co2v%vcoord%plev)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error write plev')
+      end if
+
+      vmin = huge(vmin)
+      vmax = -huge(vmax)
+      y = y1
+      m = m1
+      do n = 1, nmon
+        istatus = nf90_put_var(ncid,ivdat,[y*100+m],[n],[1])
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error write date')
+        if ( lgrid ) then
+          call read_co2_cccma(y,m,co2v)
+          call h_interpolate_cont(hint,co2v%var,co2h)
+          istatus = nf90_put_var(ncid,ivco2,co2h,[1,1,1,n],[jx,iy,nk,1])
+          vmin = min(vmin,minval(co2h))
+          vmax = max(vmax,maxval(co2h))
+        else
+          call read_co2_ecea(y,m,val)
+          istatus = nf90_put_var(ncid,ivco2,val,[n],[1])
+          vmin = min(vmin,val(1))
+          vmax = max(vmax,val(1))
+        end if
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error write co2')
+        call next_month(y,m)
+      end do
       istatus = nf90_close(ncid)
       call cmip7_error(istatus,__FILE__,__LINE__,'Error close '//filename)
-      write (stdout,'(a,i0,a,i0,a,f8.3,a,f8.3)') ' GCM GHG written for ', &
-        idate(1), '-', idate(nmon), ' CO2 ppm range ', minval(co2), ' - ', &
-        maxval(co2)
-      deallocate(idate, co2)
+      if ( lgrid ) then
+        istatus = nf90_close(co2v%ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error close CO2 file')
+        call h_interpolator_destroy(hint)
+      end if
+      write (stdout,'(a,i0.4,i0.2,a,i0.4,i0.2,a,f8.3,a,f8.3)') &
+        ' GCM GHG written for ', y1, m1, '-', y2, m2, &
+        ' CO2 ppm range ', vmin, ' - ', vmax
+
+      contains
+
+        subroutine next_month(yy,mm)
+          implicit none
+          integer(ik4), intent(inout) :: yy, mm
+          mm = mm + 1
+          if ( mm > 12 ) then
+            mm = 1
+            yy = yy + 1
+          end if
+        end subroutine next_month
+
     end subroutine write_cmip7_ghg
 
     subroutine conclude_cmip7( )

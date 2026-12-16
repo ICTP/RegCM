@@ -232,6 +232,10 @@ module mod_cmip7_helper
             if ( var == 'tos' ) then
               vlabel = 'tavg-u-hxy-sea'
               grid = cmip7_ocn_grid_label
+            else if ( var == 'co2' ) then
+              ! CO2 on 19 pressure levels
+              vlabel = 'tavg-p19-hxy-air'
+              grid = cmip7_atmo_grid_label
             else if ( var == 'ps' ) then
               vlabel = 'tpt-u-hxy-u'
               grid = cmip7_atmo_grid_label
