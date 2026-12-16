@@ -599,18 +599,25 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         zencos => null( )   ! coszrs
     real(rkx), pointer, contiguous, dimension(:,:) :: dtrnof => null( ) ! rnoff
+    ! Precipitation reaching the ground, one tally per phase and origin,
+    ! summed over the atmospheric steps of the surface step [kg m-2 s-1]
     real(rkx), pointer, contiguous, dimension(:,:) :: &
-        ncprate => null( )  ! pptnc
+        lsrain => null( )   ! large scale liquid
     real(rkx), pointer, contiguous, dimension(:,:) :: &
-        cprate => null( )   ! cprate
+        cvrain => null( )   ! convective liquid
     real(rkx), pointer, contiguous, dimension(:,:) :: &
-        snwrat => null( )   ! snwrat
+        snwrat => null( )   ! large scale snow and ice
     real(rkx), pointer, contiguous, dimension(:,:) :: &
-        csrate => null( )   ! csrate
+        csrate => null( )   ! convective solid
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         grprat => null( )   ! grprat
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         hairat => null( )   ! hairat
+    ! Liquid and solid precipitation over the surface step [kg m-2 s-1]
+    real(rkx), pointer, contiguous, dimension(:,:) :: &
+        prliq => null( )
+    real(rkx), pointer, contiguous, dimension(:,:) :: &
+        prsol => null( )
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         vegswab => null( )  ! sabveg
     real(rkx), pointer, contiguous, dimension(:,:) :: &
@@ -807,8 +814,9 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:,:,:) :: &
         chiten => null( ) ! aten%chi
     real(rkx), pointer, contiguous, dimension(:,:) :: rainc => null( )
-    real(rkx), pointer, contiguous, dimension(:,:) :: pcratec => null( )
-    real(rkx), pointer, contiguous, dimension(:,:) :: sratec => null( )
+    ! Liquid and solid convective precipitation at the ground
+    real(rkx), pointer, contiguous, dimension(:,:) :: cvrain => null( )
+    real(rkx), pointer, contiguous, dimension(:,:) :: cvsnow => null( )
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         trrate => null( )     ! trrate
     real(rkx), pointer, contiguous, dimension(:,:,:) :: convpr => null( )
@@ -1000,7 +1008,7 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:) :: &
         trrate => null( )  ! trrate
     real(rkx), pointer, contiguous, dimension(:,:) :: rainnc => null( )  ! sfc
-    real(rkx), pointer, contiguous, dimension(:,:) :: lsmrnc => null( )  ! sfc
+    real(rkx), pointer, contiguous, dimension(:,:) :: lsrain => null( )  ! sfc
     real(rkx), pointer, contiguous, dimension(:,:) :: snownc => null( )  ! sfc
     real(rkx), pointer, contiguous, dimension(:,:) :: grplnc => null( )  ! sfc
     real(rkx), pointer, contiguous, dimension(:,:) :: hailnc => null( )  ! sfc

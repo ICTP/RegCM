@@ -39,7 +39,8 @@ module mod_ocn_internal
   logical :: ldcsst = .false.
   logical :: lseaice = .false.
 
-  real(rkx), pointer, contiguous, dimension(:) :: cprate => null( )
+  ! Liquid and solid precipitation rate
+  real(rkx), pointer, contiguous, dimension(:) :: prliq => null( )
   real(rkx), pointer, contiguous, dimension(:) :: czenith => null( )
   real(rkx), pointer, contiguous, dimension(:) :: deltas => null( )
   real(rkx), pointer, contiguous, dimension(:) :: dhlake => null( )
@@ -51,7 +52,7 @@ module mod_ocn_internal
   real(rkx), pointer, contiguous, dimension(:) :: ht => null( )      ! hgt
   real(rkx), pointer, contiguous, dimension(:) :: hpbl => null( )    ! hpbl
   real(rkx), pointer, contiguous, dimension(:) :: lat => null( )     ! xlat
-  real(rkx), pointer, contiguous, dimension(:) :: ncprate => null( )
+  real(rkx), pointer, contiguous, dimension(:) :: prsol => null( )
   real(rkx), pointer, contiguous, dimension(:) :: prcp => null( )
   real(rkx), pointer, contiguous, dimension(:) :: q2m => null( )
   real(rkx), pointer, contiguous, dimension(:) :: qv => null( )      ! qvatm
@@ -145,8 +146,8 @@ module mod_ocn_internal
     call getmem(mask,1,nocnp,'ocn_internal:mask')
     call getmem(icpl,1,nocnp,'ocn_internal:icpl')
     call getmem(czenith,1,nocnp,'ocn_internal:czenith')
-    call getmem(cprate,1,nocnp,'ocn_internal:cprate')
-    call getmem(ncprate,1,nocnp,'ocn_internal:ncprate')
+    call getmem(prliq,1,nocnp,'ocn_internal:prliq')
+    call getmem(prsol,1,nocnp,'ocn_internal:prsol')
     call getmem(prcp,1,nocnp,'ocn_internal:prcp')
     call getmem(um10,1,nocnp,'ocn_internal:um10')
     call getmem(ram1,1,nocnp,'ocn_internal:ram1')

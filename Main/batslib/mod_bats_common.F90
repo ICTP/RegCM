@@ -20,7 +20,7 @@ module mod_bats_common
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
   use mod_dynparam, only : ici1, ici2, jci1, jci2, nnsg, nsg
-  use mod_runparams, only : ichem, iemiss, syncro_srf
+  use mod_runparams, only : ichem, iemiss
   use mod_runparams, only : rhmax, rhmin
   use mod_runparams, only : rcmtimer
   use mod_mppparam, only : c2l_gs, c2l_ss, l2c_ss, lndcomm
@@ -33,12 +33,13 @@ module mod_bats_common
   use mod_bats_param, only : deprv, deptv, depuv, displa, lndemiss, mfcv, &
     rough, seasemi, seasf, slmo, xmopor
   use mod_bats_internal, only : abswveg, allocate_mod_bats_internal, aseas, &
-    cdrx, cpr0, czenith, delq, delt, df, dlnesice, dlnesliq, dlnesmix, drag, &
+    cdrx, czenith, delq, delt, df, dlnesice, dlnesliq, dlnesmix, drag, &
     dtbat, dzh, emiss, esatice, esatliq, esatmix, evpr, fracd, getmem, gwet, &
     ht, hts, ilndbeg, ilndend, lat, ldew, lncl, ltex, lveg, lwal, lwdifal, &
-    lwdiral, lwflx, ncpr0, p0, pfesat, pfesatl, pfesats, pfesdt, pfesdtl, &
+    lwdiral, lwflx, p0, pfesat, pfesatl, pfesats, pfesdt, pfesdtl, &
     pfesdts, pfmxsat, pfqsat, pfqsatl, pfqsats, pfqsdt, pfqsdtl, pfqsdts, &
-    pfwsat, pfwsatl, pfwsats, prcp, qs, qs0, rhs, rib, rsw, satliqfrac, scvk, &
+    pfwsat, pfwsatl, pfwsats, prcp, prliq, prsol, qs, qs0, rhs, rib, rsw, &
+    satliqfrac, scvk, &
     sent, sfcp, sigf, sm, snag, sncv, srnof, ssw, sts, swal, swd0, swdifal, &
     swdiral, swf0, swflx, swsi, taf, tdewliq, tgbb, tgbrd, tgrd, tlef, trnof, &
     ts0, tsw, usw, vsw, wt, xlai, z10fra, z1log, z2fra, zh, zlgdis, zlglnd, &
@@ -325,8 +326,8 @@ module mod_bats_common
       call c2l_gs(lndcomm,lm%swdir,swd0)
       call c2l_gs(lndcomm,lm%swdif,swf0)
       call c2l_gs(lndcomm,lm%zencos,czenith)
-      call c2l_gs(lndcomm,lm%ncprate,ncpr0)
-      call c2l_gs(lndcomm,lm%cprate,cpr0)
+      call c2l_gs(lndcomm,lm%prliq,prliq)
+      call c2l_gs(lndcomm,lm%prsol,prsol)
       call c2l_gs(lndcomm,lm%hfx,sent)
       call c2l_gs(lndcomm,lm%qfx,evpr)
       call c2l_gs(lndcomm,lm%uatm,usw)
@@ -359,8 +360,7 @@ module mod_bats_common
         ! Move to specific humidity
         qs(i) = qs(i)/(d_one+qs(i))
         rhs(i) = sfcp(i)/(rgas*sts(i))
-        ! Average over the period
-        prcp(i) = (ncpr0(i) + cpr0(i))*syncro_srf%rw
+        prcp(i) = prliq(i) + prsol(i)
         !
         ! quantities stored on 2d surface array for bats use only
         !

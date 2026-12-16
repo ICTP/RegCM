@@ -2120,11 +2120,10 @@ module mod_micro_nogtom
       mc2mo%trrate(j,i) = pfplsl(kzp1,j,i) + pfplsn(kzp1,j,i)
       if ( prainx > d_zero ) then
         mc2mo%rainnc(j,i) = mc2mo%rainnc(j,i) + prainx
-        mc2mo%lsmrnc(j,i) = mc2mo%lsmrnc(j,i) + pfplsl(kzp1,j,i)
+        mc2mo%lsrain(j,i) = mc2mo%lsrain(j,i) + pfplsl(kzp1,j,i)
       end if
       if ( psnowx > d_zero ) then
         mc2mo%rainnc(j,i) = mc2mo%rainnc(j,i) + psnowx
-        mc2mo%lsmrnc(j,i) = mc2mo%lsmrnc(j,i) + pfplsn(kzp1,j,i)
         mc2mo%snownc(j,i) = mc2mo%snownc(j,i) + pfplsn(kzp1,j,i)
       end if
     end do

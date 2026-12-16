@@ -28,7 +28,7 @@ module mod_ocn_lake
 #endif
   use mod_runparams, only : rcmtimer
   use mod_ocn_internal, only : aarea, age3, br, dhlake, drag, dtlake, evpr, &
-    getmem, ht, ilake, iocnbeg, iocnend, lat, mask, nocnp, prcp, q2m, qv, &
+    getmem, ht, ilake, iocnbeg, iocnend, lat, mask, nocnp, prsol, q2m, qv, &
     rah1, ram1, rhoa, rhox, rlwf, rswf, sent, sfice, sfps, sm, snag, sncv, &
     t2m, tatm, taux, tauy, tgb, tgbrd, tgrd, threedays, u10m, um10, ustr, &
     usw, v10m, vsw, zoo
@@ -247,7 +247,8 @@ module mod_ocn_lake
       qs = qv(i)/(1.0_rkx+qv(i))
       fswx = rswf(i)
       flwx = -d_one*rlwf(i)
-      prec = prcp(i)*dtlake
+      ! Solid precipitation over the step, the snow on the lake ice
+      prec = prsol(i)*dtlake
       hsen = -d_one*sent(i)
       xl = lat(i)
       tp = tlak(lp,:)
@@ -660,7 +661,8 @@ module mod_ocn_lake
     integer(ik4) :: icount
     integer(ik4), parameter :: maxiter = 10
 
-    if ( (tac <= d_zero) .and. (aveice > d_zero) ) then
+    ! The solid precipitation (prec) accumulates as snow on the ice
+    if ( aveice > d_zero ) then
       ! National Weather Service indicates the average snowfall is in a
       ! ratio of 10 inches of snow to 1 inch of equivalent rainfall
       ! So this is convert to mm and to snowfall ( prec*10/1000 )

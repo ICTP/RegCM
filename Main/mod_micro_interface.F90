@@ -113,7 +113,7 @@ module mod_micro_interface
 
   subroutine init_micro
     use mod_atm_interface, only : aten, atms, ccn, fcc, heatrt, mddom, &
-      mo_atm, ncrrate, pptnc, q_detr, qdiag, rain_ls, rembc, remrat, &
+      mo_atm, ncrrate, lsrain, q_detr, qdiag, rain_ls, rembc, remrat, &
       rhcrit, sfs, a_detr, mfcon, cfero, q_detrl
     implicit none
 
@@ -176,7 +176,7 @@ module mod_micro_interface
     call assignpnt(sfs%snownc,mc2mo%snownc)
     call assignpnt(sfs%grplnc,mc2mo%grplnc)
     call assignpnt(sfs%hailnc,mc2mo%hailnc)
-    call assignpnt(pptnc,mc2mo%lsmrnc)
+    call assignpnt(lsrain,mc2mo%lsrain)
     call assignpnt(rain_ls,mc2mo%rainls)
     call assignpnt(remrat,mc2mo%remrat)
     call assignpnt(rembc,mc2mo%rembc)

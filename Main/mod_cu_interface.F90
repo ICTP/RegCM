@@ -37,7 +37,7 @@ module mod_cu_interface
       init_mod_cumulus
   use mod_cu_common, only : cu_uten, cu_vten, cu_tten, cu_qten, &
       cu_prate, cu_ktop, cu_kbot, cu_cldfrc, cu_qdetr, cu_raincc, cu_qdetrl, &
-      cu_convpr, cu_chiten, avg_ww, cu_srate, cu_cldlwc, cu_adetr, &
+      cu_convpr, cu_chiten, avg_ww, cu_rrate, cu_srate, cu_cldlwc, cu_adetr, &
       cu_mfcon, cu_cfero
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
       pmean, nmctop
@@ -87,7 +87,7 @@ module mod_cu_interface
   subroutine init_cumulus
     use mod_atm_interface, only : aten, atm1, atm2, atms, ccn, cldfra, &
       cldlwc, convpr, crrate, heatrt, icumbot, icumtop, ktrop, mddom, mo_atm, &
-      pptc, q_detr, qdot, rain_cc, sfs, sptc, zpbl, a_detr, mfcon, cfero, &
+      cvrain, q_detr, qdot, rain_cc, sfs, cvsnow, zpbl, a_detr, mfcon, cfero, &
       cutdyn, cuqdyn, cutpbl, cuqpbl, q_detrl
     implicit none
     integer(ik4) :: i, j
@@ -181,8 +181,8 @@ module mod_cu_interface
       if ( ichem == 1 ) call assignpnt(aten%chi,c2m%chiten,pc_physic)
     end if
     call assignpnt(sfs%rainc,c2m%rainc)
-    call assignpnt(pptc,c2m%pcratec)
-    call assignpnt(sptc,c2m%sratec)
+    call assignpnt(cvrain,c2m%cvrain)
+    call assignpnt(cvsnow,c2m%cvsnow)
     call assignpnt(cldfra,c2m%cldfrc)
     call assignpnt(cldlwc,c2m%cldlwc)
     call assignpnt(icumtop,c2m%kcumtop)
@@ -248,12 +248,9 @@ module mod_cu_interface
 
         !$acc kernels
         cu_prate(:,:) = d_zero
+        cu_rrate(:,:) = d_zero
+        cu_srate(:,:) = d_zero
         !$acc end kernels
-        if ( any(icup == 5) ) then
-          !$acc kernels
-          cu_srate(:,:) = d_zero
-          !$acc end kernels
-        end if
         !$acc kernels
         cu_ktop(:,:) = 0
         cu_kbot(:,:) = 0
@@ -383,18 +380,13 @@ module mod_cu_interface
       ! Sum cumulus tendencies
 
       do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-        c2m%pcratec(j,i) = c2m%pcratec(j,i) + cu_prate(j,i)
+        c2m%cvrain(j,i) = c2m%cvrain(j,i) + cu_rrate(j,i)
+        c2m%cvsnow(j,i) = c2m%cvsnow(j,i) + cu_srate(j,i)
         c2m%trrate(j,i) = cu_prate(j,i)
         c2m%rainc(j,i) = c2m%rainc(j,i) + cu_prate(j,i) * dtsec
         c2m%kcumtop(j,i) = cu_ktop(j,i)
         c2m%kcumbot(j,i) = cu_kbot(j,i)
       end do
-
-      if ( any(icup == 5) ) then
-        do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-          c2m%sratec(j,i) = c2m%sratec(j,i) + cu_srate(j,i)
-        end do
-      end if
 
       if ( idynamic == 3 ) then
 

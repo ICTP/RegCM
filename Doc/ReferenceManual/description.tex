@@ -1288,6 +1288,22 @@ output time from the prognostic water species, as grid-cell means.
 
 \subsection{Land Surface Models}
 
+\noindent {\bf Precipitation at the surface:} the convection and microphysics
+schemes keep separate tallies of the hydrometeors reaching the ground: rain,
+snow (with the falling ice), graupel and hail of the microphysics, liquid and
+solid convective precipitation. Each scheme gives the phase in which its own
+heat budget leaves the precipitation: Tiedtke melts the snow falling below the
+freezing level, Kain-Fritsch melts the frozen precipitation in the downdraft
+when the cloud base is below the freezing level, the Grell deep convection
+melts it in the melting layer, and the Emanuel and the shallow Grell
+precipitation is liquid. Over a surface step the liquid tallies are summed in
+the rain and the solid ones in the snowfall that the surface schemes receive
+(BATS, CLM, the sea ice and the lake ice), so the phase is never set again
+from the air temperature. The CLM stand-alone driver, whose forcing has the
+total precipitation only, takes it as snow when the lowest level temperature
+is below $0^\circ$C plus \verb=tcrit=; with the CRU precipitation option the
+observed total keeps the model liquid and solid fractions.
+
 \noindent {\bf BATS (default):} BATS is a surface package designed to describe
 the role of vegetation and interactive soil moisture in modifying the
 surface-atmosphere exchanges of momentum, energy, and water vapor (see
@@ -1307,8 +1323,8 @@ soil water movement formulation is obtained from a fit to results from a
 high-resolution soil model \cite{Dickinson_84} and the surface runoff rates are
 expressed as functions of the precipitation rates and the degree of soil water
 saturation.  Snow depth is prognostically calculated from snowfall, snowmelt,
-and sublimation.  Precipitation is assumed to fall in the form of snow if the
-temperature of the lowest model level is below 271~K.
+and sublimation; the snowfall is the solid precipitation of the atmospheric
+schemes.
 
 Sensible heat, water vapor, and momentum fluxes at the surface are calculated
 using a standard surface drag coefficient formulation based on surface-layer

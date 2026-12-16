@@ -26,8 +26,8 @@ module mod_cu_tiedtke
     wlhs, wlhsocp, wlhv, wlhvocp
   use mod_cu_common, only : avg_ww, cu_chiten, cu_cldfrc, cu_cldlwc, &
     cu_cloud_fraction, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qdetr, &
-    cu_qten, cu_raincc, cu_srate, cu_tten, cu_uten, cu_vten, cuscheme, &
-    total_precip_points, cu_adetr, cu_mfcon, cu_cfero, cu_qdetrl
+    cu_qten, cu_raincc, cu_rrate, cu_srate, cu_tten, cu_uten, cu_vten, &
+    cuscheme, total_precip_points, cu_adetr, cu_mfcon, cu_cfero, cu_qdetrl
 #ifdef DEBUG
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
@@ -420,6 +420,7 @@ module mod_cu_tiedtke
         total_precip_points = total_precip_points + 1
         ! rainfall for surface
         cu_prate(j,i) = cu_prate(j,i) + prsfc(ii) + pssfc(ii)
+        cu_rrate(j,i) = cu_rrate(j,i) + prsfc(ii)
         cu_srate(j,i) = cu_srate(j,i) + pssfc(ii)
       end if
     end do

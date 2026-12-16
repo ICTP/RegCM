@@ -30,7 +30,8 @@ module mod_cu_kf
   use mod_mpmessage, only : fatal
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_cloud_fraction, &
     cu_cloud_water, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qten, cu_tten, &
-    cuscheme, total_precip_points, cu_qdetr, cu_adetr, cu_qdetrl
+    cu_rrate, cu_srate, cuscheme, total_precip_points, cu_qdetr, cu_adetr, &
+    cu_qdetrl
   use mod_runparams, only : dx, dxsq, ipptls, ibltyp, dt
   use mod_runparams, only : iqv, iqr, iqi, iqs, iqc
   use mod_runparams, only : kf_entrate, kf_convrate, kf_dpp, kf_max_dtcape
@@ -91,6 +92,8 @@ module mod_cu_kf
   real(rkx), dimension(:,:), pointer, contiguous :: qes, ql0, qi0, qr0, qs0
   real(rkx), dimension(:,:), pointer, contiguous :: rho, dzq, w0avg, tke
   real(rkx), dimension(:), pointer, contiguous :: pratec
+  ! Frozen part of pratec
+  real(rkx), dimension(:), pointer, contiguous :: psolid
   real(rkx), dimension(:,:), pointer, contiguous :: qc_kf, qi_kf
   integer(ik4), dimension(:), pointer, contiguous :: ktop, kbot
   real(rkx), dimension(:,:), pointer, contiguous :: cldfra_dp_kf, cldfra_sh_kf
@@ -186,6 +189,7 @@ module mod_cu_kf
     call getmem(qc_kf,1,kz,1,nipoi,'mod_cu_kf:qc_kf')
     call getmem(qi_kf,1,kz,1,nipoi,'mod_cu_kf:qi_kf')
     call getmem(pratec,1,nipoi,'mod_cu_kf:pratec')
+    call getmem(psolid,1,nipoi,'mod_cu_kf:psolid')
     call getmem(ktop,1,nipoi,'mod_cu_kf:ktop')
     call getmem(kbot,1,nipoi,'mod_cu_kf:kbot')
 
@@ -273,6 +277,7 @@ module mod_cu_kf
     dqrdt(:,:) = d_zero
     dqsdt(:,:) = d_zero
     pratec(:) = d_zero
+    psolid(:) = d_zero
     pptliq(:,:) = d_zero
     pptice(:,:) = d_zero
     cldfra_sh_kf(:,:) = d_zero
@@ -362,6 +367,8 @@ module mod_cu_kf
         cu_ktop(j,i) = kz-ktop(np)+1
         cu_kbot(j,i) = kz-kbot(np)+1
         cu_prate(j,i)= cu_prate(j,i) + pratec(np)
+        cu_rrate(j,i)= cu_rrate(j,i) + pratec(np) - psolid(np)
+        cu_srate(j,i)= cu_srate(j,i) + psolid(np)
         total_precip_points = total_precip_points + 1
       end if
     end do
@@ -412,7 +419,7 @@ module mod_cu_kf
             relerr, fabeold, aincold, uefrc, ddfrc, tdc, defrc,     &
             rhbar, dmffrc, dilbe
     real(rkx) :: tp, qfrz, qss, pptmlt, dtmelt, &
-            rhh, evac
+            rhh, evac, pptfrz, ppttot
     integer(ik4) :: nu, nuchm, nnn, klfs
     real(rkx) :: chmin, pm15, chmax, dtrh, rad, dppp
     real(rkx) :: tvdiff, dttot, absomg, absomgtc, frdp
@@ -425,6 +432,9 @@ module mod_cu_kf
             ltop1, ltopm1, kstart, lfs, nd, nic, ldb, ldt,      &
             nd1, ndk, lmax, ncount, noitr, nstep, ntc, ishall, np
     logical :: iprnt
+    ! True if the downdraft takes the latent heat to melt the frozen
+    ! precipitation
+    logical :: lmelt
     real(rkx) :: qslcl, rhlcl, dqssdt    !jfb
     integer(ik4), parameter :: maxiter = 10
     real(rkx) :: u1, u2, zdev
@@ -442,6 +452,7 @@ module mod_cu_kf
       ! PRECIPITATION TO BE FED BACK (0.0 - 1.0)...        ! PPT FB MODS
       fbfrc = d_zero                                       ! PPT FB MODS
       pptflx = d_zero
+      lmelt = .false.
       umf(:) = d_zero
       ! mods to allow shallow convection...
       ishall = 0
@@ -1345,6 +1356,7 @@ module mod_cu_kf
             ! Otherwise, for small dmffrc, dtmelt gets too large!
             ! 12/14/98 jsk...
             dtmelt = wlhf*pptmlt/(cpd*umf(klcl))
+            lmelt = .true.
           else
             dtmelt = d_zero
           end if
@@ -1423,6 +1435,8 @@ module mod_cu_kf
         pptflx = trppt
         cpr = trppt
         tder = d_zero
+        ! No downdraft, so no melting
+        lmelt = .false.
         ldb = lfs
         do ndk = 1, ltop
           dmf(ndk) = d_zero
@@ -2137,6 +2151,20 @@ module mod_cu_kf
         dqdt(k,np) = (qg(k)-q0(k,np))/timec
       end do
       pratec(np) = pptflx*(d_one-fbfrc)/dxsq
+      ! The precipitation reaches the ground liquid if the downdraft has
+      ! taken the latent heat to melt it, else with the frozen part of the
+      ! precipitation generated in the updraft.
+      if ( .not. lmelt ) then
+        pptfrz = d_zero
+        ppttot = d_zero
+        do nk = klcl, ltop
+          pptfrz = pptfrz + pptice(nk,np)
+          ppttot = ppttot + pptliq(nk,np) + pptice(nk,np)
+        end do
+        if ( ppttot > d_zero ) then
+          psolid(np) = pratec(np)*min(pptfrz/ppttot,d_one)
+        end if
+      end if
       ktop(np) = ltop
       kbot(np) = lcl
       if ( istop == 1 ) then

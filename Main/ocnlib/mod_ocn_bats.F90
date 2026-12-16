@@ -21,7 +21,7 @@ module mod_ocn_bats
   use mod_service, only : dbgslen, time_begin, time_end
 #endif
   use mod_ocn_internal, only : aarea, age3, br, drag, dtocn, evpr, ht, icpl, &
-    iocnbeg, iocnend, mask, prcp, q2m, qv, rah1, ram1, rhoa, rhox, rlwf, &
+    iocnbeg, iocnend, mask, prsol, q2m, qv, rah1, ram1, rhoa, rhox, rlwf, &
     rswf, sent, sfice, sfps, sm, snag, sncv, t2m, tatm, taux, tauy, tgb, &
     tgbrd, tgrd, u10m, ustr, usw, v10m, vsw, zoo
   use mod_runparams, only : icetriggert
@@ -42,7 +42,7 @@ module mod_ocn_bats
     implicit none
     real(rkx) :: age, u1, ribd
     real(rkx) :: cdrn, cdr, qgrd
-    real(rkx) :: ps, qs, delq, delt, rhosw, ribl
+    real(rkx) :: qs, delq, delt, rhosw, ribl
     real(rkx) :: bb, fact, fss, hrl, hs, hsl
     real(rkx) :: rhosw3, rsd1, smc4, smt, tg, tgrnd, qice
     real(rkx) :: ksnow, rsi, uv995, sficemm, tau, xdens
@@ -74,12 +74,8 @@ module mod_ocn_bats
       ! Update Snow Cover
       delt = tatm(i) - tgrd(i)
       sold = sncv(i)
-      if ( tatm(i) < tzero ) then
-        ps = prcp(i)
-      else
-        ps = d_zero
-      end if
-      sncv(i) = sncv(i) + dtocn*ps
+      ! Solid precipitation as the atmospheric schemes give it
+      sncv(i) = sncv(i) + dtocn*prsol(i)
 
       ! Update Snow age
       if ( sncv(i) < dlowval ) then

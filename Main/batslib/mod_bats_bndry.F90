@@ -29,11 +29,11 @@ module mod_bats_bndry
     cdrx, cgrnd, cgrndl, cgrnds, delq, delt, deprat, drag, dtbat, efpr, etr, &
     etrrun, evaps, evapw, evmx0, evpr, fct2, fevpg, flnet, flneto, fseng, &
     gwet, gwmx0, gwmx1, gwmx2, htvp, ilndbeg, ilndend, ldew, ltex, lveg, &
-    lwflx, pfqsdts, porsl, prcp, ps, pw, qgrd, qs, relfc, rhosw, rhs, rlai, &
-    rnet, rsubst, rsw, scrat, scvk, sdrop, sent, sfcp, sigf, sm, snag, sncv, &
-    srnof, ssw, sts, swflx, taf, texrat, tgbrd, tgrd, tlef, tm, trnof, tsw, &
-    uaf, vegt, vspda, watr, watt, watu, wflux1, wflux2, wfluxc, wiltr, xkmx, &
-    xlai, xlsai
+    lwflx, pfqsdts, porsl, prcp, prliq, prsol, ps, pw, qgrd, qs, relfc, &
+    rhosw, rhs, rlai, rnet, rsubst, rsw, scrat, scvk, sdrop, sent, sfcp, &
+    sigf, sm, snag, sncv, srnof, ssw, sts, swflx, taf, texrat, tgbrd, tgrd, &
+    tlef, tm, trnof, tsw, uaf, vegt, vspda, watr, watt, watu, wflux1, &
+    wflux2, wfluxc, wiltr, xkmx, xlai, xlsai
   use mod_constants, only : cpd, csnw, csoilc, cws, d_10, d_1000, d_four, &
     d_half, d_one, d_r10, d_r1000, d_rfour, d_three, d_two, d_zero, dewmax, &
     dlowval, drain, minwrat, secpd, twopi, tzero, wlhf
@@ -601,13 +601,9 @@ module mod_bats_bndry
   subroutine snow
     implicit none
     real(rkx) :: age1, age2, arg, arg2, dela, dela0, &
-                 dels, tage, sold!, fsnts, tpw
+                 dels, tage, sold
     integer(ik4) :: i
     real(rkx), parameter :: age3 = 0.3_rkx
-    !real(rkx), parameter :: ax = -48.23_rkx
-    !real(rkx), parameter :: bx = 0.75_rkx
-    !real(rkx), parameter :: cx = 1.16_rkx
-    !real(rkx), parameter :: dx = 1.02_rkx
 #ifdef DEBUG
     character(len=dbgslen) :: subroutine_name = 'snow'
     integer(ik4), save :: idindx = 0
@@ -622,30 +618,10 @@ module mod_bats_bndry
     do i = ilndbeg, ilndend
       evaps(i) = scvk(i) * fevpg(i)
       evapw(i) = fevpg(i) - evaps(i)
-      ! tm is temperature of precipitation
-      ! Aiguo Dai
-      ! Temperature and pressure dependence of the rain-snow phase
-      ! transition over land and ocean
-      ! GRL, VOL. 35, L12802, doi:10.1029/2008GL033295, 2008
-      !tpw = prcp(i)*(d_one-sigf(i))
-      !if ( tm(i)-tzero < 6.0_rkx ) then
-      !  if ( tm(i)-tzero < -6.0_rkx ) then
-      !    fsnts = 1.0_rkx
-      !  else
-      !    fsnts = ax * (tanh(bx*(tm(i)-tzero-cx))-dx)
-      !  end if
-      !else
-      !  fsnts = d_zero
-      !end if
-      !ps(i) = tpw*fsnts
-      !pw(i) = tpw-ps(i)
-      if ( tm(i) >= tzero ) then
-        pw(i) = prcp(i)*(d_one-sigf(i))
-        ps(i) = d_zero
-      else ! snowing
-        pw(i) = d_zero
-        ps(i) = prcp(i)*(d_one-sigf(i))
-      end if
+      ! Liquid and solid precipitation through the canopy, in the phase
+      ! the atmospheric schemes give them
+      pw(i) = prliq(i)*(d_one-sigf(i))
+      ps(i) = prsol(i)*(d_one-sigf(i))
     end do
     !
     !=======================================================================

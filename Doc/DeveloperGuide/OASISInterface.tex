@@ -70,8 +70,11 @@ component:
 \begin{itemize}
   \item BATS is not run. \verb=surface_model= in \verb=mod_lm_interface.F90=
         keeps only the tile values of the atmospheric forcing that BATS
-        would set: the precipitation \verb=lms%prcp=, averaged over the
-        surface step as in BATS, and the surface pressure \verb=lms%sfcp=.
+        would set: the precipitation \verb=lms%prcp=, the sum of the
+        liquid and solid precipitation \verb=lm%prliq= and
+        \verb=lm%prsol= of the surface step, and the surface pressure
+        \verb=lms%sfcp=. The rain and snow sent to eCLM are
+        \verb=lm%prliq= and \verb=lm%prsol=.
         Fluxes, temperatures, albedos and roughness come from eCLM.
   \item The eCLM fields use their own grid, \verb=rlin=/\verb=rlim= in
         \verb=mod_oasis_interface.F90= (\verb=grdlnd=): the points of

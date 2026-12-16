@@ -199,8 +199,9 @@ module mod_bats_internal
   real(rkx), pointer, contiguous, dimension(:) :: ts0
   real(rkx), pointer, contiguous, dimension(:) :: swd0
   real(rkx), pointer, contiguous, dimension(:) :: swf0
-  real(rkx), pointer, contiguous, dimension(:) :: ncpr0
-  real(rkx), pointer, contiguous, dimension(:) :: cpr0
+  ! Liquid and solid precipitation rate
+  real(rkx), pointer, contiguous, dimension(:) :: prliq
+  real(rkx), pointer, contiguous, dimension(:) :: prsol
 
   contains
 
@@ -370,8 +371,8 @@ module mod_bats_internal
     call getmem(ts0,1,nlandp,'bats_internal:ts0')
     call getmem(swd0,1,nlandp,'bats_internal:swd0')
     call getmem(swf0,1,nlandp,'bats_internal:swf0')
-    call getmem(ncpr0,1,nlandp,'bats_internal:ncpr0')
-    call getmem(cpr0,1,nlandp,'bats_internal:cpr0')
+    call getmem(prliq,1,nlandp,'bats_internal:prliq')
+    call getmem(prsol,1,nlandp,'bats_internal:prsol')
   end subroutine allocate_mod_bats_internal
 
   ! Saturation over liquid water above 0 C and over ice below

@@ -1823,14 +1823,8 @@ module mod_ncout
           enable_srf2d_vars(srf_prcv) = .false.
         end if
         if ( enable_srf2d_vars(srf_snow) ) then
-          if ( all(icup == 5) .or. all(icup == 0) ) then
-            call setup_var(v2dvar_srf,srf_snow,vsize,'prsn','kg m-2 s-1', &
-              'Snowfall flux', 'snowfall_flux', .true.,'time: mean')
-          else
-            call setup_var(v2dvar_srf,srf_snow,vsize,'prsn','kg m-2 s-1', &
-              'Large Scale Snowfall flux', &
-              'lwe_large_scale_snowfall_flux', .true.,'time: mean')
-          end if
+          call setup_var(v2dvar_srf,srf_snow,vsize,'prsn','kg m-2 s-1', &
+            'Snowfall flux', 'snowfall_flux', .true.,'time: mean')
           srf_snow_out => v2dvar_srf(srf_snow)%rval
         end if
         if ( ipptls > 3 ) then

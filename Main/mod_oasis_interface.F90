@@ -28,7 +28,7 @@ module mod_oasis_interface
   use mod_runparams, only : isocean, dtsec, alarm_out_sav, rcmtimer
   use mod_bats_common, only : rdnnsg
   use mod_atm_interface, only : atms, sfs, flwd, flw, fsw, sinc, mddom
-  use mod_lm_interface, only : lms
+  use mod_lm_interface, only : lm, lms
   use mod_date, only : lfdomonth, lmidnight
 #ifdef ECLM
   use mod_memutil
@@ -1603,7 +1603,7 @@ module mod_oasis_interface
            ex_swdif, time, l_write_restart)
       nullify(grd)
     end if
-    ! Precipitation [kg/m2/s], snow below 1 degree C at the lowest level
+    ! Liquid and solid precipitation [kg/m2/s]
     if ( l_cpl_ex_rainf .or. l_cpl_ex_snow ) then
       if ( l_cpl_ex_rainf ) then
         grd => ex_rainf%grd
@@ -1614,13 +1614,8 @@ module mod_oasis_interface
       allocate(tmp2(grd%j1:grd%j2,grd%i1:grd%i2))
       do i = grd%i1, grd%i2
         do j = grd%j1, grd%j2
-          if ( atms%tb3d(j,i,kz) < tzero + d_one ) then
-            tmp1(j,i) = d_zero
-            tmp2(j,i) = sum(lms%prcp(:,j,i))*rdnnsg
-          else
-            tmp1(j,i) = sum(lms%prcp(:,j,i))*rdnnsg
-            tmp2(j,i) = d_zero
-          end if
+          tmp1(j,i) = lm%prliq(j,i)
+          tmp2(j,i) = lm%prsol(j,i)
         end do
       end do
       if ( l_cpl_ex_rainf ) then

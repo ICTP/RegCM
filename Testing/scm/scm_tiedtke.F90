@@ -44,8 +44,8 @@ program scm_tiedtke
   use mod_memutil, only : getmem, memory_init
   use mod_regcm_types, only : ik4, mod_2_cum, rkx
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_kbot, cu_ktop, &
-    cu_prate, cu_qdetr, cu_qten, cu_raincc, cu_srate, cu_tten, cu_uten, &
-    cu_vten, cuscheme, init_mod_cumulus, total_precip_points
+    cu_prate, cu_qdetr, cu_qten, cu_raincc, cu_rrate, cu_srate, cu_tten, &
+    cu_uten, cu_vten, cuscheme, init_mod_cumulus, total_precip_points
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
                              pmean, ktype, pmfu
   implicit none
@@ -194,6 +194,7 @@ program scm_tiedtke
 
   ! One call of the scheme
   cu_prate(:,:) = d_zero
+  cu_rrate(:,:) = d_zero
   cu_srate(:,:) = d_zero
   cu_ktop(:,:) = 0
   cu_kbot(:,:) = 0

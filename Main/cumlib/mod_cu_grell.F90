@@ -39,7 +39,7 @@ module mod_cu_grell
   use mod_cu_common, only : cu_cldfrc, cu_cldlwc, cu_cloud_fraction, &
       cu_cloud_water, cu_convpr, cu_kbot, cu_ktop, cu_prate, cu_qdetr, &
       cu_qten, cu_tten, cu_uten, cu_vten, cuscheme, total_precip_points, &
-      cu_qdetrl
+      cu_qdetrl, cu_rrate, cu_srate
   use mod_constants, only : d_zero, d_one, d_half, d_r100, dlowval, &
       regrav, egrav, cpd, wlhv, wlhf, rgas, rwat, ep1, ep2, tzero, mathpi
   use mod_runparams, only : iqv, iqc, iqi, ichem, dx, dtcum, ipptls
@@ -139,6 +139,8 @@ module mod_cu_grell
   real(rkx), dimension(:), pointer, contiguous :: qfxi, dxi, mconv, ccn, edto
   real(rkx), dimension(:), pointer, contiguous :: edtm, xmb, xmbm, xmbs, pret
   real(rkx), dimension(:), pointer, contiguous :: prets, frh_out, frh_out_far
+  ! Frozen fraction of the deep precipitation pret
+  real(rkx), dimension(:), pointer, contiguous :: pfrz
   real(rkx), dimension(:), pointer, contiguous :: frhs, vcpool, rand_mom
   real(rkx), dimension(:), pointer, contiguous :: rand_vmas, mc_thresh, f_thresh
   real(rkx), dimension(:), pointer, contiguous :: cap_suppress_j
@@ -226,6 +228,7 @@ module mod_cu_grell
     call getmem(xmbs,1,nap,'cu_grell:xmbs')
     call getmem(pret,1,nap,'cu_grell:pret')
     call getmem(prets,1,nap,'cu_grell:prets')
+    call getmem(pfrz,1,nap,'cu_grell:pfrz')
     call getmem(frh_out,1,nap,'cu_grell:frh_out')
     call getmem(frh_out_far,1,nap,'cu_grell:frh_out_far')
     call getmem(frhs,1,nap,'cu_grell:frhs')
@@ -312,6 +315,7 @@ module mod_cu_grell
       xmbs(n) = d_zero
       pret(n) = d_zero
       prets(n) = d_zero
+      pfrz(n) = d_zero
       frh_out(n) = d_zero
       frh_out_far(n) = d_zero
       frhs(n) = d_zero
@@ -446,7 +450,7 @@ module mod_cu_grell
                          nchem,fscav,chem3d,wetdpc,do_smoke_transport,vcpool, &
                          subten_h,subten_q,subten_t,subten_u,subten_v, &
                          rand_mom,rand_vmas,rand_clos,nranflag,do_capsuppress, &
-                         cap_suppress_j,k22,jmin,mc_thresh,f_thresh)
+                         cap_suppress_j,k22,jmin,mc_thresh,f_thresh,pfrz)
     call neg_check('deep',1,dtime,q2d,outq,subten_q,outt,subten_t,outu, &
                    subten_u,outv,subten_v,outqc,pret,1,nap,1,kz,nap,ktf,ktop)
 
@@ -520,6 +524,10 @@ module mod_cu_grell
           end if
         end do
         cu_prate(j,i) = cu_prate(j,i) + pret(n) + prets(n)
+        ! The deep precipitation is frozen if the scheme has not melted
+        ! it, the shallow one is all liquid.
+        cu_rrate(j,i) = cu_rrate(j,i) + pret(n)*(d_one-pfrz(n)) + prets(n)
+        cu_srate(j,i) = cu_srate(j,i) + pret(n)*pfrz(n)
         total_precip_points = total_precip_points + 1
         ! Chemistry: constant convective precipitation rate below the top
         if ( ichem == 1 ) then
@@ -629,7 +637,7 @@ module mod_cu_grell
                              do_smoke_transport,vcpool,subten_h,subten_q, &
                              subten_t,subten_u,subten_v,rand_mom,rand_vmas, &
                              rand_clos,nranflag,do_capsuppress,cap_suppress_j, &
-                             k22,jmin,mc_thresh,f_thresh)
+                             k22,jmin,mc_thresh,f_thresh,pfrz)
 
     implicit none
 
@@ -654,6 +662,8 @@ module mod_cu_grell
     real(rkx), dimension(its:ite,kts:kte), intent(out) :: subten_t, subten_u
     real(rkx), dimension(its:ite,kts:kte), intent(out) :: subten_v
     real(rkx), dimension(its:ite), intent(inout) :: pre, xmb_out
+    ! Frozen fraction of pre
+    real(rkx), dimension(its:ite), intent(out) :: pfrz
     real(rkx), dimension(its:ite), intent(in) :: mc_thresh, f_thresh, hfx, qfx
     real(rkx), dimension(its:ite), intent(in) :: xmbm_in, xmbs_in
     integer(ik4), dimension(its:ite), intent(inout) :: kbcon, ktop
@@ -1874,7 +1884,7 @@ module mod_cu_grell
     ! - Call get_melting_profile() to get melting profile
     call get_melting_profile(ierr,tn_cup,po_cup,p_liq_ice,melting_layer,qrco, &
                              pwo,edto,pwdo,melting,itf,ktf,its,ite,kts,kte, &
-                             cumulus)
+                             cumulus,pfrz)
     do k = kts,ktf
       do i = its,itf
         dellat_ens(i,k,1) = 0.0_rkx
@@ -5725,7 +5735,7 @@ module mod_cu_grell
   ! Calculates the melting profile.
   subroutine get_melting_profile(ierr,tn_cup,po_cup,p_liq_ice,melting_layer, &
                                  qrco,pwo,edto,pwdo,melting,itf,ktf,its,ite, &
-                                 kts,kte,cumulus)
+                                 kts,kte,cumulus,pfrz)
     implicit none
     character(len=*), intent(in) :: cumulus
     integer(ik4), intent(in) :: itf, ktf, its, ite, kts, kte
@@ -5735,8 +5745,10 @@ module mod_cu_grell
     real(rkx), dimension(its:ite,kts:kte), intent(in) :: pwo, pwdo, p_liq_ice
     real(rkx), dimension(its:ite,kts:kte), intent(in) :: melting_layer
     real(rkx), dimension(its:ite,kts:kte), intent(inout) :: melting
+    ! Frozen fraction of the precipitation left after the melting
+    real(rkx), dimension(its:ite), intent(out) :: pfrz
     integer(ik4) :: i, k
-    real(rkx) :: dp
+    real(rkx) :: dp, total_pwo, total_melt
     real(rkx), dimension(its:ite) :: norm, total_pwo_solid_phase
     real(rkx), dimension(its:ite,kts:kte) :: pwo_solid_phase, pwo_eff
 
@@ -5778,6 +5790,23 @@ module mod_cu_grell
         end do
       end do
 
+      !-- the solid precipitation not melted reaches the ground frozen
+      do i = its,itf
+        pfrz(i) = 0.0_rkx
+        if ( ierr(i) /= 0 ) cycle
+        total_pwo = 0.0_rkx
+        total_melt = 0.0_rkx
+        do k = kts,ktf-1
+          dp = 100.0_rkx*(po_cup(i,k)-po_cup(i,k+1))
+          total_pwo = total_pwo + pwo_eff(i,k)*dp/egrav
+          total_melt = total_melt + melting(i,k)*dp/egrav
+        end do
+        if ( total_pwo > 0.0_rkx ) then
+          pfrz(i) = max(total_pwo_solid_phase(i)-total_melt,0.0_rkx)/total_pwo
+          pfrz(i) = min(pfrz(i),1.0_rkx)
+        end if
+      end do
+
       !-- check conservation of total solid phase precip
       !       norm(:)=0.
       !        do k=kts,ktf-1
@@ -5790,6 +5819,7 @@ module mod_cu_grell
     else
       !-- no melting allowed in this run
       melting(:,:) = 0.0_rkx
+      pfrz(:) = 0.0_rkx
     end if
   end  subroutine get_melting_profile
   !---meltglac-------------------------------------------------

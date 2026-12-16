@@ -20,7 +20,7 @@ module mod_lm_interface
   use mod_dynparam, only : ice1, ice1ga, ice2, ice2ga, ici1, ici2, ifatm, &
     iflak, ifshf, ifsrf, ifsts, ifsub, jce1, jce1ga, jce2, jce2ga, jci1, &
     jci2, kz, myid, ndpmax, nnsg, ntr, num_soil_layers
-  use mod_runparams, only : alarm_out_atm, alarm_out_srf, dtsrf, ichem, icup, &
+  use mod_runparams, only : alarm_out_atm, alarm_out_srf, dtsrf, ichem, &
     idcsst, iocncpl, ipptls, iqv, irceideal, iseaice, islab_ocean, iwavcpl, &
     lakemod, rcmtimer, rhmax, rhmin, rnsrf_for_day, rnsrf_for_lakfrq, &
     rnsrf_for_srffrq, rnsrf_for_subfrq, syncro_cpl, syncro_srf, xslabtime
@@ -78,7 +78,7 @@ module mod_lm_interface
   private
 
   ! Coupling variables
-  public :: lms
+  public :: lm, lms
 
   public :: dtbat
 
@@ -117,6 +117,8 @@ module mod_lm_interface
     call getmem(lms%rhoa,1,nnsg,jci1,jci2,ici1,ici2,'lm:rho')
     call getmem(lms%lncl,1,nnsg,jci1,jci2,ici1,ici2,'lm:lncl')
     call getmem(lms%prcp,1,nnsg,jci1,jci2,ici1,ici2,'lm:prcp')
+    call getmem(lm%prliq,jci1,jci2,ici1,ici2,'lm:prliq')
+    call getmem(lm%prsol,jci1,jci2,ici1,ici2,'lm:prsol')
     call getmem(lms%snwm,1,nnsg,jci1,jci2,ici1,ici2,'lm:snwm')
     call getmem(lms%trnof,1,nnsg,jci1,jci2,ici1,ici2,'lm:trnof')
     call getmem(lms%srnof,1,nnsg,jci1,jci2,ici1,ici2,'lm:srnof')
@@ -206,10 +208,10 @@ module mod_lm_interface
 
   subroutine init_surface_model
     use mod_atm_interface, only : albvl, albvs, aldifl, aldifs, aldirl, &
-      aldirs, atms, coszrs, cplmsk, drydepflx, emiss, flw, flwd, fsw, mddom, &
-      mdsub, pptc, pptnc, sabveg, sdelq, sdelt, sfracb2d, sfracs2d, sfracv2d, &
-      sfs, sinc, solis, solvl, solvld, solvs, solvsd, sptc, ssw2da, &
-      svegfrac2d, sxlai2d, totcf, wetdepflx, zpbl
+      aldirs, atms, coszrs, cplmsk, cvrain, cvsnow, drydepflx, emiss, flw, &
+      flwd, fsw, lsrain, mddom, mdsub, sabveg, sdelq, sdelt, sfracb2d, &
+      sfracs2d, sfracv2d, sfs, sinc, solis, solvl, solvld, solvs, solvsd, &
+      ssw2da, svegfrac2d, sxlai2d, totcf, wetdepflx, zpbl
 #if defined(CLM45) || defined(ECLM)
     use mod_atm_interface, only : sw_vol, tsoi
 #endif
@@ -301,14 +303,12 @@ module mod_lm_interface
     call assignpnt(sfs%t2m,lm%t2m)
     call assignpnt(sfs%dtrnof,lm%dtrnof)
     call assignpnt(zpbl,lm%hpbl)
-    call assignpnt(pptc,lm%cprate)
-    if ( any(icup == 5) ) then
-      call assignpnt(sptc,lm%csrate)
-    end if
+    call assignpnt(cvrain,lm%cvrain)
+    call assignpnt(cvsnow,lm%csrate)
+    call assignpnt(lsrain,lm%lsrain)
     call assignpnt(sfs%snownc,lm%snwrat)
     call assignpnt(sfs%grplnc,lm%grprat)
     call assignpnt(sfs%hailnc,lm%hairat)
-    call assignpnt(pptnc,lm%ncprate)
     call assignpnt(coszrs,lm%zencos)
     call assignpnt(fsw,lm%rswf)
     call assignpnt(flw,lm%rlwf)
@@ -399,6 +399,14 @@ module mod_lm_interface
 #ifndef CLM45
     real(rkx) :: wspd
 #endif
+    ! Liquid and solid precipitation reaching the ground over the surface
+    ! step, each as the precipitating schemes give it: the solid one is
+    ! the sum of all the frozen hydrometeors.
+    do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+      lm%prliq(j,i) = (lm%lsrain(j,i) + lm%cvrain(j,i)) * syncro_srf%rw
+      lm%prsol(j,i) = (lm%snwrat(j,i) + lm%grprat(j,i) + &
+                       lm%hairat(j,i) + lm%csrate(j,i)) * syncro_srf%rw
+    end do
 #ifdef CLM45
     if ( irceideal == 0 ) call runclm45(lm,lms)
 #else
@@ -407,8 +415,7 @@ module mod_lm_interface
     ! of the atmospheric forcing that BATS would set.
     do concurrent ( n = 1:nnsg, j = jci1:jci2, i = ici1:ici2 )
       if ( lm%ldmsk1(n,j,i) == 1 ) then
-        lms%prcp(n,j,i) = (lm%ncprate(j,i) + lm%cprate(j,i)) * &
-                          syncro_srf%rw
+        lms%prcp(n,j,i) = lm%prliq(j,i) + lm%prsol(j,i)
         lms%sfcp(n,j,i) = lm%sfps(j,i)
       end if
     end do
@@ -844,7 +851,7 @@ module mod_lm_interface
     integer(ik4), pointer, contiguous :: lm_ldmsk(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_totcf(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_qfx(:,:) => null( )
-    real(rkx), pointer, contiguous :: lm_cprate(:,:) => null( )
+    real(rkx), pointer, contiguous :: lm_cvrain(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_snwrat(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_csrate(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_grprat(:,:) => null( )
@@ -862,7 +869,7 @@ module mod_lm_interface
     real(rkx), pointer, contiguous :: lm_sfps(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_swdiralb(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_swdifalb(:,:) => null( )
-    real(rkx), pointer, contiguous :: lm_ncprate(:,:) => null( )
+    real(rkx), pointer, contiguous :: lm_lsrain(:,:) => null( )
     real(rkx), pointer, contiguous :: lm_wetdepflx(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lm_drydepflx(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lms_prcp(:,:,:) => null( )
@@ -897,7 +904,7 @@ module mod_lm_interface
     lm_ldmsk => lm%ldmsk
     lm_totcf => lm%totcf
     lm_qfx => lm%qfx
-    lm_cprate => lm%cprate
+    lm_cvrain => lm%cvrain
     lm_snwrat => lm%snwrat
     lm_csrate => lm%csrate
     lm_grprat => lm%grprat
@@ -915,7 +922,7 @@ module mod_lm_interface
     lm_sfps => lm%sfps
     lm_swdiralb => lm%swdiralb
     lm_swdifalb => lm%swdifalb
-    lm_ncprate => lm%ncprate
+    lm_lsrain => lm%lsrain
     lms_prcp => lms%prcp
     lms_sncv => lms%sncv
     lms_srnof => lms%srnof
@@ -980,21 +987,14 @@ module mod_lm_interface
         if ( associated(srf_prcv_out) ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
             srf_prcv_out(j,i) = srf_prcv_out(j,i) + &
-                                lm_cprate(j,i)*syncro_srf%rw
+              (lm_cvrain(j,i)+lm_csrate(j,i))*syncro_srf%rw
           end do
         end if
         if ( associated(srf_snow_out) ) then
-          if ( any(icup == 5) ) then
-            do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-              srf_snow_out(j,i) = srf_snow_out(j,i) + &
-                (lm_snwrat(j,i)+lm_csrate(j,i))*syncro_srf%rw
-            end do
-          else
-            do concurrent ( j = jci1:jci2, i = ici1:ici2 )
-              srf_snow_out(j,i) = srf_snow_out(j,i) + &
-                                  lm_snwrat(j,i)*syncro_srf%rw
-            end do
-          end if
+          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+            srf_snow_out(j,i) = srf_snow_out(j,i) + &
+              (lm_snwrat(j,i)+lm_csrate(j,i))*syncro_srf%rw
+          end do
         end if
         if ( associated(srf_grau_out) ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
@@ -1186,7 +1186,7 @@ module mod_lm_interface
         if ( associated(shf_pcprcv_out) ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
             shf_pcprcv_out(j,i) = shf_pcprcv_out(j,i) + &
-                                  lm_cprate(j,i)*syncro_srf%rw
+              (lm_cvrain(j,i)+lm_csrate(j,i))*syncro_srf%rw
           end do
         end if
         if ( associated(shf_twetb_out) ) then
@@ -1822,33 +1822,13 @@ module mod_lm_interface
 
     ! Reset accumulation from precip and cumulus
     !$acc kernels
-    lm_ncprate(:,:) = d_zero
+    lm_lsrain(:,:) = d_zero
+    lm_cvrain(:,:) = d_zero
+    lm_snwrat(:,:) = d_zero
+    lm_csrate(:,:) = d_zero
+    lm_grprat(:,:) = d_zero
+    lm_hairat(:,:) = d_zero
     !$acc end kernels
-    if ( associated(lm_cprate) ) then
-      !$acc kernels
-      lm_cprate(:,:) = d_zero
-      !$acc end kernels
-    end if
-    if ( associated(lm_snwrat) ) then
-      !$acc kernels
-      lm_snwrat(:,:) = d_zero
-      !$acc end kernels
-    end if
-    if ( associated(lm_csrate) ) then
-      !$acc kernels
-      lm_csrate(:,:) = d_zero
-      !$acc end kernels
-    end if
-    if ( associated(lm_grprat) ) then
-      !$acc kernels
-      lm_grprat(:,:) = d_zero
-      !$acc end kernels
-    end if
-    if ( associated(lm_hairat) ) then
-      !$acc kernels
-      lm_hairat(:,:) = d_zero
-      !$acc end kernels
-    end if
 
   end subroutine collect_output
 

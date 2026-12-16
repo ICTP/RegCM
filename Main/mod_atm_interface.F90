@@ -100,8 +100,9 @@ module mod_atm_interface
       icumtop => null( )
   integer(ik4), public, pointer, contiguous, dimension(:,:) :: ktrop => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: convpr => null( )
-  real(rkx), public, pointer, contiguous, dimension(:,:) :: pptc => null( )
-  real(rkx), public, pointer, contiguous, dimension(:,:) :: sptc => null( )
+  ! Liquid and solid convective precipitation rate at the ground
+  real(rkx), public, pointer, contiguous, dimension(:,:) :: cvrain => null( )
+  real(rkx), public, pointer, contiguous, dimension(:,:) :: cvsnow => null( )
   real(rkx), public, pointer, contiguous, dimension(:,:) :: prca => null( )
 
   ! Radiation
@@ -154,7 +155,8 @@ module mod_atm_interface
   real(rkx), pointer, contiguous,  public, dimension(:,:) :: sinc => null( )
 
   ! Precip
-  real(rkx), pointer, contiguous, public, dimension(:,:) :: pptnc => null( )
+  ! Liquid large scale precipitation rate at the ground
+  real(rkx), pointer, contiguous, public, dimension(:,:) :: lsrain => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:) :: prnca => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:) :: crrate => null( )
   real(rkx), pointer, contiguous, public, dimension(:,:) :: ncrrate => null( )
@@ -976,10 +978,8 @@ module mod_atm_interface
       call getmem(sfs%rainc,jci1,jci2,ici1,ici2,'surf:rainc')
       call getmem(sfs%rainnc,jci1,jci2,ici1,ici2,'surf:rainnc')
       call getmem(sfs%snownc,jci1,jci2,ici1,ici2,'surf:snownc')
-      if ( ipptls > 3 ) then
-        call getmem(sfs%grplnc,jci1,jci2,ici1,ici2,'surf:grplnc')
-        call getmem(sfs%hailnc,jci1,jci2,ici1,ici2,'surf:hailnc')
-      end if
+      call getmem(sfs%grplnc,jci1,jci2,ici1,ici2,'surf:grplnc')
+      call getmem(sfs%hailnc,jci1,jci2,ici1,ici2,'surf:hailnc')
       call getmem(sfs%tgbb,jci1,jci2,ici1,ici2,'surf:tgbb')
       call getmem(sfs%uvdrag,jci1,jci2,ici1,ici2,'surf:uvdrag')
       call getmem(sfs%zo,jci1,jci2,ici1,ici2,'surf:zo')
@@ -1133,10 +1133,8 @@ module mod_atm_interface
       call getmem(ktrop,jci1,jci2,ici1,ici2,'storage:ktrop')
       call getmem(coszrs,jci1,jci2,ici1,ici2,'storage:coszrs')
       call getmem(prca,jci1,jci2,ici1,ici2,'storage:prca')
-      call getmem(pptc,jci1,jci2,ici1,ici2,'storage:pptc')
-      if ( any(icup == 5) ) then
-        call getmem(sptc,jci1,jci2,ici1,ici2,'storage:sptc')
-      end if
+      call getmem(cvrain,jci1,jci2,ici1,ici2,'storage:cvrain')
+      call getmem(cvsnow,jci1,jci2,ici1,ici2,'storage:cvsnow')
       call getmem(icumbot,jci1,jci2,ici1,ici2,'storage:icumbot')
       call getmem(icumtop,jci1,jci2,ici1,ici2,'storage:icumtop')
 
@@ -1184,7 +1182,7 @@ module mod_atm_interface
         call getmem(cplmsk,jci1,jci2,ici1,ici2,'storage:cplmsk')
         cplmsk(:,:) = 0
       end if
-      call getmem(pptnc,jci1,jci2,ici1,ici2,'storage:pptnc')
+      call getmem(lsrain,jci1,jci2,ici1,ici2,'storage:lsrain')
       call getmem(prnca,jci1,jci2,ici1,ici2,'storage:prnca')
       call getmem(ptrop,jci1,jci2,ici1,ici2,'storage:ptrop')
       call getmem(cldfra,jci1,jci2,ici1,ici2,1,kz,'storage:cldfra')

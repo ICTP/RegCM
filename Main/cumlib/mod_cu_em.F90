@@ -40,7 +40,7 @@ module mod_cu_em
   use mod_runparams, only : elcrit_lnd_min, elcrit_lnd_max
   use mod_cu_common, only : cu_chiten, cu_cldfrc, cu_cldlwc, &
     cu_cloud_fraction, cu_cloud_water, cu_convpr, cu_kbot, cu_ktop, &
-    cu_prate, cu_qdetr, &
+    cu_prate, cu_rrate, cu_qdetr, &
     cu_qten, &
     cu_tten, cu_uten, cu_vten, cuscheme, total_precip_points
 #ifdef DEBUG
@@ -302,10 +302,12 @@ module mod_cu_em
           cu_cldlwc(j,i,k) = cldwat(n,kk)
         end do
 
-        ! Precipitation
+        ! Precipitation, all liquid: the scheme forms and evaporates it
+        ! with the latent heat of vaporization only.
         if ( pret(n) > dlowval ) then
           ! The order top/bottom for regcm is reversed.
           cu_prate(j,i) = cu_prate(j,i) + pret(n)
+          cu_rrate(j,i) = cu_rrate(j,i) + pret(n)
           total_precip_points = total_precip_points + 1
         end if
       end if

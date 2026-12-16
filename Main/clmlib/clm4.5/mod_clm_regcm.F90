@@ -200,7 +200,23 @@ module mod_clm_regcm
     type(rcm_time_interval) :: tdiff, triff
     type(rcm_time_and_date) :: nextt, nextr
     character(len=64) :: rdate
+    integer(ik4) :: i, j
+    real(rkx) :: ptot
 
+    ! The forcing of the standalone model has the total precipitation
+    ! only: its phase comes from the lowest level temperature.
+    do i = ici1, ici2
+      do j = jci1, jci2
+        ptot = (lm%cvrain(j,i) + lm%lsrain(j,i)) * syncro_srf%rw
+        if ( lm%tatm(j,i)-tfrz < tcrit ) then
+          lm%prliq(j,i) = d_zero
+          lm%prsol(j,i) = ptot
+        else
+          lm%prliq(j,i) = ptot
+          lm%prsol(j,i) = d_zero
+        end if
+      end do
+    end do
     call atmosphere_to_land(lm)
 
     ! Compute NEXT calday
@@ -431,7 +447,7 @@ module mod_clm_regcm
     type(lm_exchange), intent(inout) :: lm
     integer(ik4) :: begg, endg, i, j, n
     real(rkx) :: satq
-    real(rk8) :: lat
+    real(rk8) :: lat, ptot
 
     call get_proc_bounds(begg,endg)
 
@@ -445,11 +461,29 @@ module mod_clm_regcm
     call glb_c2l_gs(lndcomm,lm%thatm,clm_a2l%forc_th)
     call glb_c2l_gs(lndcomm,lm%sfps,clm_a2l%forc_psrf)
     call glb_c2l_gs(lndcomm,lm%dwrlwf,clm_a2l%forc_lwrad)
-    temps = (lm%cprate+lm%ncprate) * syncro_srf%rw
+    ! Liquid and solid precipitation as the atmospheric schemes give them
+    call glb_c2l_gs(lndcomm,lm%prliq,clm_a2l%forc_rain)
+    call glb_c2l_gs(lndcomm,lm%prsol,clm_a2l%forc_snow)
     if ( luse_cru ) then
+      ! The CRU total replaces the model one with the same liquid and solid
+      ! parts. Where the model has none, the phase is set by the lowest
+      ! level temperature.
+      temps = lm%prliq + lm%prsol
       call read_cru_pre(lm,temps)
+      call glb_c2l_gs(lndcomm,temps,clm_a2l%rainf)
+      do i = begg, endg
+        ptot = clm_a2l%forc_rain(i) + clm_a2l%forc_snow(i)
+        if ( ptot > 0.0_rk8 ) then
+          clm_a2l%forc_rain(i) = clm_a2l%forc_rain(i)*clm_a2l%rainf(i)/ptot
+          clm_a2l%forc_snow(i) = clm_a2l%forc_snow(i)*clm_a2l%rainf(i)/ptot
+        else if ( clm_a2l%forc_t(i)-tfrz < tcrit ) then
+          clm_a2l%forc_snow(i) = clm_a2l%rainf(i)
+        else
+          clm_a2l%forc_rain(i) = clm_a2l%rainf(i)
+        end if
+      end do
     end if
-    call glb_c2l_gs(lndcomm,temps,clm_a2l%rainf)
+    clm_a2l%rainf = clm_a2l%forc_rain + clm_a2l%forc_snow
 
     ! Band 1 is the visible, band 2 the near-infrared. CLM splits them at
     ! 0.7 micron. RRTMG gives them split at 0.625 micron (its band 24,
@@ -488,13 +522,6 @@ module mod_clm_regcm
       clm_a2l%forc_rh(i) = min(real(rhmax,rk8), clm_a2l%forc_rh(i))
       clm_a2l%forc_rh(i) = max(real(rhmin,rk8), clm_a2l%forc_rh(i))
       clm_a2l%forc_rh(i) = clm_a2l%forc_rh(i) * 100.0_rk8
-      if ( clm_a2l%forc_t(i)-tfrz < tcrit ) then
-        clm_a2l%forc_snow(i) = clm_a2l%rainf(i)
-        clm_a2l%forc_rain(i) = d_zero
-      else
-        clm_a2l%forc_snow(i) = d_zero
-        clm_a2l%forc_rain(i) = clm_a2l%rainf(i)
-      end if
     end do
     ! Specific humidity
     clm_a2l%forc_q = clm_a2l%forc_q/(1.0_rk8+clm_a2l%forc_q)

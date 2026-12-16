@@ -208,9 +208,9 @@ program scm_coupled
   use mod_regcm_types, only : ik4, ik8, micro_2_mod, mod_2_cum, mod_2_micro, &
     mod_2_pbl, mod_2_rad, pbl_2_mod, rad_2_mod, rk8, rkx
   use mod_cu_common, only : avg_ww, cu_cldfrc, cu_cldlwc, cu_kbot, cu_ktop, &
-    cu_prate, cu_qdetr, cu_qten, cu_raincc, cu_srate, cu_tten, cu_uten, &
-    cu_vten, cuscheme, init_mod_cumulus, total_precip_points, cu_adetr, &
-    cu_mfcon, cu_cfero, cu_qdetrl
+    cu_prate, cu_qdetr, cu_qten, cu_raincc, cu_rrate, cu_srate, cu_tten, &
+    cu_uten, cu_vten, cuscheme, init_mod_cumulus, total_precip_points, &
+    cu_adetr, cu_mfcon, cu_cfero, cu_qdetrl
   use mod_cu_tiedtke, only : allocate_mod_cu_tiedtke, tiedtkedrv, &
                              pmean, ktype, pmfu
   use mod_cu_kf, only : allocate_mod_cu_kf, kfdrv, kf_lutab
@@ -661,8 +661,6 @@ program scm_coupled
       call kf_lutab
   end select
   ! arrays of Tiedtke the column code uses: they stay zero for the others
-  if ( .not. associated(cu_srate) ) &
-    call getmem(cu_srate,jci1,jci2,ici1,ici2,'scm:srate')
   if ( .not. associated(cu_uten) ) then
     call getmem(cu_uten,jce1gb,jce2gb,ice1gb,ice2gb,1,kz,'scm:uten')
     call getmem(cu_vten,jce1gb,jce2gb,ice1gb,ice2gb,1,kz,'scm:vten')
@@ -1212,6 +1210,7 @@ program scm_coupled
       avg_ww(:,1,:) = -omls/(m2c%rhoas(:,1,:)*egrav)
     end if
     cu_prate(:,:) = d_zero
+    cu_rrate(:,:) = d_zero
     cu_srate(:,:) = d_zero
     cu_ktop(:,:) = 0
     cu_kbot(:,:) = 0
@@ -1743,7 +1742,7 @@ program scm_coupled
     call getmem(mc2mo%tten,1,ncol,1,1,1,nk,'scm:ctten')
     call getmem(mc2mo%qxten,1,ncol,1,1,1,nk,1,nqx,'scm:cqxten')
     call getmem(mc2mo%rainnc,1,ncol,1,1,'scm:crainnc')
-    call getmem(mc2mo%lsmrnc,1,ncol,1,1,'scm:clsmrnc')
+    call getmem(mc2mo%lsrain,1,ncol,1,1,'scm:clsrain')
     call getmem(mc2mo%snownc,1,ncol,1,1,'scm:csnownc')
     call getmem(mc2mo%grplnc,1,ncol,1,1,'scm:cgrplnc')
     call getmem(mc2mo%hailnc,1,ncol,1,1,'scm:chailnc')
@@ -1854,7 +1853,7 @@ program scm_coupled
         end if
       end do
       mc2mo%rainnc(j,1) = d_zero
-      mc2mo%lsmrnc(j,1) = d_zero
+      mc2mo%lsrain(j,1) = d_zero
       mc2mo%snownc(j,1) = d_zero
       mc2mo%grplnc(j,1) = d_zero
       mc2mo%hailnc(j,1) = d_zero

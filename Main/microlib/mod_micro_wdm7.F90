@@ -192,6 +192,8 @@ module mod_micro_wdm7
   real(rkx), dimension(:), pointer, contiguous :: ptfac
   real(rkx), dimension(:), pointer, contiguous :: rain
   real(rkx), dimension(:), pointer, contiguous :: snow
+  ! Liquid part of rain at the ground
+  real(rkx), dimension(:), pointer, contiguous :: rainl
   real(rkx), dimension(:), pointer, contiguous :: grpl
   real(rkx), dimension(:), pointer, contiguous :: hail
   real(rkx), dimension(:), pointer, contiguous :: qcm
@@ -217,6 +219,7 @@ module mod_micro_wdm7
     call getmem(ptfac,is,ie,'wdm7::ptfac')
     call getmem(rain,is,ie,'wdm7::rain')
     call getmem(snow,is,ie,'wdm7::snow')
+    call getmem(rainl,is,ie,'wdm7::rainl')
     call getmem(grpl,is,ie,'wdm7::grpl')
     call getmem(hail,is,ie,'wdm7::hail')
     call getmem(qcm,is,ie,'wdm7::qcm')
@@ -429,14 +432,14 @@ module mod_micro_wdm7
 
     do concurrent ( j = jci1:jci2, i = ici1:ici2 )
       n = (i-ici1)*(jci2-jci1+1)+(j-jci1+1)
-      ! rain is the total surface precipitation, the others are parts
+      ! rain is the total surface precipitation, the others its parts
       totp = rain(n)
       mc2mo%rainnc(j,i) = mc2mo%rainnc(j,i) + totp*rdt*dtsec
       mc2mo%snownc(j,i) = mc2mo%snownc(j,i) + snow(n)*rdt
       mc2mo%grplnc(j,i) = mc2mo%grplnc(j,i) + grpl(n)*rdt
       mc2mo%hailnc(j,i) = mc2mo%hailnc(j,i) + hail(n)*rdt
       mc2mo%trrate(j,i) = totp*rdt
-      mc2mo%lsmrnc(j,i) = mc2mo%lsmrnc(j,i) + mc2mo%trrate(j,i)
+      mc2mo%lsrain(j,i) = mc2mo%lsrain(j,i) + rainl(n)*rdt
     end do
 
 !    do n = is, ie
@@ -560,6 +563,7 @@ module mod_micro_wdm7
     !
     do concurrent ( i = ims:ime )
       rain(i) = 0.0_rkx
+      rainl(i) = 0.0_rkx
       snow(i) = 0.0_rkx
       grpl(i) = 0.0_rkx
       hail(i) = 0.0_rkx
@@ -923,6 +927,10 @@ module mod_micro_wdm7
         fallsum_qh = fall(i,1,4)
         if ( fallsum > 0.0_rkx ) then
           rain(i) = fallsum*delz(i,1)/denr*dtcld*1000.0_rkx + rain(i)
+        end if
+        if ( fall(i,1,1) > 0.0_rkx ) then
+          rainl(i) = fall(i,1,1)*delz(i,1)/denr*dtcld*1000.0_rkx + &
+                     rainl(i)
         end if
         if ( fallsum_qsi > 0.0_rkx ) then
           snow(i) = fallsum_qsi*delz(i,1)/denr*dtcld*1000.0_rkx + snow(i)

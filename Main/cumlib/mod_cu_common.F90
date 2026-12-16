@@ -37,6 +37,8 @@ module mod_cu_common
   real(rkx), pointer, contiguous, public, dimension(:,:,:,:) :: cu_chiten
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: avg_ww
   real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_prate
+  ! Liquid and solid parts of cu_prate as they reach the ground
+  real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_rrate
   real(rkx), pointer, contiguous, public, dimension(:,:) :: cu_srate
   real(rkx), pointer, contiguous, public, dimension(:,:,:) :: cu_qdetr
   ! liquid part of cu_qdetr (Tiedtke, Kain-Fritsch, Grell)
@@ -88,9 +90,8 @@ module mod_cu_common
     call getmem(cu_cldfrc,jci1,jci2,ici1,ici2,1,kz,'cumulus:cldfrc')
     call getmem(cu_cldlwc,jci1,jci2,ici1,ici2,1,kz,'cumulus:cldlwc')
     call getmem(cu_prate,jci1,jci2,ici1,ici2,'cumulus:prate')
-    if ( any(icup == 5) ) then
-      call getmem(cu_srate,jci1,jci2,ici1,ici2,'cumulus:srate')
-    end if
+    call getmem(cu_rrate,jci1,jci2,ici1,ici2,'cumulus:rrate')
+    call getmem(cu_srate,jci1,jci2,ici1,ici2,'cumulus:srate')
     call getmem(cu_ktop,jci1,jci2,ici1,ici2,'cumulus:ktop')
     call getmem(cu_kbot,jci1,jci2,ici1,ici2,'cumulus:kbot')
     if ( ichem == 1 ) then
