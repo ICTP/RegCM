@@ -25,7 +25,7 @@ module mod_cmip7_cnrm
   use mod_memutil, only : getmem
   use mod_kdinterp, only : h_interpolator_create
   use mod_cmip7_helper, only : cmip7_2d_var, cmip7_3d_var, cmip7_error, &
-    cmip7_check_record, cmip7_fxpath, cmip7_path
+    cmip7_check_record, cmip7_column_to_plev, cmip7_fxpath, cmip7_path
   use netcdf
 
   implicit none
@@ -44,19 +44,8 @@ module mod_cmip7_cnrm
   integer(ik4), parameter :: cnrm_ghg_first_year = 1950
   integer(ik4), parameter :: cnrm_last_year = 2021
 
-  ! Pressure levels (Pa) of the greenhouse gases written for the model
-  real(rkx), parameter, dimension(40) :: cnrm_ghg_plev = [ &
-    100000.0_rkx, 97500.0_rkx, 95000.0_rkx, 92500.0_rkx, 90000.0_rkx, &
-     87500.0_rkx, 85000.0_rkx, 82500.0_rkx, 80000.0_rkx, 77500.0_rkx, &
-     75000.0_rkx, 70000.0_rkx, 65000.0_rkx, 60000.0_rkx, 55000.0_rkx, &
-     50000.0_rkx, 45000.0_rkx, 40000.0_rkx, 35000.0_rkx, 30000.0_rkx, &
-     25000.0_rkx, 22500.0_rkx, 20000.0_rkx, 17500.0_rkx, 15000.0_rkx, &
-     12500.0_rkx, 10000.0_rkx,  7000.0_rkx,  5000.0_rkx,  3000.0_rkx, &
-      2000.0_rkx,  1000.0_rkx,   700.0_rkx,   500.0_rkx,   300.0_rkx, &
-       200.0_rkx,   100.0_rkx,    50.0_rkx,    20.0_rkx,    10.0_rkx ]
-
   public :: read_3d_cnrm, read_2d_cnrm, read_fx_cnrm, read_sst_cnrm
-  public :: cnrm_ghg_plev, ghg_file_cnrm, read_ghg_cnrm
+  public :: ghg_file_cnrm, read_ghg_cnrm
 
   contains
 
@@ -547,12 +536,12 @@ module mod_cmip7_cnrm
       type(cmip7_3d_var), intent(inout) :: v
       real(rkx), dimension(:), intent(in) :: plev
       character(len=1024) :: filename
-      integer(ik4) :: istatus, idimid, ivps, irec, i, j, k, kk, l, nl
+      integer(ik4) :: istatus, idimid, ivps, irec, i, j, k, kk, nl
       integer(ik4), dimension(4) :: istart, icount
       real(rkx), allocatable, dimension(:,:,:) :: raw
       real(rkx), allocatable, dimension(:,:) :: ps
       real(rkx), allocatable, dimension(:) :: lp, cv
-      real(rkx) :: scl, lpt, w
+      real(rkx) :: scl
 
       filename = ghg_file_cnrm(v%vname,year)
       if ( v%ncid /= -1 .and. filename /= v%filename ) then
@@ -617,21 +606,7 @@ module mod_cmip7_cnrm
             lp(k) = log(v%vcoord%ak(kk) + v%vcoord%bk(kk)*ps(i,j))
             cv(k) = raw(i,j,kk) * scl
           end do
-          do l = 1, v%nk
-            lpt = log(plev(l))
-            if ( lpt <= lp(1) ) then
-              v%var(i,j,l) = cv(1)
-            else if ( lpt >= lp(nl) ) then
-              v%var(i,j,l) = cv(nl)
-            else
-              k = 1
-              do while ( lp(k+1) < lpt )
-                k = k + 1
-              end do
-              w = (lpt-lp(k))/(lp(k+1)-lp(k))
-              v%var(i,j,l) = cv(k) + w*(cv(k+1)-cv(k))
-            end if
-          end do
+          call cmip7_column_to_plev(lp,cv,plev,v%var(i,j,:))
         end do
       end do
       deallocate(raw, ps, lp, cv)

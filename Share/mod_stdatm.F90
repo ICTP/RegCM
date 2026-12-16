@@ -247,6 +247,7 @@ module mod_stdatm
   end interface stdatm_val
 
   public :: stdplevf, stdplevh, stdhlevh, stdhlevf, stdatm_val
+  public :: stdatm_prs_at_hgt
 
 !-------------------------------------------------------------------------------
 !
@@ -398,6 +399,55 @@ module mod_stdatm
                                   wtl1*(vs1*wts1+vs2*wts2)
        end if
      end function stdatm_val_seasonal_r8
+
+     !
+     ! Pressure (hPa) at the height zkm (km above sea level), from the
+     ! atmospheres blended as in stdatm_val (the logarithm of pressure
+     ! with the weights of latitude and season). Each atmosphere is
+     ! linear in the logarithm of pressure between the table heights,
+     ! extrapolated with the first layer below 0 km and with the last
+     ! layer above 50 km.
+     !
+     pure real(rk8) function stdatm_prs_at_hgt(jday,dayspy,lat,zkm)
+!$acc routine seq
+       implicit none
+       real(rk8), intent(in) :: jday, dayspy, lat, zkm
+       real(rk8) :: wtl1, wtl2, wts1, wts2, lpmid, lp
+       wts1 = winter_wgt(jday,dayspy,lat)
+       wts2 = 1.0_rk8-wts1
+       lpmid = wts1*zone_logp(zkm,imidlatwinter) + &
+               wts2*zone_logp(zkm,imidlatsummer)
+       if ( abs(lat) >= 45.0_rk8 ) then
+         wtl1 = ((90.0_rk8-abs(lat))/45.0_rk8)**3
+         wtl2 = 1.0_rk8-wtl1
+         lp = wts1*zone_logp(zkm,ipolarwinter) + &
+              wts2*zone_logp(zkm,ipolarsummer)
+       else
+         wtl1 = (abs(lat)/45.0_rk8)**2
+         wtl2 = 1.0_rk8-wtl1
+         lp = zone_logp(zkm,itropical)
+       end if
+       stdatm_prs_at_hgt = exp(wtl2*lp + wtl1*lpmid)
+     end function stdatm_prs_at_hgt
+
+     pure real(rk8) function zone_logp(zkm,izone)
+!$acc routine seq
+       implicit none
+       real(rk8), intent(in) :: zkm
+       integer(ik4), intent(in) :: izone
+       integer(ik4) :: k
+       real(rk8) :: w
+       k = 1
+       do while ( k < n_atmlevls-1 )
+         if ( zkm < stdatm(istdatm_hgtkm,k+1,izone) ) exit
+         k = k + 1
+       end do
+       w = (zkm-stdatm(istdatm_hgtkm,k,izone)) / &
+           (stdatm(istdatm_hgtkm,k+1,izone)-stdatm(istdatm_hgtkm,k,izone))
+       zone_logp = log(stdatm(istdatm_prsmb,k,izone)) + &
+         w*(log(stdatm(istdatm_prsmb,k+1,izone)) - &
+            log(stdatm(istdatm_prsmb,k,izone)))
+     end function zone_logp
 
      !
      ! Weight of the winter profile: 1 at the start of December and 0 at

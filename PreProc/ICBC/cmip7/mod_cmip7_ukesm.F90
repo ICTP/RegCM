@@ -25,7 +25,8 @@ module mod_cmip7_ukesm
   use mod_memutil, only : getmem
   use mod_kdinterp, only : h_interpolator_create
   use mod_cmip7_helper, only : cmip7_2d_var, cmip7_3d_var, cmip7_error, &
-    cmip7_check_record, cmip7_fxpath, cmip7_path
+    cmip7_check_record, cmip7_column_to_plev, cmip7_fxpath, cmip7_path
+  use mod_stdatm, only : stdatm_prs_at_hgt
   use netcdf
 
   implicit none
@@ -43,10 +44,21 @@ module mod_cmip7_ukesm
   ! grid: ua half a cell west and va half a cell south of the mass points
   ! (one more latitude, pole to pole); both are averaged to the mass
   ! points when read.
+  ! The monthly CO2 and CH4 are in files of one year from 1949, on the
+  ! model levels: without pressure in the files, the pressure of the
+  ! height of the levels is the one of the standard atmospheres of the
+  ! latitude and the month.
   character(len=*), parameter :: ukesm_version = 'v20261022'
   character(len=*), parameter :: ukesm_fx_version = 'v20261002'
+  character(len=*), parameter :: ukesm_co2_version = 'v20261010'
+  integer(ik4), parameter :: ukesm_ghg_first_year = 1949
+
+  ! Logarithm of the pressure of the levels for the month lpmonth
+  integer(ik4) :: lpmonth = -1
+  real(rkx), allocatable, dimension(:,:,:) :: lplev
 
   public :: read_3d_ukesm, read_2d_ukesm, read_fx_ukesm, read_sst_ukesm
+  public :: ghg_file_ukesm, read_ghg_ukesm
 
   contains
 
@@ -498,6 +510,131 @@ module mod_cmip7_ukesm
         v%var = v%var + 273.15_rkx
       end where
     end subroutine read_sst_ukesm
+
+    !
+    ! File of the monthly gas (co2, ch4) of the year, blank before the
+    ! first year of the data.
+    !
+    character(len=1024) function ghg_file_ukesm(gas,year) result(filename)
+      implicit none
+      character(len=*), intent(in) :: gas
+      integer(ik4), intent(in) :: year
+      filename = ' '
+      if ( year < ukesm_ghg_first_year ) return
+      if ( gas == 'co2' ) then
+        write(filename,'(a,i0.4,a,i0.4,a)') &
+          trim(cmip7_path(year,'mon',ukesm_co2_version,gas)), &
+          year, '01-', year, '12.nc'
+      else
+        write(filename,'(a,i0.4,a,i0.4,a)') &
+          trim(cmip7_path(year,'mon',ukesm_version,gas)), &
+          year, '01-', year, '12.nc'
+      end if
+    end function ghg_file_ukesm
+    !
+    ! Monthly gas (co2, ch4 in v%vname) of the GCM grid on the pressure
+    ! levels plev (Pa), from the mole fraction on the hybrid height
+    ! levels z = a + b * orog: the pressure of the height in the standard
+    ! atmospheres of the latitude in the middle of the month, the values
+    ! linear in the logarithm of pressure, constant above the top and
+    ! below the lowest level of each column. The result is in ppm for CO2
+    ! and in ppb for CH4.
+    !
+    subroutine read_ghg_ukesm(year,month,v,plev)
+      implicit none
+      integer(ik4), intent(in) :: year, month
+      type(cmip7_3d_var), intent(inout) :: v
+      real(rkx), dimension(:), intent(in) :: plev
+      character(len=1024) :: filename
+      integer(ik4) :: istatus, idimid, ivarid, i, j, k, nl
+      integer(ik4), dimension(4) :: istart, icount
+      real(rkx), allocatable, dimension(:,:,:) :: raw
+      real(rkx), allocatable, dimension(:) :: lp, cv
+      real(rk8) :: jday, zkm
+      real(rkx) :: scl
+
+      filename = ghg_file_ukesm(v%vname,year)
+      if ( v%ncid /= -1 .and. filename /= v%filename ) then
+        istatus = nf90_close(v%ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error close file '//trim(v%filename)//'.')
+        v%ncid = -1
+      end if
+      if ( v%ncid == -1 ) then
+        v%filename = filename
+        istatus = nf90_open(trim(v%filename),nf90_nowrite,v%ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error opening file '//trim(v%filename)//'.')
+        istatus = nf90_inq_varid(v%ncid,v%vname,v%ivar)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error find '//trim(v%vname)//' in '//trim(v%filename)//'.')
+        istatus = nf90_inq_dimid(v%ncid,'time',idimid)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error find time dim')
+        istatus = nf90_inquire_dimension(v%ncid,idimid,len=v%nrec)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error inquire time dim')
+        if ( .not. associated(v%hcoord) ) then
+          allocate(v%hcoord)
+          call read_hcoord_ukesm(v%ncid,v%hcoord%lon1d,v%hcoord%lat1d)
+          v%ni = size(v%hcoord%lon1d)
+          v%nj = size(v%hcoord%lat1d)
+          allocate(v%vcoord)
+          call read_vcoord_ukesm(v%ncid,v%vcoord%ak,v%vcoord%bk)
+          call getmem(v%vcoord%topo,1,v%ni,1,v%nj, &
+                      'cmip7_ukesm:orog_'//trim(v%vname))
+          istatus = nf90_inq_varid(v%ncid,'orog',ivarid)
+          call cmip7_error(istatus,__FILE__,__LINE__, &
+            'Error find orog in '//trim(v%filename)//'.')
+          istatus = nf90_get_var(v%ncid,ivarid,v%vcoord%topo)
+          call cmip7_error(istatus,__FILE__,__LINE__, &
+            'Error read orog from '//trim(v%filename)//'.')
+          v%nk = size(plev)
+          call getmem(v%var,1,v%ni,1,v%nj,1,v%nk, &
+                      'cmip7_ukesm:'//trim(v%vname))
+        end if
+      end if
+      call cmip7_check_record(month,v%nrec,v%filename)
+      nl = size(v%vcoord%ak)
+      ! Pressure of the levels, the same for all the gases of the month
+      if ( month /= lpmonth ) then
+        if ( .not. allocated(lplev) ) then
+          allocate(lplev(v%ni,v%nj,nl))
+        end if
+        jday = 30.0_rk8*real(month-1,rk8) + 15.0_rk8
+        do k = 1, nl
+          do j = 1, v%nj
+            do i = 1, v%ni
+              zkm = (v%vcoord%ak(k)+v%vcoord%bk(k)*v%vcoord%topo(i,j)) * &
+                    0.001_rk8
+              lplev(i,j,k) = real(log(100.0_rk8*stdatm_prs_at_hgt(jday, &
+                360.0_rk8,real(v%hcoord%lat1d(j),rk8),zkm)),rkx)
+            end do
+          end do
+        end do
+        lpmonth = month
+      end if
+      allocate(raw(v%ni,v%nj,nl), lp(nl), cv(nl))
+      istart = [ 1, 1, 1, month ]
+      icount = [ v%ni, v%nj, nl, 1 ]
+      istatus = nf90_get_var(v%ncid,v%ivar,raw,istart,icount)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error read '//trim(v%vname)//' from '//trim(v%filename)//'.')
+      if ( v%vname == 'co2' ) then
+        scl = 1.0e6_rkx
+      else
+        scl = 1.0e9_rkx
+      end if
+      do j = 1, v%nj
+        do i = 1, v%ni
+          ! Column from the lowest to the highest pressure
+          do k = 1, nl
+            lp(k) = lplev(i,j,nl-k+1)
+            cv(k) = raw(i,j,nl-k+1) * scl
+          end do
+          call cmip7_column_to_plev(lp,cv,plev,v%var(i,j,:))
+        end do
+      end do
+      deallocate(raw, lp, cv)
+    end subroutine read_ghg_ukesm
 
 end module mod_cmip7_ukesm
 

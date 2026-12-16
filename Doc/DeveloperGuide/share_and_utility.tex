@@ -6445,10 +6445,13 @@ MOLOCH and a subgrid, and reads them back with the three forms of
 summer and winter. Each gives at 31 heights from 0 to 50~km (1~km steps to
 25~km, then 5~km) the pressure (hPa), temperature (K), air density, water
 vapour and ozone densities (g\,m$^{-3}$). The function \code{stdatm\_val}
-blends them into a profile for any latitude, day of the year and pressure.
-RRTMG uses it for the temperature, water vapour and ozone of the layers
-above the model top, and \code{terrain} for the temperature of a reference
-column at the centre of the domain.
+blends them into a profile for any latitude, day of the year and pressure,
+and \code{stdatm\_prs\_at\_hgt} gives the pressure of a height in the same
+blend. RRTMG uses \code{stdatm\_val} for the temperature, water vapour and
+ozone of the layers above the model top, and \code{terrain} for the
+temperature of a reference column at the centre of the domain;
+\code{icbc} uses \code{stdatm\_prs\_at\_hgt} for the pressure of the
+hybrid height levels of the UKESM1-3-LL greenhouse gases.
 
 \subsection{Dependencies}
 
@@ -6472,6 +6475,9 @@ mod_stdatm
     (single or double precision). \\
   \code{stdatm\_val(lat, p, ival)} &
     The same with equal weights of winter and summer. \\
+  \code{stdatm\_prs\_at\_hgt(jday, dayspy, lat, zkm)} &
+    Pressure (hPa) at the height \code{zkm} (km above sea level), double
+    precision. \\
   \code{istdatm\_hgtkm}, \code{\_prsmb}, \code{\_tempk}, \code{\_airdn},
   \code{\_qdens}, \code{\_ozone} &
     The quantities: height (km), pressure (hPa), temperature (K), air,
@@ -6498,6 +6504,10 @@ mod_stdatm
         latter; above 45° the mid-latitude and the subarctic ones with
         weight $((90-|\varphi|)/45)^3$ for the former. The profile is
         continuous at 45°.
+  \item \textbf{Pressure at height.} In each profile $\ln p$ is linear in
+        height between the table heights, extrapolated with the first
+        layer below 0~km and with the last layer above 50~km; the profiles
+        are blended in $\ln p$ with the weights of season and latitude.
 \end{itemize}
 
 \subsection{Design Notes}
@@ -6506,7 +6516,10 @@ mod_stdatm
 continuity at 45°, opposite seasons in the two hemispheres, the density
 against $p/(R_dT)$ (within 10\,\%: the interpolation linear in $\ln p$
 between levels 5~km apart overestimates it by up to 9\,\%), and the
-decrease of water vapour with height up to 300~hPa.
+decrease of water vapour with height up to 300~hPa. For the pressure at
+height it checks the tropical table pressures at 0, 10 and 50~km and
+between two levels, the decrease with height from $-1$ to 84~km, the
+continuity at 45° and the seasons.
 
 %==============================================================================
 \section{Wavelet Denoising --- \texttt{mod\_wavelet.F90}}

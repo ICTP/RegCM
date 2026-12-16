@@ -72,9 +72,22 @@ module mod_cmip7_helper
     type(cmip7_vertical_coordinate), pointer :: vcoord => null( )
   end type cmip7_3d_var
 
+  ! Pressure levels (Pa) of the greenhouse gases written for the model
+  ! from the data on the GCM model levels
+  real(rkx), parameter, dimension(40) :: cmip7_ghg_plev = [ &
+    100000.0_rkx, 97500.0_rkx, 95000.0_rkx, 92500.0_rkx, 90000.0_rkx, &
+     87500.0_rkx, 85000.0_rkx, 82500.0_rkx, 80000.0_rkx, 77500.0_rkx, &
+     75000.0_rkx, 70000.0_rkx, 65000.0_rkx, 60000.0_rkx, 55000.0_rkx, &
+     50000.0_rkx, 45000.0_rkx, 40000.0_rkx, 35000.0_rkx, 30000.0_rkx, &
+     25000.0_rkx, 22500.0_rkx, 20000.0_rkx, 17500.0_rkx, 15000.0_rkx, &
+     12500.0_rkx, 10000.0_rkx,  7000.0_rkx,  5000.0_rkx,  3000.0_rkx, &
+      2000.0_rkx,  1000.0_rkx,   700.0_rkx,   500.0_rkx,   300.0_rkx, &
+       200.0_rkx,   100.0_rkx,    50.0_rkx,    20.0_rkx,    10.0_rkx ]
+
   public :: cmip7_2d_var, cmip7_3d_var
   public :: cmip7_fxpath, cmip7_path
   public :: cmip7_error, cmip7_check_record
+  public :: cmip7_ghg_plev, cmip7_column_to_plev
 
   contains
 
@@ -183,6 +196,10 @@ module mod_cmip7_helper
             if ( var == 'tos' ) then
               vlabel = 'tavg-u-hxy-sea'
               grid = cmip7_ocn_grid_label
+            else if ( var == 'co2' .or. var == 'ch4' ) then
+              ! Monthly greenhouse gases on the model levels
+              vlabel = 'tavg-al-hxy-u'
+              grid = cmip7_atmo_grid_label
             else if ( var == 'ps' ) then
               vlabel = 'tpt-u-hxy-u'
               grid = cmip7_atmo_grid_label
@@ -297,6 +314,35 @@ module mod_cmip7_helper
         call die('cmip7','Date not in the file '//trim(filename),1)
       end if
     end subroutine cmip7_check_record
+
+    !
+    ! Values cv of a column at the logarithms of pressure lp (increasing)
+    ! to the pressures plev: linear in the logarithm of pressure, constant
+    ! above the top and below the lowest level.
+    !
+    pure subroutine cmip7_column_to_plev(lp,cv,plev,val)
+      implicit none
+      real(rkx), dimension(:), intent(in) :: lp, cv, plev
+      real(rkx), dimension(:), intent(out) :: val
+      integer(ik4) :: k, l, nl
+      real(rkx) :: lpt, w
+      nl = size(lp)
+      do l = 1, size(plev)
+        lpt = log(plev(l))
+        if ( lpt <= lp(1) ) then
+          val(l) = cv(1)
+        else if ( lpt >= lp(nl) ) then
+          val(l) = cv(nl)
+        else
+          k = 1
+          do while ( lp(k+1) < lpt )
+            k = k + 1
+          end do
+          w = (lpt-lp(k))/(lp(k+1)-lp(k))
+          val(l) = cv(k) + w*(cv(k+1)-cv(k))
+        end if
+      end do
+    end subroutine cmip7_column_to_plev
 
 end module mod_cmip7_helper
 

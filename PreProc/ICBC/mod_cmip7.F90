@@ -17,7 +17,8 @@ module mod_cmip7
 
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rkx
-  use mod_cmip7_helper, only : cmip7_2d_var, cmip7_3d_var, cmip7_error
+  use mod_cmip7_helper, only : cmip7_2d_var, cmip7_3d_var, cmip7_error, &
+    cmip7_ghg_plev
   use mod_message, only : die
   use mod_date, only : gregorian, noleap, y360, rcm_time_and_date, &
     split_idate, tochar, yeardayfrac, assignment(=), operator(+), &
@@ -45,9 +46,10 @@ module mod_cmip7
     read_fx_ecea, read_co2_ecea
   use mod_cmip7_cccma, only : co2_file_cccma, read_2d_cccma, read_3d_cccma, &
     read_fx_cccma, read_co2_cccma
-  use mod_cmip7_cnrm, only : cnrm_ghg_plev, ghg_file_cnrm, read_2d_cnrm, &
-    read_3d_cnrm, read_fx_cnrm, read_ghg_cnrm
-  use mod_cmip7_ukesm, only : read_2d_ukesm, read_3d_ukesm, read_fx_ukesm
+  use mod_cmip7_cnrm, only : ghg_file_cnrm, read_2d_cnrm, read_3d_cnrm, &
+    read_fx_cnrm, read_ghg_cnrm
+  use mod_cmip7_ukesm, only : ghg_file_ukesm, read_2d_ukesm, read_3d_ukesm, &
+    read_fx_ukesm, read_ghg_ukesm
 
   implicit none
 
@@ -641,6 +643,8 @@ module mod_cmip7
     !   CanESM5-1          CO2 on 19 pressure levels     (jx,iy,plev,time)
     !   CNRM-ESM2-1e       CO2, CH4, N2O on the model levels, written on
     !                      40 pressure levels            (jx,iy,plev,time)
+    !   UKESM1-3-LL        CO2, CH4 on the model levels, written on 40
+    !                      pressure levels               (jx,iy,plev,time)
     ! The horizontal fields are interpolated on the model cross points.
     ! A gas without the data of all the months is not written, and the
     ! model takes it from the scenario.
@@ -657,6 +661,7 @@ module mod_cmip7
       type(cmip7_3d_var), dimension(mxgas) :: gv
       integer(ik4) :: ngas, ig, ig1, nmon, n, y, m, y1, m1, y2, m2, d, h, nk
       integer(ik4) :: istatus, ncid, idtim, idlev, idjx, idiy, ivdat, ivlev
+      integer(ik4) :: ivlat, ivlon
       logical :: lgrid, lexist
       real(rkx), dimension(1) :: val
       real(rkx), pointer, contiguous, dimension(:,:,:) :: gh => null( )
@@ -678,6 +683,10 @@ module mod_cmip7
           glong(2) = 'Mole fraction of methane in air'
           gname(3) = 'n2o'
           glong(3) = 'Mole fraction of nitrous oxide in air'
+        case ( 'UKESM1-3-LL' )
+          ngas = 2
+          gname(2) = 'ch4'
+          glong(2) = 'Mole fraction of methane in air'
         case default
           write (stdout,*) 'No GCM greenhouse gases for ', trim(cmip7_model)
           return
@@ -717,7 +726,7 @@ module mod_cmip7
         if ( cmip7_model == 'CanESM5-1' ) then
           plev = gv(ig1)%vcoord%plev
         else
-          plev = cnrm_ghg_plev
+          plev = cmip7_ghg_plev
         end if
         nk = size(plev)
         call h_interpolator_create(hint,gv(ig1)%hcoord%lat1d, &
@@ -736,11 +745,29 @@ module mod_cmip7
       call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
       istatus = nf90_put_att(ncid,ivdat,'units','yyyymm')
       call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
+      ! Coordinates of the model cross points, for the gridded gases and
+      ! to place the file on a map
+      istatus = nf90_def_dim(ncid,'jx',jx,idjx)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error define jx dim')
+      istatus = nf90_def_dim(ncid,'iy',iy,idiy)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error define iy dim')
+      istatus = nf90_def_var(ncid,'xlat',nf90_float,[idjx,idiy],ivlat)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error define xlat var')
+      istatus = nf90_put_att(ncid,ivlat,'long_name','Latitude')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
+      istatus = nf90_put_att(ncid,ivlat,'standard_name','latitude')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
+      istatus = nf90_put_att(ncid,ivlat,'units','degrees_north')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
+      istatus = nf90_def_var(ncid,'xlon',nf90_float,[idjx,idiy],ivlon)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error define xlon var')
+      istatus = nf90_put_att(ncid,ivlon,'long_name','Longitude')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
+      istatus = nf90_put_att(ncid,ivlon,'standard_name','longitude')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
+      istatus = nf90_put_att(ncid,ivlon,'units','degrees_east')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
       if ( lgrid ) then
-        istatus = nf90_def_dim(ncid,'jx',jx,idjx)
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error define jx dim')
-        istatus = nf90_def_dim(ncid,'iy',iy,idiy)
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error define iy dim')
         istatus = nf90_def_dim(ncid,'plev',nk,idlev)
         call cmip7_error(istatus,__FILE__,__LINE__,'Error define plev dim')
         istatus = nf90_def_var(ncid,'plev',nf90_double,idlev,ivlev)
@@ -756,6 +783,8 @@ module mod_cmip7
           call cmip7_error(istatus,__FILE__,__LINE__,'Error define gas')
           istatus = nf90_def_var_deflate(ncid,ivgas(ig),1,1,1)
           call cmip7_error(istatus,__FILE__,__LINE__,'Error gas deflate')
+          istatus = nf90_put_att(ncid,ivgas(ig),'coordinates','xlat xlon')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error gas attribute')
         else
           istatus = nf90_def_var(ncid,gname(ig),nf90_double,idtim,ivgas(ig))
           call cmip7_error(istatus,__FILE__,__LINE__,'Error define gas')
@@ -773,6 +802,10 @@ module mod_cmip7
       call cmip7_error(istatus,__FILE__,__LINE__,'Error global attribute')
       istatus = nf90_enddef(ncid)
       call cmip7_error(istatus,__FILE__,__LINE__,'Error enddef')
+      istatus = nf90_put_var(ncid,ivlat,xlat)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error write xlat')
+      istatus = nf90_put_var(ncid,ivlon,xlon)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error write xlon')
       if ( lgrid ) then
         istatus = nf90_put_var(ncid,ivlev,plev)
         call cmip7_error(istatus,__FILE__,__LINE__,'Error write plev')
@@ -842,8 +875,10 @@ module mod_cmip7
               fname = co2_file_ecea(yy)
             case ( 'CanESM5-1' )
               fname = co2_file_cccma(yy)
-            case default
+            case ( 'CNRM-ESM2-1e' )
               fname = ghg_file_cnrm(gname(igas),yy)
+            case default
+              fname = ghg_file_ukesm(gname(igas),yy)
           end select
         end function gas_file
 
@@ -853,8 +888,10 @@ module mod_cmip7
           select case (cmip7_model)
             case ( 'CanESM5-1' )
               call read_co2_cccma(yy,mm,gv(igas))
+            case ( 'CNRM-ESM2-1e' )
+              call read_ghg_cnrm(yy,mm,gv(igas),cmip7_ghg_plev)
             case default
-              call read_ghg_cnrm(yy,mm,gv(igas),cnrm_ghg_plev)
+              call read_ghg_ukesm(yy,mm,gv(igas),cmip7_ghg_plev)
           end select
         end subroutine read_gas
 

@@ -421,7 +421,9 @@
                         ! icbc writes CO2 (time) for EC-Earth3-ESM-1-1,
                         ! CO2 (jx,iy,plev,time) for CanESM5-1, and CO2,
                         ! CH4, N2O (jx,iy,plev,time) for CNRM-ESM2-1e
-                        ! (from 1950, on 40 pressure levels)
+                        ! (from 1950), CO2, CH4 (jx,iy,plev,time) for
+                        ! UKESM1-3-LL (from 1949), on 40 pressure levels,
+                        ! with the cross point xlat, xlon
  ghg_year_const = 1950, ! Year to use for a constant GHG concentration values
  idcsst   =          0, ! Use diurnal cycle sst scheme
  iwhitecap =         0, ! Wind whitecapping effect on ocean albedo
