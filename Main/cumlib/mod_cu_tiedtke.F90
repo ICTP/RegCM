@@ -83,13 +83,6 @@ module mod_cu_tiedtke
   ! Value of absolut mass flux limit
   real(rkx), parameter :: rmflia = 0.0_rkx
 
-  ! Relaxation time for melting of snow
-  real(rkx), parameter :: rtaumel = 5.0_rkx*3600.0_rkx*1.5_rkx
-  ! Wet bulb temperature above zero at which the convective snow is
-  ! melted (K): the snow melts over the layer between the wet bulb zero
-  ! and this wet bulb temperature, not in the first layer below it
-  real(rkx), parameter :: dtmelt = 5.0_rkx
-
   ! Updraught velocity perturbation for implicit (m/s)
   real(rkx), parameter :: ruvper = 0.3_rkx
 
@@ -2745,15 +2738,12 @@ module mod_cu_tiedtke
     !
     cfluxes: block
       real(rkx), dimension(np) :: rhebc
-      ! wet bulb temperature of the level above
-      real(rkx), dimension(np) :: twp
       integer(ik4) :: ik, ikb, k, n
       integer(ik4), dimension(np) :: idbas
       logical :: llddraf
-      real(rkx) :: alfaw, cons1, cons1a, cons2, denom, drfl, &
+      real(rkx) :: alfaw, cons1a, cons2, denom, drfl, &
                    drfl1, fac, pdr, pds, xrfl, xrfln, rmin,  &
-                   rnew, snmlt, zp, rcpecons, rcucov, tw,    &
-                   rsa, rsb, fmel
+                   rnew, snmlt, zp, rcpecons, rcucov, tw
       ! Wet bulb temperature approximation of Wilson and Ballard (1999)
       real(rkx), parameter :: tw1 = 1329.31_rkx
       real(rkx), parameter :: tw2 = 0.0074615_rkx
@@ -2763,7 +2753,7 @@ module mod_cu_tiedtke
       !-------------------
       ! 0. Setup constants
       ! ------------------
-      cons1a = cpd/(wlhf*egrav*rtaumel)
+      cons1a = cpd/(wlhf*egrav*dtc)
       cons2 = rmfcfl/(egrav*dtc)
       !-------------------------------------
       ! 1. Determine final convective fluxes
@@ -2874,37 +2864,25 @@ module mod_cu_tiedtke
       !    Calculate melting of snow
       !    Calculate evaporation of precip
       ! ----------------------------------
-      do concurrent ( n = n1:n2 )
-        twp(n) = tzero
-      end do
       do k = itopm2, nk
         do concurrent ( n = n1:n2 )
           if ( ldcum(n) .and. k >= kctop(n)-1 ) then
             rain(n) = rain(n) + dmfup(n,k)
             ! Snow melts where the wet bulb temperature is above zero:
-            ! in unsaturated air the evaporation cools the falling snow
+            ! in unsaturated air the evaporation cools the falling snow.
+            ! The layer melts the incoming snow up to the latent heat it
+            ! can give in the time step without its wet bulb temperature
+            ! falling below zero (fac is the melt rate per kelvin of the
+            ! layer); the heat of fusion is taken from this layer. Heavy
+            ! snow cools the layers to zero and the rest falls below.
             tw = t(n,k) - max(d_zero,qs(n,k)-q(n,k)) * &
                  (tw1+tw2*(ph(n,k)-tw3)-tw4*(t(n,k)-tw5))
             if ( mflxs(n,k) > d_zero .and. tw > tzero ) then
-              ! The snow left at wet bulb tw is the fraction
-              ! 1-(tw-tzero)/dtmelt of the snow at the wet bulb zero:
-              ! the layer melts the part of the incoming snow between
-              ! the levels above (twp) and here (tw), within the
-              ! relaxation limit. Nothing melts where tw is below twp.
-              rsa = min(d_one,max(d_zero,d_one-(twp(n)-tzero)/dtmelt))
-              rsb = max(d_zero,d_one-(tw-tzero)/dtmelt)
-              if ( rsa > d_zero ) then
-                fmel = max(d_zero,d_one - rsb/rsa)
-              else
-                fmel = d_one
-              end if
-              cons1 = cons1a*(d_one+d_half*(tw-tzero))
-              fac = cons1*(pf(n,k+1)-pf(n,k))
-              snmlt = min(fmel*mflxs(n,k),fac*(tw-tzero))
+              fac = cons1a*(pf(n,k+1)-pf(n,k))
+              snmlt = min(mflxs(n,k),fac*(tw-tzero))
               dpmel(n,k) = snmlt
               qs(n,k) = fesat(tw-snmlt/fac)/ph(n,k)
             end if
-            twp(n) = tw
             alfaw = xalpha(tw)
             ! No liquid precipitation above the melting level: the
             ! liquid part freezes and releases all its latent heat of
