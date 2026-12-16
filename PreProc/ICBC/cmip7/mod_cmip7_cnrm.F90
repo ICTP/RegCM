@@ -37,10 +37,26 @@ module mod_cmip7_cnrm
   ! next file: the 3d fields in files of four months (Jan, May, Sep),
   ! the surface pressure in files of 25 years (1950, 1975, 2000), the
   ! last one to 2022-01-01. The daily sea surface temperature is in
-  ! files of 25 years from 1900, the last one 1975-2021.
+  ! files of 25 years from 1900, the last one 1975-2021. The monthly
+  ! greenhouse gases start in 1950: CO2 in files of 50 years, CH4 and
+  ! N2O of 25 years, the last ones 2000-2021.
   character(len=*), parameter :: cnrm_version = 'v20261112'
+  integer(ik4), parameter :: cnrm_ghg_first_year = 1950
+  integer(ik4), parameter :: cnrm_last_year = 2021
+
+  ! Pressure levels (Pa) of the greenhouse gases written for the model
+  real(rkx), parameter, dimension(40) :: cnrm_ghg_plev = [ &
+    100000.0_rkx, 97500.0_rkx, 95000.0_rkx, 92500.0_rkx, 90000.0_rkx, &
+     87500.0_rkx, 85000.0_rkx, 82500.0_rkx, 80000.0_rkx, 77500.0_rkx, &
+     75000.0_rkx, 70000.0_rkx, 65000.0_rkx, 60000.0_rkx, 55000.0_rkx, &
+     50000.0_rkx, 45000.0_rkx, 40000.0_rkx, 35000.0_rkx, 30000.0_rkx, &
+     25000.0_rkx, 22500.0_rkx, 20000.0_rkx, 17500.0_rkx, 15000.0_rkx, &
+     12500.0_rkx, 10000.0_rkx,  7000.0_rkx,  5000.0_rkx,  3000.0_rkx, &
+      2000.0_rkx,  1000.0_rkx,   700.0_rkx,   500.0_rkx,   300.0_rkx, &
+       200.0_rkx,   100.0_rkx,    50.0_rkx,    20.0_rkx,    10.0_rkx ]
 
   public :: read_3d_cnrm, read_2d_cnrm, read_fx_cnrm, read_sst_cnrm
+  public :: cnrm_ghg_plev, ghg_file_cnrm, read_ghg_cnrm
 
   contains
 
@@ -480,6 +496,146 @@ module mod_cmip7_cnrm
         v%var = v%var + 273.15_rkx
       end where
     end subroutine read_sst_cnrm
+
+    !
+    ! First year of the file with the monthly gas of the year
+    !
+    integer(ik4) function ghg_first_year_cnrm(gas,year) result(y1)
+      implicit none
+      character(len=*), intent(in) :: gas
+      integer(ik4), intent(in) :: year
+      integer(ik4) :: nyear
+      if ( gas == 'co2' ) then
+        nyear = 50
+      else
+        nyear = 25
+      end if
+      y1 = cnrm_ghg_first_year + &
+        ((year-cnrm_ghg_first_year)/nyear)*nyear
+    end function ghg_first_year_cnrm
+    !
+    ! File of the monthly gas (co2, ch4, n2o) of the year, blank before
+    ! the first year of the data.
+    !
+    character(len=1024) function ghg_file_cnrm(gas,year) result(filename)
+      implicit none
+      character(len=*), intent(in) :: gas
+      integer(ik4), intent(in) :: year
+      integer(ik4) :: y1, y2
+      filename = ' '
+      if ( year < cnrm_ghg_first_year ) return
+      y1 = ghg_first_year_cnrm(gas,year)
+      if ( gas == 'co2' ) then
+        y2 = min(y1+49,cnrm_last_year)
+      else
+        y2 = min(y1+24,cnrm_last_year)
+      end if
+      write(filename,'(a,i0.4,a,i0.4,a)') &
+        trim(cmip7_path(year,'mon',cnrm_version,gas)), &
+        y1, '01-', y2, '12.nc'
+    end function ghg_file_cnrm
+    !
+    ! Monthly gas (co2, ch4, n2o in v%vname) of the GCM grid on the
+    ! pressure levels plev (Pa), from the mole fraction on the hybrid
+    ! levels p = ap + b * ps: linear in the logarithm of pressure,
+    ! constant above the top and below the lowest level of each column.
+    ! The result is in ppm for CO2 and in ppb for CH4 and N2O.
+    !
+    subroutine read_ghg_cnrm(year,month,v,plev)
+      implicit none
+      integer(ik4), intent(in) :: year, month
+      type(cmip7_3d_var), intent(inout) :: v
+      real(rkx), dimension(:), intent(in) :: plev
+      character(len=1024) :: filename
+      integer(ik4) :: istatus, idimid, ivps, irec, i, j, k, kk, l, nl
+      integer(ik4), dimension(4) :: istart, icount
+      real(rkx), allocatable, dimension(:,:,:) :: raw
+      real(rkx), allocatable, dimension(:,:) :: ps
+      real(rkx), allocatable, dimension(:) :: lp, cv
+      real(rkx) :: scl, lpt, w
+
+      filename = ghg_file_cnrm(v%vname,year)
+      if ( v%ncid /= -1 .and. filename /= v%filename ) then
+        istatus = nf90_close(v%ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error close file '//trim(v%filename)//'.')
+        v%ncid = -1
+      end if
+      if ( v%ncid == -1 ) then
+        v%filename = filename
+        istatus = nf90_open(trim(v%filename),nf90_nowrite,v%ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error opening file '//trim(v%filename)//'.')
+        istatus = nf90_inq_varid(v%ncid,v%vname,v%ivar)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error find '//trim(v%vname)//' in '//trim(v%filename)//'.')
+        istatus = nf90_inq_dimid(v%ncid,'time',idimid)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error find time dim')
+        istatus = nf90_inquire_dimension(v%ncid,idimid,len=v%nrec)
+        call cmip7_error(istatus,__FILE__,__LINE__,'Error inquire time dim')
+        if ( .not. associated(v%hcoord) ) then
+          allocate(v%hcoord)
+          call read_hcoord_cnrm(v%ncid,v%hcoord%lon1d,v%hcoord%lat1d)
+          v%ni = size(v%hcoord%lon1d)
+          v%nj = size(v%hcoord%lat1d)
+          allocate(v%vcoord)
+          call read_vcoord_cnrm(v%ncid,v%vcoord%ak,v%vcoord%bk)
+          v%nk = size(plev)
+          call getmem(v%var,1,v%ni,1,v%nj,1,v%nk, &
+                      'cmip7_cnrm:'//trim(v%vname))
+        end if
+      end if
+      irec = (year-ghg_first_year_cnrm(v%vname,year))*12 + month
+      call cmip7_check_record(irec,v%nrec,v%filename)
+      nl = size(v%vcoord%ak)
+      allocate(raw(v%ni,v%nj,nl), ps(v%ni,v%nj), lp(nl), cv(nl))
+      istart = [ 1, 1, 1, irec ]
+      icount = [ v%ni, v%nj, nl, 1 ]
+      istatus = nf90_get_var(v%ncid,v%ivar,raw,istart,icount)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error read '//trim(v%vname)//' from '//trim(v%filename)//'.')
+      istatus = nf90_inq_varid(v%ncid,'ps',ivps)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error find ps in '//trim(v%filename)//'.')
+      istatus = nf90_get_var(v%ncid,ivps,ps,[1,1,irec],[v%ni,v%nj,1])
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error read ps from '//trim(v%filename)//'.')
+      if ( v%vname == 'co2' ) then
+        scl = 1.0e6_rkx
+      else
+        scl = 1.0e9_rkx
+      end if
+      do j = 1, v%nj
+        do i = 1, v%ni
+          ! Column from the lowest to the highest pressure
+          do k = 1, nl
+            if ( v%vcoord%bk(1) > v%vcoord%bk(nl) ) then
+              kk = nl - k + 1
+            else
+              kk = k
+            end if
+            lp(k) = log(v%vcoord%ak(kk) + v%vcoord%bk(kk)*ps(i,j))
+            cv(k) = raw(i,j,kk) * scl
+          end do
+          do l = 1, v%nk
+            lpt = log(plev(l))
+            if ( lpt <= lp(1) ) then
+              v%var(i,j,l) = cv(1)
+            else if ( lpt >= lp(nl) ) then
+              v%var(i,j,l) = cv(nl)
+            else
+              k = 1
+              do while ( lp(k+1) < lpt )
+                k = k + 1
+              end do
+              w = (lpt-lp(k))/(lp(k+1)-lp(k))
+              v%var(i,j,l) = cv(k) + w*(cv(k+1)-cv(k))
+            end if
+          end do
+        end do
+      end do
+      deallocate(raw, ps, lp, cv)
+    end subroutine read_ghg_cnrm
 
 end module mod_cmip7_cnrm
 

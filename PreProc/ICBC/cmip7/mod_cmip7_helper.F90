@@ -210,6 +210,10 @@ module mod_cmip7_helper
             if ( var == 'tos' ) then
               vlabel = 'tavg-u-hxy-sea'
               grid = cmip7_ocn_grid_label
+            else if ( var == 'co2' .or. var == 'ch4' .or. var == 'n2o' ) then
+              ! Monthly greenhouse gases on the model levels
+              vlabel = 'tavg-al-hxy-u'
+              grid = cmip7_atmo_grid_label
             else if ( var == 'ps' ) then
               vlabel = 'tpt-u-hxy-u'
               grid = cmip7_atmo_grid_label
