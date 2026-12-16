@@ -22,11 +22,15 @@ module mod_sst_cmip7
     ssttyp
   use mod_sst_grid, only : open_sstfile, sstmm, writerec, xlat, xlon
   use mod_kdinterp, only : h_interpolate_cont, h_interpolator_destroy
-  use mod_date, only : gregorian, rcm_time_and_date, rcm_time_interval, &
-    tochar, tohours, assignment(=), operator(+), operator(-), operator(/=), &
-    operator(<), operator(<=), operator(==), operator(>), operator(>=)
+  use mod_date, only : gregorian, noleap, y360, rcm_time_and_date, &
+    rcm_time_interval, tochar, tohours, assignment(=), operator(+), &
+    operator(-), operator(/=), operator(<), operator(<=), operator(==), &
+    operator(>), operator(>=)
   use mod_stdio, only : stderr, stdout
   use mod_cmip7_ecea, only : read_sst_ecea
+  use mod_cmip7_cccma, only : read_sst_cccma
+  use mod_cmip7_cnrm, only : read_sst_cnrm
+  use mod_cmip7_ukesm, only : read_sst_ukesm
   use netcdf
 
   implicit none
@@ -69,6 +73,33 @@ module mod_sst_cmip7
             call die('sst','Calendar mismatch',1)
           end if
           read_func => read_sst_ecea
+          sst%vname = 'tos'
+          step = 86400
+          nsteps = int(tohours(tdif))/24 + 1
+        case ( 'UKESM1-3-LL' )
+          if ( ical /= y360 ) then
+            write(stderr,*) 'UKESM1-3-LL requires 360_day calendar.'
+            call die('sst','Calendar mismatch',1)
+          end if
+          read_func => read_sst_ukesm
+          sst%vname = 'tos'
+          step = 86400
+          nsteps = int(tohours(tdif))/24 + 1
+        case ( 'CNRM-ESM2-1e' )
+          if ( ical /= gregorian ) then
+            write(stderr,*) 'CNRM-ESM2-1e requires gregorian calendar.'
+            call die('sst','Calendar mismatch',1)
+          end if
+          read_func => read_sst_cnrm
+          sst%vname = 'tos'
+          step = 86400
+          nsteps = int(tohours(tdif))/24 + 1
+        case ( 'CanESM5-1' )
+          if ( ical /= noleap ) then
+            write(stderr,*) 'CanESM5-1 requires noleap calendar.'
+            call die('sst','Calendar mismatch',1)
+          end if
+          read_func => read_sst_cccma
           sst%vname = 'tos'
           step = 86400
           nsteps = int(tohours(tdif))/24 + 1

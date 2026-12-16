@@ -74,7 +74,7 @@ module mod_cmip7_helper
 
   public :: cmip7_2d_var, cmip7_3d_var
   public :: cmip7_fxpath, cmip7_path
-  public :: cmip7_error
+  public :: cmip7_error, cmip7_check_record
 
   contains
 
@@ -88,6 +88,36 @@ module mod_cmip7_helper
           case ( 'EC-Earth3-ESM-1-1' )
             fpath = trim(cmip7_inp)//pthsep//'cmip7'//pthsep//'CMIP'//pthsep
             fpath = trim(fpath)//'EC-Earth-Consortium'//pthsep// &
+                    trim(cmip7_model)//pthsep//'esm-hist'//pthsep
+            fx_variant = cmip7_variant
+            fx_freq = 'fx'
+            fx_label = 'ti-u-hxy-u'
+            fx_experiment = 'esm-hist'
+            fx_model = cmip7_model
+            fx_grid_label = cmip7_atmo_grid_label
+          case ( 'UKESM1-3-LL' )
+            fpath = trim(cmip7_inp)//pthsep//'cmip7'//pthsep//'CMIP'//pthsep
+            fpath = trim(fpath)//'UKNCSP'//pthsep// &
+                    trim(cmip7_model)//pthsep//'esm-hist'//pthsep
+            fx_variant = cmip7_variant
+            fx_freq = 'fx'
+            fx_label = 'ti-u-hxy-u'
+            fx_experiment = 'esm-hist'
+            fx_model = cmip7_model
+            fx_grid_label = cmip7_atmo_grid_label
+          case ( 'CNRM-ESM2-1e' )
+            fpath = trim(cmip7_inp)//pthsep//'cmip7'//pthsep//'CMIP'//pthsep
+            fpath = trim(fpath)//'CNRM-CERFACS'//pthsep// &
+                    trim(cmip7_model)//pthsep//'esm-hist'//pthsep
+            fx_variant = cmip7_variant
+            fx_freq = 'fx'
+            fx_label = 'ti-u-hxy-u'
+            fx_experiment = 'esm-hist'
+            fx_model = cmip7_model
+            fx_grid_label = cmip7_atmo_grid_label
+          case ( 'CanESM5-1' )
+            fpath = trim(cmip7_inp)//pthsep//'cmip7'//pthsep//'CMIP'//pthsep
+            fpath = trim(fpath)//'CCCma'//pthsep// &
                     trim(cmip7_model)//pthsep//'esm-hist'//pthsep
             fx_variant = cmip7_variant
             fx_freq = 'fx'
@@ -123,6 +153,10 @@ module mod_cmip7_helper
             if ( var == 'tos' ) then
               vlabel = 'tavg-u-hxy-sea'
               grid = cmip7_ocn_grid_label
+            else if ( var == 'co2' ) then
+              ! Global mean near surface CO2
+              vlabel = 'tavg-h2m-hxy-u'
+              grid = 'g190'
             else if ( var == 'ps' ) then
               vlabel = 'tpt-u-hxy-u'
               grid = cmip7_atmo_grid_label
@@ -130,7 +164,8 @@ module mod_cmip7_helper
               vlabel = 'tpt-al-hxy-u'
               grid = cmip7_atmo_grid_label
             end if
-            if ( year < 2015 ) then
+            ! The esm-hist experiment covers 1850-2021
+            if ( year < 2022 ) then
               fpath = trim(fpath)//pthsep//'CMIP'//pthsep
               fpath = trim(fpath)//'EC-Earth-Consortium'//pthsep// &
                       trim(cmip7_model)//pthsep
@@ -141,6 +176,78 @@ module mod_cmip7_helper
                       trim(cmip7_model)//pthsep
               experiment = trim(cmip7_experiment)
             end if
+          case ( 'UKESM1-3-LL' )
+            fpath = trim(cmip7_inp)//pthsep//'cmip7'//pthsep
+            ! The winds are on the C grid u and v points, with their own
+            ! grid labels.
+            if ( var == 'tos' ) then
+              vlabel = 'tavg-u-hxy-sea'
+              grid = cmip7_ocn_grid_label
+            else if ( var == 'ps' ) then
+              vlabel = 'tpt-u-hxy-u'
+              grid = cmip7_atmo_grid_label
+            else if ( var == 'ua' ) then
+              vlabel = 'tpt-al-hxy-u'
+              grid = 'g108'
+            else if ( var == 'va' ) then
+              vlabel = 'tpt-al-hxy-u'
+              grid = 'g109'
+            else
+              vlabel = 'tpt-al-hxy-u'
+              grid = cmip7_atmo_grid_label
+            end if
+            ! The esm-hist experiment covers 1850-2021
+            if ( year < 2022 ) then
+              fpath = trim(fpath)//'CMIP'//pthsep
+              experiment = 'esm-hist'
+            else
+              fpath = trim(fpath)//'ScenarioMIP'//pthsep
+              experiment = trim(cmip7_experiment)
+            end if
+            fpath = trim(fpath)//'UKNCSP'//pthsep//trim(cmip7_model)//pthsep
+          case ( 'CNRM-ESM2-1e' )
+            fpath = trim(cmip7_inp)//pthsep//'cmip7'//pthsep
+            if ( var == 'tos' ) then
+              vlabel = 'tavg-u-hxy-sea'
+              grid = cmip7_ocn_grid_label
+            else if ( var == 'ps' ) then
+              vlabel = 'tpt-u-hxy-u'
+              grid = cmip7_atmo_grid_label
+            else
+              vlabel = 'tpt-al-hxy-u'
+              grid = cmip7_atmo_grid_label
+            end if
+            ! The esm-hist experiment covers 1850-2021
+            if ( year < 2022 ) then
+              fpath = trim(fpath)//'CMIP'//pthsep
+              experiment = 'esm-hist'
+            else
+              fpath = trim(fpath)//'ScenarioMIP'//pthsep
+              experiment = trim(cmip7_experiment)
+            end if
+            fpath = trim(fpath)//'CNRM-CERFACS'//pthsep// &
+                    trim(cmip7_model)//pthsep
+          case ( 'CanESM5-1' )
+            fpath = trim(cmip7_inp)//pthsep//'cmip7'//pthsep
+            if ( var == 'tos' ) then
+              vlabel = 'tavg-u-hxy-sea'
+              grid = cmip7_ocn_grid_label
+            else if ( var == 'ps' ) then
+              vlabel = 'tpt-u-hxy-u'
+              grid = cmip7_atmo_grid_label
+            else
+              vlabel = 'tpt-al-hxy-u'
+              grid = cmip7_atmo_grid_label
+            end if
+            ! The esm-hist experiment covers 1850-2021
+            if ( year < 2022 ) then
+              fpath = trim(fpath)//'CMIP'//pthsep
+              experiment = 'esm-hist'
+            else
+              fpath = trim(fpath)//'ScenarioMIP'//pthsep
+              experiment = trim(cmip7_experiment)
+            end if
+            fpath = trim(fpath)//'CCCma'//pthsep//trim(cmip7_model)//pthsep
           case default
             call die(__FILE__, &
               'Unsupported cmip7 model: '//trim(cmip7_model),-1)
@@ -168,6 +275,20 @@ module mod_cmip7_helper
         call die(filename,trim(cline)//':'//arg,ival)
       end if
     end subroutine cmip7_error
+    !
+    ! A file opened for a date must hold the record of the date: stop if
+    ! it is incomplete, instead of opening it again and again.
+    !
+    subroutine cmip7_check_record(irec,nrec,filename)
+      implicit none
+      integer(ik4), intent(in) :: irec, nrec
+      character(len=*), intent(in) :: filename
+      if ( irec < 1 .or. irec > nrec ) then
+        write (stderr,*) 'Record ', irec, ' not in the ', nrec, &
+          ' records of ', trim(filename)
+        call die('cmip7','Date not in the file '//trim(filename),1)
+      end if
+    end subroutine cmip7_check_record
 
 end module mod_cmip7_helper
 

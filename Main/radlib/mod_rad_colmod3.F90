@@ -56,7 +56,7 @@ module mod_rad_colmod3
     call getmem(rt%ioro,1,npr,'colmod3:ioro')
     call getmem(rt%dlat,1,npr,'rad:dlat')
     call getmem(rt%xptrop,1,npr,'rad:xptrop')
-    call getmem(rt%ghg,1,5,1,npr,'rad:ghg')
+    call getmem(rt%ghg,1,kz,1,5,1,npr,'rad:ghg')
     call getmem(rt%ts,1,npr,'colmod3:ts')
     call getmem(rt%ps,1,npr,'colmod3:ps')
     call getmem(rt%fsns,1,npr,'colmod3:fsns')
@@ -561,16 +561,18 @@ module mod_rad_colmod3
         absemin(j,i,1) = rt%ts(n)
         absemin(j,i,2) = rt%xptrop(n)
         do m = 1, 5
-          absemin(j,i,2+m) = rt%ghg(m,n)
+          do k = 1, kz
+            absemin(j,i,2+(m-1)*kz+k) = rt%ghg(k,m,n)
+          end do
         end do
         do k = 1, kz
-          absemin(j,i,7+k) = rt%t(k,n)
-          absemin(j,i,7+kz+k) = rt%q(k,n)
-          absemin(j,i,7+2*kz+k) = rt%pmid(k,n)
-          absemin(j,i,7+3*kz+k) = rt%o3vmr(k,n)
+          absemin(j,i,2+5*kz+k) = rt%t(k,n)
+          absemin(j,i,2+6*kz+k) = rt%q(k,n)
+          absemin(j,i,2+7*kz+k) = rt%pmid(k,n)
+          absemin(j,i,2+8*kz+k) = rt%o3vmr(k,n)
         end do
         do k = 1, kzp1
-          absemin(j,i,7+4*kz+k) = rt%pint(k,n)
+          absemin(j,i,2+9*kz+k) = rt%pint(k,n)
         end do
       end do
     end if
@@ -614,18 +616,20 @@ module mod_rad_colmod3
       rt%ts(n) = absemin(j,i,1)
       rt%xptrop(n) = absemin(j,i,2)
       do m = 1, 5
-        rt%ghg(m,n) = absemin(j,i,2+m)
+        do k = 1, kz
+          rt%ghg(k,m,n) = absemin(j,i,2+(m-1)*kz+k)
+        end do
       end do
       do k = 1, kz
-        rt%t(k,n) = absemin(j,i,7+k)
-        rt%q(k,n) = absemin(j,i,7+kz+k)
-        rt%pmid(k,n) = absemin(j,i,7+2*kz+k)
-        rt%o3vmr(k,n) = absemin(j,i,7+3*kz+k)
+        rt%t(k,n) = absemin(j,i,2+5*kz+k)
+        rt%q(k,n) = absemin(j,i,2+6*kz+k)
+        rt%pmid(k,n) = absemin(j,i,2+7*kz+k)
+        rt%o3vmr(k,n) = absemin(j,i,2+8*kz+k)
         ! As in colmod3, the log of the model (rkx) pressure
         rt%pmln(k,n) = log(real(rt%pmid(k,n),rkx))
       end do
       do k = 1, kzp1
-        rt%pint(k,n) = absemin(j,i,7+4*kz+k)
+        rt%pint(k,n) = absemin(j,i,2+9*kz+k)
         rt%piln(k,n) = log(real(rt%pint(k,n),rkx))
       end do
     end do

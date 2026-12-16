@@ -21,12 +21,13 @@ module mod_ipcc_scenario
   !
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
-  use mod_dynparam, only : inpglob, myid, pthsep
+  use mod_dynparam, only : dattyp, dirglob, domname, ici1, ici2, inpglob, &
+    iy, jci1, jci2, jx, myid, pthsep
   use mod_mpmessage, only : fatal
   use mod_memutil, only : getmem
   use mod_runparams, only : gas_tweak_factors, ghg_year_const, itweak, &
     itweak_greenhouse_gases, lconst2050
-  use mod_mppparam, only : italk, iocpu, bcast
+  use mod_mppparam, only : italk, iocpu, bcast, grid_distribute
   use mod_stdio, only : stderr, stdout
   use netcdf
 
@@ -41,19 +42,64 @@ module mod_ipcc_scenario
     real(rkx), dimension(:,:), pointer, contiguous :: gmf => null()
   end type ghg_mf
 
-  public :: set_scenario, update_scenario, ghgval
+  public :: set_scenario, update_scenario, ghgval, ghgcol
+  public :: ghg_levels, ghg_gridded
 
   integer(ik4), parameter :: nsc = 25
   integer(ik4), parameter :: n_greenhouse_gases = 5
 
   real(rkx), dimension(n_greenhouse_gases), parameter :: cgunit = &
-    [ 1.0e-6, 1.0e-9, 1.0e-9, 1.0e-12, 1.0e-12 ]
+    [ 1.0e-6_rkx, 1.0e-9_rkx, 1.0e-9_rkx, 1.0e-12_rkx, 1.0e-12_rkx ]
   real(rkx), dimension(1+n_greenhouse_gases,1850:2100) :: cgas
 
   type(ghg_mf) :: local_ghgc
 
   logical :: lcmip6 = .false.
   logical :: lcmip7 = .false.
+
+  !
+  ! Greenhouse gases of the driving GCM (dattyp CMIP7), from the file
+  ! domname_GHG.nc in dirglob written by icbc. A gas missing in the file
+  ! comes from the scenario. Each gas (co2, ch4, n2o, cfc11, cfc12) is a
+  ! mole fraction (units attribute) with the dimensions (Fortran order)
+  !
+  !   (time)               global value
+  !   (lat,time)           zonal values
+  !   (jx,iy,time)         values at the cross points of the model grid
+  !   (lat,plev,time)      zonal values on pressure levels
+  !   (jx,iy,plev,time)    values at the cross points on pressure levels
+  !
+  ! The months are in the integer variable date(time) as yyyymm, one
+  ! after the other. Latitude (lat, degrees_north) and pressure (plev,
+  ! Pa) are interpolated linearly, the pressure in its logarithm, with
+  ! the values at the ends outside the range of the data.
+  !
+  type ghg_field
+    logical :: lset = .false.
+    logical :: lgrid = .false.
+    logical :: llat = .false.
+    logical :: llev = .false.
+    real(rkx) :: scale = 1.0_rkx
+    real(rkx), dimension(:,:), pointer, contiguous :: zv => null()
+    real(rkx), dimension(:,:,:), pointer, contiguous :: gv => null()
+  end type ghg_field
+
+  character(len=5), dimension(n_greenhouse_gases), parameter :: ghgname = &
+    [ 'co2  ', 'ch4  ', 'n2o  ', 'cfc11', 'cfc12' ]
+  real(rk8), dimension(n_greenhouse_gases), parameter :: ghgnominal = &
+    [ 1.0e-6_rk8, 1.0e-9_rk8, 1.0e-9_rk8, 1.0e-12_rk8, 1.0e-12_rk8 ]
+
+  logical :: lgcmghg = .false.
+  integer(ik4) :: gcm_first = 0
+  integer(ik4) :: gcm_nmon = 0
+  integer(ik4) :: gcm_nlat = 1
+  integer(ik4) :: gcm_nlev = 1
+  integer(ik4) :: gcm_month = -1
+  logical :: gcm_latrev = .false.
+  logical :: gcm_levrev = .false.
+  real(rk8), dimension(:), pointer, contiguous :: gcm_lat => null()
+  real(rk8), dimension(:), pointer, contiguous :: gcm_lnp => null()
+  type(ghg_field), dimension(n_greenhouse_gases) :: gcm
 
   integer(ik4) :: i, j
 
@@ -2061,7 +2107,417 @@ module mod_ipcc_scenario
           call load_cmip6_scenario(csc,ghg_year(year),month,local_ghgc)
         end if
     end select
+    if ( dattyp == 'CMIP7' ) then
+      call init_gcm_ghg( )
+      if ( lgcmghg ) then
+        call load_gcm_ghg(year,month)
+      end if
+    end if
   end subroutine set_scenario
+  !
+  ! Inquire the GCM greenhouse gases file: the months, the coordinates and
+  ! the gases in it with their dimensions and units.
+  !
+  subroutine init_gcm_ghg( )
+    implicit none
+    character(len=1024) :: filename
+    character(len=nf90_max_name) :: dname
+    character(len=64) :: units
+    integer(ik4) :: ncid, dimid, varid, ierr, igas, n, ndims, ishape
+    integer(ik4) :: nlen
+    integer(ik4), dimension(4) :: dimids
+    integer(ik4), dimension(7) :: imeta
+    integer(ik4), dimension(n_greenhouse_gases) :: ishapes
+    integer(ik4), allocatable, dimension(:) :: idate
+    real(rkx), dimension(n_greenhouse_gases) :: scales
+    real(rk8), allocatable, dimension(:) :: rtmp
+    character(len=12) :: dnames
+    logical :: lexist
+
+    imeta(:) = 0
+    ishapes(:) = 0
+    scales(:) = 1.0_rkx
+    if ( myid == iocpu ) then
+      filename = trim(dirglob)//pthsep//trim(domname)//'_GHG.nc'
+      inquire(file=filename,exist=lexist)
+      if ( lexist ) then
+        ierr = nf90_open(filename,nf90_nowrite,ncid)
+        call ghg_check(ierr,filename,'CANNOT OPEN GCM GHG FILE')
+        ierr = nf90_inq_dimid(ncid,'time',dimid)
+        call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT TIME')
+        ierr = nf90_inquire_dimension(ncid,dimid,len=gcm_nmon)
+        call ghg_check(ierr,filename,'GCM GHG FILE TIME ERROR')
+        allocate(idate(gcm_nmon))
+        ierr = nf90_inq_varid(ncid,'date',varid)
+        call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT DATE')
+        ierr = nf90_get_var(ncid,varid,idate)
+        call ghg_check(ierr,filename,'GCM GHG FILE DATE ERROR')
+        gcm_first = (idate(1)/100)*12 + mod(idate(1),100) - 1
+        do n = 2, gcm_nmon
+          if ( (idate(n)/100)*12 + mod(idate(n),100) - 1 /= &
+               gcm_first + n - 1 ) then
+            call fatal(__FILE__,__LINE__, &
+                       'GCM GHG FILE MONTHS NOT CONTIGUOUS')
+          end if
+        end do
+        ! Latitudes, stored increasing
+        ierr = nf90_inq_dimid(ncid,'lat',dimid)
+        if ( ierr == nf90_noerr ) then
+          ierr = nf90_inquire_dimension(ncid,dimid,len=gcm_nlat)
+          call ghg_check(ierr,filename,'GCM GHG FILE LAT ERROR')
+          allocate(rtmp(gcm_nlat))
+          ierr = nf90_inq_varid(ncid,'lat',varid)
+          call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT LAT')
+          ierr = nf90_get_var(ncid,varid,rtmp)
+          call ghg_check(ierr,filename,'GCM GHG FILE LAT ERROR')
+          gcm_latrev = ( rtmp(1) > rtmp(gcm_nlat) )
+          call getmem(gcm_lat,1,gcm_nlat,'ipcc_scenario:gcm_lat')
+          if ( gcm_latrev ) then
+            gcm_lat(:) = rtmp(gcm_nlat:1:-1)
+          else
+            gcm_lat(:) = rtmp(:)
+          end if
+          deallocate(rtmp)
+        end if
+        ! Logarithm of the pressure levels (Pa), stored increasing
+        ierr = nf90_inq_dimid(ncid,'plev',dimid)
+        if ( ierr == nf90_noerr ) then
+          ierr = nf90_inquire_dimension(ncid,dimid,len=gcm_nlev)
+          call ghg_check(ierr,filename,'GCM GHG FILE PLEV ERROR')
+          allocate(rtmp(gcm_nlev))
+          ierr = nf90_inq_varid(ncid,'plev',varid)
+          call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT PLEV')
+          ierr = nf90_get_var(ncid,varid,rtmp)
+          call ghg_check(ierr,filename,'GCM GHG FILE PLEV ERROR')
+          units = 'Pa'
+          ierr = nf90_get_att(ncid,varid,'units',units)
+          if ( units == 'hPa' .or. units == 'mb' .or. &
+               units == 'millibar' ) then
+            rtmp(:) = rtmp(:) * 100.0_rk8
+          else if ( units /= 'Pa' ) then
+            write (stderr,*) 'Pressure units ', trim(units)
+            call fatal(__FILE__,__LINE__,'GCM GHG FILE PLEV UNITS')
+          end if
+          gcm_levrev = ( rtmp(1) > rtmp(gcm_nlev) )
+          call getmem(gcm_lnp,1,gcm_nlev,'ipcc_scenario:gcm_lnp')
+          if ( gcm_levrev ) then
+            gcm_lnp(:) = log(rtmp(gcm_nlev:1:-1))
+          else
+            gcm_lnp(:) = log(rtmp(:))
+          end if
+          deallocate(rtmp)
+        end if
+        do igas = 1, n_greenhouse_gases
+          ierr = nf90_inq_varid(ncid,trim(ghgname(igas)),varid)
+          if ( ierr /= nf90_noerr ) cycle
+          ierr = nf90_inquire_variable(ncid,varid,ndims=ndims)
+          call ghg_check(ierr,filename,'GCM GHG FILE VARIABLE ERROR')
+          if ( ndims > 4 ) then
+            call fatal(__FILE__,__LINE__,'GCM GHG FILE: '// &
+                       trim(ghgname(igas))//' HAS TOO MANY DIMENSIONS')
+          end if
+          ierr = nf90_inquire_variable(ncid,varid,dimids=dimids(1:ndims))
+          call ghg_check(ierr,filename,'GCM GHG FILE VARIABLE ERROR')
+          dnames = ''
+          do n = 1, ndims
+            ierr = nf90_inquire_dimension(ncid,dimids(n),name=dname, &
+                                          len=nlen)
+            call ghg_check(ierr,filename,'GCM GHG FILE DIMENSION ERROR')
+            if ( (dname == 'jx' .and. nlen /= jx) .or. &
+                 (dname == 'iy' .and. nlen /= iy) ) then
+              call fatal(__FILE__,__LINE__, &
+                         'GCM GHG FILE NOT ON THE MODEL GRID')
+            end if
+            select case (dname)
+              case ('time')
+                dnames = trim(dnames)//'t'
+              case ('lat')
+                dnames = trim(dnames)//'y'
+              case ('plev')
+                dnames = trim(dnames)//'p'
+              case ('jx')
+                dnames = trim(dnames)//'j'
+              case ('iy')
+                dnames = trim(dnames)//'i'
+              case default
+                dnames = trim(dnames)//'?'
+            end select
+          end do
+          select case (dnames)
+            case ('t')
+              ishape = 1
+            case ('yt')
+              ishape = 2
+            case ('jit')
+              ishape = 3
+            case ('ypt')
+              ishape = 4
+            case ('jipt')
+              ishape = 5
+            case default
+              call fatal(__FILE__,__LINE__,'GCM GHG FILE: '// &
+                         trim(ghgname(igas))//' HAS UNSUPPORTED DIMENSIONS')
+          end select
+          ishapes(igas) = ishape
+          units = ''
+          ierr = nf90_get_att(ncid,varid,'units',units)
+          call ghg_check(ierr,filename,'GCM GHG FILE: '// &
+                         trim(ghgname(igas))//' WITHOUT UNITS')
+          scales(igas) = ghg_scale(igas,units)
+        end do
+        ierr = nf90_close(ncid)
+        call ghg_check(ierr,filename,'CANNOT CLOSE GCM GHG FILE')
+        imeta(1) = 1
+        imeta(2) = gcm_nmon
+        imeta(3) = gcm_first
+        imeta(4) = gcm_nlat
+        imeta(5) = gcm_nlev
+        if ( gcm_latrev ) imeta(6) = 1
+        if ( gcm_levrev ) imeta(7) = 1
+        write(stdout,'(a,i0.6,a,i0.6)') ' GCM greenhouse gases from ', &
+          idate(1), ' to ', idate(gcm_nmon)
+        deallocate(idate)
+      else
+        write(stdout,*) 'No GCM greenhouse gases file ', trim(filename)
+      end if
+    end if
+    call bcast(imeta)
+    if ( imeta(1) == 0 ) return
+    call bcast(ishapes)
+    call bcast(scales)
+    gcm_nmon = imeta(2)
+    gcm_first = imeta(3)
+    gcm_nlat = imeta(4)
+    gcm_nlev = imeta(5)
+    gcm_latrev = ( imeta(6) == 1 )
+    gcm_levrev = ( imeta(7) == 1 )
+    if ( any(ishapes == 2) .or. any(ishapes == 4) ) then
+      if ( .not. associated(gcm_lat) ) then
+        call getmem(gcm_lat,1,gcm_nlat,'ipcc_scenario:gcm_lat')
+      end if
+      call bcast(gcm_lat)
+    end if
+    if ( any(ishapes == 4) .or. any(ishapes == 5) ) then
+      if ( .not. associated(gcm_lnp) ) then
+        call getmem(gcm_lnp,1,gcm_nlev,'ipcc_scenario:gcm_lnp')
+      end if
+      call bcast(gcm_lnp)
+    end if
+    do igas = 1, n_greenhouse_gases
+      if ( ishapes(igas) == 0 ) cycle
+      gcm(igas)%lset = .true.
+      gcm(igas)%lgrid = ( ishapes(igas) == 3 .or. ishapes(igas) == 5 )
+      gcm(igas)%llat = ( ishapes(igas) == 2 .or. ishapes(igas) == 4 )
+      gcm(igas)%llev = ( ishapes(igas) == 4 .or. ishapes(igas) == 5 )
+      gcm(igas)%scale = scales(igas)
+      if ( gcm(igas)%lgrid ) then
+        call getmem(gcm(igas)%gv,jci1,jci2,ici1,ici2,1,nlevs(igas), &
+                    'ipcc_scenario:gv')
+      else
+        call getmem(gcm(igas)%zv,1,nlats(igas),1,nlevs(igas), &
+                    'ipcc_scenario:zv')
+      end if
+      if ( myid == italk ) then
+        write(stdout,'(a,a,a,a)') '  GCM ', trim(ghgname(igas)), &
+          ' on ', trim(shapename(ishapes(igas)))
+      end if
+    end do
+    if ( myid == italk ) then
+      do igas = 1, n_greenhouse_gases
+        if ( ishapes(igas) == 0 ) then
+          write(stdout,'(a,a,a)') '  ', trim(ghgname(igas)), &
+            ' from the scenario'
+        end if
+      end do
+    end if
+    lgcmghg = .true.
+
+    contains
+
+      integer(ik4) function nlats(ig)
+        implicit none
+        integer(ik4), intent(in) :: ig
+        if ( ishapes(ig) == 2 .or. ishapes(ig) == 4 ) then
+          nlats = gcm_nlat
+        else
+          nlats = 1
+        end if
+      end function nlats
+
+      integer(ik4) function nlevs(ig)
+        implicit none
+        integer(ik4), intent(in) :: ig
+        if ( ishapes(ig) == 4 .or. ishapes(ig) == 5 ) then
+          nlevs = gcm_nlev
+        else
+          nlevs = 1
+        end if
+      end function nlevs
+
+      character(len=32) function shapename(is)
+        implicit none
+        integer(ik4), intent(in) :: is
+        select case (is)
+          case (1)
+            shapename = 'time'
+          case (2)
+            shapename = 'latitude and time'
+          case (3)
+            shapename = 'model grid and time'
+          case (4)
+            shapename = 'latitude, pressure and time'
+          case default
+            shapename = 'model grid, pressure and time'
+        end select
+      end function shapename
+
+  end subroutine init_gcm_ghg
+  !
+  ! Factor to mole fraction from the units attribute of a gas. The nominal
+  ! unit of the gas (ppm for CO2, ppb for CH4 and N2O, ppt for the CFCs)
+  ! uses the same factor of the scenario data.
+  !
+  real(rkx) function ghg_scale(igas,units)
+    implicit none
+    integer(ik4), intent(in) :: igas
+    character(len=*), intent(in) :: units
+    real(rk8) :: factor
+    integer(ik4) :: ierr
+    select case (units)
+      case ('ppm', 'ppmv')
+        factor = 1.0e-6_rk8
+      case ('ppb', 'ppbv')
+        factor = 1.0e-9_rk8
+      case ('ppt', 'pptv')
+        factor = 1.0e-12_rk8
+      case ('mol mol-1', 'mol/mol', 'mole mole-1', '1')
+        factor = 1.0_rk8
+      case default
+        read(units,*,iostat=ierr) factor
+        if ( ierr /= 0 ) then
+          write (stderr,*) 'Units ', trim(units), ' of ', ghgname(igas)
+          call fatal(__FILE__,__LINE__,'GCM GHG FILE: UNKNOWN UNITS')
+        end if
+    end select
+    if ( abs(factor/ghgnominal(igas) - 1.0_rk8) < 1.0e-6_rk8 ) then
+      ghg_scale = cgunit(igas)
+    else
+      ghg_scale = real(factor,rkx)
+    end if
+  end function ghg_scale
+  !
+  ! Load the GCM greenhouse gases of the month, if not already loaded.
+  ! All the processors must call it: the data are read by the I/O
+  ! processor, broadcast or distributed on the model grid.
+  !
+  subroutine load_gcm_ghg(year,month)
+    implicit none
+    integer(ik4), intent(in) :: year, month
+    character(len=1024) :: filename
+    integer(ik4) :: imon, irec, igas, ncid, varid, ierr, nl, nz
+    integer(ik4), dimension(4) :: istart, icount
+    real(rkx), dimension(:,:,:), pointer, contiguous :: buf => null()
+    real(rkx), dimension(:,:), allocatable :: zbuf
+
+    imon = year*12 + month - 1
+    if ( imon == gcm_month ) return
+    irec = imon - gcm_first + 1
+    if ( irec < 1 .or. irec > gcm_nmon ) then
+      write (stderr,*) 'No GCM greenhouse gases for ', year, month
+      call fatal(__FILE__,__LINE__,'GCM GHG NOT AVAILABLE FOR THIS MONTH')
+    end if
+    filename = trim(dirglob)//pthsep//trim(domname)//'_GHG.nc'
+    if ( myid == iocpu ) then
+      ierr = nf90_open(filename,nf90_nowrite,ncid)
+      call ghg_check(ierr,filename,'CANNOT OPEN GCM GHG FILE')
+    end if
+    do igas = 1, n_greenhouse_gases
+      if ( .not. gcm(igas)%lset ) cycle
+      if ( gcm(igas)%lgrid ) then
+        nl = size(gcm(igas)%gv,3)
+        if ( myid == iocpu ) then
+          allocate(buf(jx,iy,nl))
+          if ( gcm(igas)%llev ) then
+            istart = [ 1, 1, 1, irec ]
+            icount = [ jx, iy, nl, 1 ]
+          else
+            istart(1:3) = [ 1, 1, irec ]
+            icount(1:3) = [ jx, iy, 1 ]
+          end if
+          call ghg_varid(ncid,igas,filename,varid)
+          if ( gcm(igas)%llev ) then
+            ierr = nf90_get_var(ncid,varid,buf,istart,icount)
+          else
+            ierr = nf90_get_var(ncid,varid,buf,istart(1:3),icount(1:3))
+          end if
+          call ghg_check(ierr,filename,'GCM GHG FILE: READ ERROR '// &
+                         trim(ghgname(igas)))
+          if ( gcm_levrev ) buf(:,:,:) = buf(:,:,nl:1:-1)
+        end if
+        call grid_distribute(buf,gcm(igas)%gv,jci1,jci2,ici1,ici2,1,nl)
+        if ( myid == iocpu ) deallocate(buf)
+      else
+        nz = size(gcm(igas)%zv,1)
+        nl = size(gcm(igas)%zv,2)
+        if ( myid == iocpu ) then
+          call ghg_varid(ncid,igas,filename,varid)
+          if ( gcm(igas)%llat .and. gcm(igas)%llev ) then
+            ierr = nf90_get_var(ncid,varid,gcm(igas)%zv, &
+                                [1,1,irec],[nz,nl,1])
+          else if ( gcm(igas)%llat ) then
+            ierr = nf90_get_var(ncid,varid,gcm(igas)%zv, &
+                                [1,irec],[nz,1])
+          else
+            ierr = nf90_get_var(ncid,varid,gcm(igas)%zv(:,1), &
+                                [irec],[1])
+          end if
+          call ghg_check(ierr,filename,'GCM GHG FILE: READ ERROR '// &
+                         trim(ghgname(igas)))
+          if ( gcm(igas)%llat .and. gcm_latrev ) then
+            allocate(zbuf(nz,nl))
+            zbuf(:,:) = gcm(igas)%zv(nz:1:-1,:)
+            gcm(igas)%zv(:,:) = zbuf(:,:)
+            deallocate(zbuf)
+          end if
+          if ( gcm(igas)%llev .and. gcm_levrev ) then
+            allocate(zbuf(nz,nl))
+            zbuf(:,:) = gcm(igas)%zv(:,nl:1:-1)
+            gcm(igas)%zv(:,:) = zbuf(:,:)
+            deallocate(zbuf)
+          end if
+        end if
+        call bcast(gcm(igas)%zv)
+      end if
+    end do
+    if ( myid == iocpu ) then
+      ierr = nf90_close(ncid)
+      call ghg_check(ierr,filename,'CANNOT CLOSE GCM GHG FILE')
+    end if
+    gcm_month = imon
+    if ( myid == italk ) then
+      write(stdout,'(a,i0.4,i0.2)') ' Load GCM GHG for ', year, month
+    end if
+  end subroutine load_gcm_ghg
+
+  subroutine ghg_varid(ncid,igas,filename,varid)
+    implicit none
+    integer(ik4), intent(in) :: ncid, igas
+    character(len=*), intent(in) :: filename
+    integer(ik4), intent(out) :: varid
+    integer(ik4) :: ierr
+    ierr = nf90_inq_varid(ncid,trim(ghgname(igas)),varid)
+    call ghg_check(ierr,filename,'GCM GHG FILE: NO '//trim(ghgname(igas)))
+  end subroutine ghg_varid
+
+  subroutine ghg_check(ierr,filename,message)
+    implicit none
+    integer(ik4), intent(in) :: ierr
+    character(len=*), intent(in) :: filename, message
+    if ( ierr /= nf90_noerr ) then
+      write (stderr, *) nf90_strerror(ierr), ' ', trim(filename)
+      call fatal(__FILE__,__LINE__,message)
+    end if
+  end subroutine ghg_check
 
   subroutine load_cmip6_scenario(sname,year,month,ghgmf)
     implicit none
@@ -2329,14 +2785,17 @@ module mod_ipcc_scenario
   end subroutine load_cmip7_scenario
 
   !
-  ! Load the CMIP6 or CMIP7 GHG data of the month, if not already loaded.
-  ! All the processors must call it: the data are read by the I/O
-  ! processor and broadcast.
+  ! Load the GCM and the CMIP6 or CMIP7 GHG data of the month, if not
+  ! already loaded. All the processors must call it: the data are read
+  ! by the I/O processor and broadcast or distributed.
   !
   subroutine update_scenario(year,month)
     implicit none
     integer(ik4), intent(in) :: year, month
     integer(ik4) :: isely
+    if ( lgcmghg ) then
+      call load_gcm_ghg(year,month)
+    end if
     if ( .not. (lcmip6 .or. lcmip7) ) return
     isely = ghg_year(year)
     if ( local_ghgc%year == isely .and. local_ghgc%month == month ) return
@@ -2357,13 +2816,28 @@ module mod_ipcc_scenario
     end if
   end function ghg_year
 
-  real(rkx) function ghgval(igas,year,month,lat)
+  !
+  ! Mole fraction of the gas igas at latitude lat, at the cross point
+  ! (j,i) of the model grid and at the pressure p (Pa). The grid point is
+  ! needed for the GCM gases on the model grid, the pressure for the ones
+  ! on pressure levels: without it the value of the highest pressure.
+  !
+  real(rkx) function ghgval(igas,year,month,lat,j,i,p)
     implicit none
     integer(ik4), intent(in) :: igas, year, month
     real(rk8), intent(in) :: lat
+    integer(ik4), intent(in), optional :: j, i
+    real(rk8), intent(in), optional :: p
     integer(ik4) :: isely
     isely = ghg_year(year)
-    if ( lcmip6 .or. lcmip7 ) then
+    if ( lgcmghg .and. gcm(igas)%lset ) then
+      ! The gas of the driving GCM, of the actual month
+      if ( year*12 + month - 1 /= gcm_month ) then
+        call fatal(__FILE__,__LINE__, &
+                   'GCM GHG DATA NOT LOADED FOR THIS MONTH')
+      end if
+      ghgval = gcm_value(igas,lat,j,i,p)
+    else if ( lcmip6 .or. lcmip7 ) then
       ! The data are loaded by update_scenario
       if ( local_ghgc%year /= isely .or. local_ghgc%month /= month ) then
         call fatal(__FILE__,__LINE__,'GHG DATA NOT LOADED FOR THIS MONTH')
@@ -2384,6 +2858,109 @@ module mod_ipcc_scenario
       end if
     end if
   end function ghgval
+  !
+  ! Mole fraction of the gas igas in the column at latitude lat and cross
+  ! point (j,i), at the pressures p (Pa).
+  !
+  subroutine ghgcol(igas,year,month,lat,j,i,p,val)
+    implicit none
+    integer(ik4), intent(in) :: igas, year, month, j, i
+    real(rk8), intent(in) :: lat
+    real(rk8), dimension(:), intent(in) :: p
+    real(rkx), dimension(:), intent(out) :: val
+    integer(ik4) :: k
+    if ( ghg_levels(igas) ) then
+      do k = 1, size(p)
+        val(k) = ghgval(igas,year,month,lat,j,i,p(k))
+      end do
+    else
+      val(:) = ghgval(igas,year,month,lat,j,i)
+    end if
+  end subroutine ghgcol
+  !
+  ! The gas igas varies with pressure
+  !
+  logical function ghg_levels(igas)
+    implicit none
+    integer(ik4), intent(in) :: igas
+    ghg_levels = lgcmghg .and. gcm(igas)%lset .and. gcm(igas)%llev
+  end function ghg_levels
+  !
+  ! The gas igas is given on the model grid
+  !
+  logical function ghg_gridded(igas)
+    implicit none
+    integer(ik4), intent(in) :: igas
+    ghg_gridded = lgcmghg .and. gcm(igas)%lset .and. gcm(igas)%lgrid
+  end function ghg_gridded
+
+  real(rkx) function gcm_value(igas,lat,j,i,p)
+    implicit none
+    integer(ik4), intent(in) :: igas
+    real(rk8), intent(in) :: lat
+    integer(ik4), intent(in), optional :: j, i
+    real(rk8), intent(in), optional :: p
+    integer(ik4) :: k1, k2, l1, l2
+    real(rk8) :: wk, wl, v1, v2
+    k1 = 1
+    k2 = 1
+    wk = 0.0_rk8
+    if ( gcm(igas)%llev ) then
+      if ( present(p) ) then
+        call bracket(gcm_lnp,log(p),k1,k2,wk)
+      else
+        k1 = gcm_nlev
+        k2 = gcm_nlev
+      end if
+    end if
+    if ( gcm(igas)%lgrid ) then
+      if ( .not. present(j) .or. .not. present(i) ) then
+        call fatal(__FILE__,__LINE__, &
+                   'GCM GHG ON THE MODEL GRID NEEDS THE GRID POINT')
+      end if
+      v1 = gcm(igas)%gv(j,i,k1)
+      v2 = gcm(igas)%gv(j,i,k2)
+    else if ( gcm(igas)%llat ) then
+      call bracket(gcm_lat,lat,l1,l2,wl)
+      v1 = gcm(igas)%zv(l1,k1) + &
+           wl*(gcm(igas)%zv(l2,k1)-gcm(igas)%zv(l1,k1))
+      v2 = gcm(igas)%zv(l1,k2) + &
+           wl*(gcm(igas)%zv(l2,k2)-gcm(igas)%zv(l1,k2))
+    else
+      v1 = gcm(igas)%zv(1,k1)
+      v2 = gcm(igas)%zv(1,k2)
+    end if
+    gcm_value = real(v1 + wk*(v2-v1),rkx) * gcm(igas)%scale
+  end function gcm_value
+  !
+  ! Neighbours k1, k2 and weight w of xv in the increasing values x,
+  ! the end value outside them.
+  !
+  pure subroutine bracket(x,xv,k1,k2,w)
+    implicit none
+    real(rk8), dimension(:), intent(in) :: x
+    real(rk8), intent(in) :: xv
+    integer(ik4), intent(out) :: k1, k2
+    real(rk8), intent(out) :: w
+    integer(ik4) :: n, k
+    n = size(x)
+    w = 0.0_rk8
+    if ( xv <= x(1) ) then
+      k1 = 1
+      k2 = 1
+    else if ( xv >= x(n) ) then
+      k1 = n
+      k2 = n
+    else
+      k1 = 1
+      do k = 2, n - 1
+        if ( x(k) > xv ) exit
+        k1 = k
+      end do
+      k2 = k1 + 1
+      w = (xv-x(k1))/(x(k2)-x(k1))
+    end if
+  end subroutine bracket
 
   !
   ! Value at latitude lat of a gas given on latitude bands of equal width

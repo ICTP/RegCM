@@ -137,7 +137,7 @@ module mod_rad_interface
       call getmem(gasabsnxt,jci1,jci2,ici1,ici2,1,kz,1,4,'rad:gasabsnxt')
       call getmem(gasabstot,jci1,jci2,ici1,ici2,1,kzp1,1,kzp1,'rad:gasabstot')
       call getmem(gasemstot,jci1,jci2,ici1,ici2,1,kzp1,'rad:gasemstot')
-      call getmem(absemin,jci1,jci2,ici1,ici2,1,5*kz+8,'rad:absemin')
+      call getmem(absemin,jci1,jci2,ici1,ici2,1,10*kz+3,'rad:absemin')
     end if
     if ( ichem == 1 .or. iclimaaer == 1 ) then
       call getmem(taucldsp,jci1,jci2,ici1,ici2,0,kz,1,nspi,'rad:taucldsp')

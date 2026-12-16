@@ -2110,7 +2110,7 @@ module mod_output
           end if
           if ( irrtm == 0 ) then
             call grid_collect(absemin,absemin_io, &
-                              jci1,jci2,ici1,ici2,1,5*kz+8)
+                              jci1,jci2,ici1,ici2,1,10*kz+3)
           end if
           call subgrid_collect(lms%sw,sw_io,jci1,jci2,ici1,ici2, &
                                1,num_soil_layers)

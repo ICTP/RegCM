@@ -18,7 +18,7 @@ module mod_clm_regcm
     ibchb, ibchl, ich4, ichbion, ichdustemd, ichem, ichsursrc, iisop, ino, &
     iochb, iochl, isnowdark, lambm0, mvelpp, nbchl, nochl, obliqr, rcmtimer, &
     rhmax, rhmin, syncro_rad, syncro_srf
-  use mod_ipcc_scenario, only : ghgval, igh_co2, igh_ch4
+  use mod_ipcc_scenario, only : ghg_gridded, ghgval, igh_co2, igh_ch4
   use mod_memutil, only : getmem
   use mod_mppparam, only : bcast, glb_c2l_gs, glb_c2l_ss, glb_l2c_ss, &
     glb_l2c_ss2, glb_l2c_ss4, grid_collect, grid_distribute, iocpu, italk, &
@@ -56,6 +56,10 @@ module mod_clm_regcm
   real(rkx), dimension(:,:), pointer, contiguous :: rcp
   real(rkx), dimension(:,:), pointer, contiguous :: crupre, acp0, acp1, acp2
   real(rk8), dimension(:,:,:), pointer, contiguous :: emis2d
+  ! Greenhouse gases of the driving GCM on the model grid
+  real(rkx), dimension(:,:), pointer, contiguous :: ghg2d => null()
+  real(rk8), dimension(:), pointer, contiguous :: ghgco2 => null()
+  real(rk8), dimension(:), pointer, contiguous :: ghgch4 => null()
 
   type(h_interpolator) :: hint
 
@@ -528,16 +532,18 @@ module mod_clm_regcm
 
     ! interface chemistry / surface
 
+    call gridded_ghg(igh_co2,ghgco2)
+#ifdef LCH4
+    call gridded_ghg(igh_ch4,ghgch4)
+#endif
     if ( ichem /= 1 ) then
       do i = begg, endg
         lat = real(adomain%xlat(i),rk8)
         clm_a2l%forc_pco2(i) = &
-          ghgval(igh_co2,rcmtimer%year,rcmtimer%month,lat) * &
-          clm_a2l%forc_psrf(i)
+          surface_ghg(igh_co2,ghgco2,i,lat) * clm_a2l%forc_psrf(i)
 #ifdef LCH4
         clm_a2l%forc_pch4(i) = &
-          ghgval(igh_ch4,rcmtimer%year,rcmtimer%month,lat) * &
-          clm_a2l%forc_psrf(i)
+          surface_ghg(igh_ch4,ghgch4,i,lat) * clm_a2l%forc_psrf(i)
 #endif
       end do
       !clm_a2l%forc_ndep = 6.34e-5_rk8
@@ -554,12 +560,10 @@ module mod_clm_regcm
       do i = begg, endg
         lat = real(adomain%xlat(i),rkx)
         clm_a2l%forc_pco2(i) = &
-          ghgval(igh_co2,rcmtimer%year,rcmtimer%month,lat) * &
-          clm_a2l%forc_psrf(i)
+          surface_ghg(igh_co2,ghgco2,i,lat) * clm_a2l%forc_psrf(i)
 #ifdef LCH4
         clm_a2l%forc_pch4(i) = &
-          ghgval(igh_ch4,rcmtimer%year,rcmtimer%month,lat) * &
-          clm_a2l%forc_psrf(i)
+          surface_ghg(igh_ch4,ghgch4,i,lat) * clm_a2l%forc_psrf(i)
 #endif
       end do
       if ( use_c13 ) then
@@ -707,6 +711,46 @@ module mod_clm_regcm
     contains
 
 #include <saturation.inc>
+
+      !
+      ! Gas of the driving GCM on the model grid at the land points
+      !
+      subroutine gridded_ghg(igas,vec)
+        implicit none
+        integer(ik4), intent(in) :: igas
+        real(rk8), dimension(:), pointer, contiguous, intent(inout) :: vec
+        integer(ik4) :: ii, jj
+        if ( .not. ghg_gridded(igas) ) return
+        if ( .not. associated(ghg2d) ) then
+          call getmem(ghg2d,jci1,jci2,ici1,ici2,'clm:ghg2d')
+        end if
+        if ( .not. associated(vec) ) then
+          allocate(vec(begg:endg))
+        end if
+        do ii = ici1, ici2
+          do jj = jci1, jci2
+            ghg2d(jj,ii) = ghgval(igas,rcmtimer%year,rcmtimer%month, &
+                                  real(lm%xlat(jj,ii),rk8),jj,ii,     &
+                                  real(lm%sfps(jj,ii),rk8))
+          end do
+        end do
+        call glb_c2l_gs(lndcomm,ghg2d,vec)
+      end subroutine gridded_ghg
+      !
+      ! Mole fraction of the gas at the surface of the land point n
+      !
+      real(rk8) function surface_ghg(igas,vec,n,xlat)
+        implicit none
+        integer(ik4), intent(in) :: igas, n
+        real(rk8), dimension(:), pointer, contiguous, intent(in) :: vec
+        real(rk8), intent(in) :: xlat
+        if ( ghg_gridded(igas) ) then
+          surface_ghg = vec(n)
+        else
+          surface_ghg = ghgval(igas,rcmtimer%year,rcmtimer%month,xlat, &
+                               p=clm_a2l%forc_psrf(n))
+        end if
+      end function surface_ghg
 
   end subroutine atmosphere_to_land
 

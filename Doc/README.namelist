@@ -216,7 +216,9 @@
  pmip4_grid = 'gn',
  /
 !
-! CMIP7 model selection
+! CMIP7 model selection: EC-Earth3-ESM-1-1, CanESM5-1, CNRM-ESM2-1e,
+! UKESM1-3-LL (esm-hist to 2021). The calendar must be the GCM one:
+! gregorian (EC-Earth, CNRM), noleap (CanESM), 360_day (UKESM).
 !
  &cmip7param
  cmip7_model = 'EC-Earth3-ESM-1-1',
@@ -408,6 +410,14 @@
  scenario =   'SSP119', ! AR5 RCP scenario in RPC2.6, RCP4.5, RCP6.0, RCP8.5
                         ! AR4 old CMIP3 scenario to use in A1B, A2, B1, B2
                         ! CONST scenario at year ghg_year_const
+                        ! With dattyp = 'CMIP7' the gases of the driving
+                        ! GCM in domname_GHG.nc (written by icbc in
+                        ! dirglob) replace the scenario ones; the gases
+                        ! not in the file come from the scenario. Each gas
+                        ! (co2, ch4, n2o, cfc11, cfc12, mole fraction with
+                        ! units attribute) may be on (time), (lat,time),
+                        ! (jx,iy,time), (lat,plev,time) or
+                        ! (jx,iy,plev,time), with date(time) as yyyymm
  ghg_year_const = 1950, ! Year to use for a constant GHG concentration values
  idcsst   =          0, ! Use diurnal cycle sst scheme
  iwhitecap =         0, ! Wind whitecapping effect on ocean albedo

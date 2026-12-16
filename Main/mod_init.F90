@@ -783,7 +783,7 @@ module mod_init
         end if
         if ( irrtm == 0 ) then
           call grid_distribute(absemin_io,absemin, &
-                               jci1,jci2,ici1,ici2,1,5*kz+8)
+                               jci1,jci2,ici1,ici2,1,10*kz+3)
         end if
         call subgrid_distribute(sw_io,lms%sw,jci1,jci2, &
                                 ici1,ici2,1,num_soil_layers)

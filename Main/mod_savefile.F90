@@ -401,7 +401,7 @@ module mod_savefile
       end if
 
       if ( irrtm == 0 ) then
-        call getmem(absemin_io,jci1,jci2,ici1,ici2,1,5*kz+8,'absemin_io')
+        call getmem(absemin_io,jci1,jci2,ici1,ici2,1,10*kz+3,'absemin_io')
       end if
 
       call getmem(heatrt_io,jci1,jci2,ici1,ici2,1,kz,'heatrt_io')
@@ -586,7 +586,7 @@ module mod_savefile
 
         if ( irrtm == 0 ) then
           call getmem(absemin_io,jcross1,jcross2, &
-                        icross1,icross2,1,5*kz+8,'absemin_io')
+                        icross1,icross2,1,10*kz+3,'absemin_io')
         end if
 
         call getmem(heatrt_io,jcross1,jcross2, &
@@ -867,7 +867,7 @@ module mod_savefile
     dimids(idmonth) = savedefdim(ncid,'month',12)
     dimids(idnqx) = savedefdim(ncid,'nqx',nqx)
     if ( irrtm == 0 ) then
-      dimids(idabsem) = savedefdim(ncid,'nabsem',5*kz+8)
+      dimids(idabsem) = savedefdim(ncid,'nabsem',10*kz+3)
     end if
     if ( ichem == 1 ) then
       dimids(idntr) = savedefdim(ncid,'ntr',ntr)

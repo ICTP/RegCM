@@ -17,14 +17,16 @@ module mod_cmip7
 
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rkx
-  use mod_cmip7_helper, only : cmip7_2d_var, cmip7_3d_var
+  use mod_cmip7_helper, only : cmip7_2d_var, cmip7_3d_var, cmip7_error
   use mod_message, only : die
-  use mod_date, only : rcm_time_and_date, tochar, yeardayfrac, assignment(=), &
-    operator(+), operator(-), operator(/=), operator(<), operator(<=), &
-    operator(==), operator(>), operator(>=)
-  use mod_stdio, only : stdout
-  use mod_dynparam, only : cmip7_model, dattyp, dayspy, i_band, i_crm, &
-    idynamic, iy, jx, kz, ptop
+  use mod_date, only : gregorian, noleap, y360, rcm_time_and_date, &
+    split_idate, tochar, yeardayfrac, assignment(=), operator(+), &
+    operator(-), operator(/=), operator(<), operator(<=), operator(==), &
+    operator(>), operator(>=)
+  use mod_stdio, only : stderr, stdout
+  use mod_dynparam, only : cmip7_model, dattyp, dayspy, dirglob, domname, &
+    globidate1, globidate2, i_band, i_crm, ical, idynamic, iy, jx, kz, &
+    pthsep, ptop
   use mod_memutil, only : getmem
   use mod_grid, only : dlat, dlon, pa, pjd, pju, pjv, sigmah, tlayer, topogm, &
     topou, topov, ulat, ulon, vlat, vlon, xlat, xlon, z0, za, zetau, zetav
@@ -34,11 +36,16 @@ module mod_cmip7
   use mod_vectutil, only : crs2dot, ucrs2dot, vcrs2dot
   use mod_mksst, only : readsst
   use mod_humid, only : sph2mxr
-  use mod_hgt, only : height, htsig
+  use mod_hgt, only : height, htsig, psig
+  use mod_constants, only : ep1
   use mod_vertint, only : intgtb, intlin, intlog, intpsn, intv1, intv2, &
     intv3, intz1, intz3, intzps
   use netcdf
-  use mod_cmip7_ecea, only : read_2d_ecea, read_3d_ecea, read_fx_ecea
+  use mod_cmip7_ecea, only : read_2d_ecea, read_3d_ecea, read_fx_ecea, &
+    read_co2_ecea
+  use mod_cmip7_cccma, only : read_2d_cccma, read_3d_cccma, read_fx_cccma
+  use mod_cmip7_cnrm, only : read_2d_cnrm, read_3d_cnrm, read_fx_cnrm
+  use mod_cmip7_ukesm, only : read_2d_ukesm, read_3d_ukesm, read_fx_ukesm
 
   implicit none
 
@@ -69,6 +76,7 @@ module mod_cmip7
   real(rkx) :: pss, pst
 
   real(rkx), dimension(:,:,:), pointer, contiguous :: pa_in, zp_in
+  real(rkx), dimension(:,:,:), pointer, contiguous :: tv_in
   real(rkx), dimension(:,:,:), pointer, contiguous :: tvar
   real(rkx), dimension(:,:,:), pointer, contiguous :: uvar
   real(rkx), dimension(:,:,:), pointer, contiguous :: vvar
@@ -136,7 +144,7 @@ module mod_cmip7
           call read_3d_ecea(idate,ta,only_coord)
           ua%vcoord => ta%vcoord
           va%vcoord => ta%vcoord
-          qa%vcoord => qa%vcoord
+          qa%vcoord => ta%vcoord
           call read_3d_ecea(idate,ua,only_coord)
           call read_3d_ecea(idate,va,only_coord)
           call read_3d_ecea(idate,qa,only_coord)
@@ -159,6 +167,215 @@ module mod_cmip7
           call getmem(uah,1,jx,1,iy,1,nkin,'cmip7:ecea:uah')
           call getmem(vah,1,jx,1,iy,1,nkin,'cmip7:ecea:vah')
           call getmem(zgh,1,jx,1,iy,1,nkin,'cmip7:ecea:zgh')
+        case ( 'CanESM5-1' )
+          if ( ical /= noleap ) then
+            write(stderr,*) 'CanESM5-1 requires noleap calendar.'
+            call die(__FILE__,'Calendar mismatch',1)
+          end if
+          allocate(ps,ua,va,ta,qa,zg,orog)
+          ps%vname = 'ps'
+          ua%vname = 'ua'
+          va%vname = 'va'
+          ta%vname = 'ta'
+          qa%vname = 'hus'
+          zg%vname = 'zg'
+          orog%vname = 'orog'
+          call read_fx_cccma(orog)
+          if ( idynamic == 3 ) then
+            allocate(orog%hint(3))
+            call h_interpolator_create(orog%hint(1),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, xlat, xlon)
+            call h_interpolator_create(orog%hint(2),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, ulat, ulon)
+            call h_interpolator_create(orog%hint(3),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, vlat, vlon)
+          else
+            allocate(orog%hint(2))
+            call h_interpolator_create(orog%hint(1),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, xlat, xlon)
+            call h_interpolator_create(orog%hint(2),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, dlat, dlon)
+          end if
+          ps%hint => orog%hint
+          ta%hint => orog%hint
+          ua%hint => orog%hint
+          va%hint => orog%hint
+          qa%hint => orog%hint
+          zg%hint => orog%hint
+          ps%hcoord => orog%hcoord
+          ta%hcoord => orog%hcoord
+          ua%hcoord => orog%hcoord
+          va%hcoord => orog%hcoord
+          qa%hcoord => orog%hcoord
+          zg%hcoord => orog%hcoord
+          call read_2d_cccma(idate,ps,only_coord)
+          call read_3d_cccma(idate,ta,only_coord)
+          ua%vcoord => ta%vcoord
+          va%vcoord => ta%vcoord
+          qa%vcoord => ta%vcoord
+          call read_3d_cccma(idate,ua,only_coord)
+          call read_3d_cccma(idate,va,only_coord)
+          call read_3d_cccma(idate,qa,only_coord)
+          nkin = nipl
+          call getmem(sigmar,1,nkin,'cmip7:cccma:sigmar')
+          do k = 1, nkin
+            sigmar(k) = (fplev(k)-fplev(nkin))/(fplev(1)-fplev(nkin))
+          end do
+          pss = (fplev(1)-fplev(nkin))/10.0_rkx
+          pst = fplev(nkin)/10.0_rkx
+          call getmem(pa_in,1,ta%ni,1,ta%nj,1,ta%nk,'cmip7:cccma:pa_in')
+          call getmem(zp_in,1,ta%ni,1,ta%nj,1,ta%nk,'cmip7:cccma:zp_in')
+          call getmem(tvar,1,ta%ni,1,ta%nj,1,nkin,'cmip7:cccma:tvar')
+          call getmem(uvar,1,ua%ni,1,ua%nj,1,nkin,'cmip7:cccma:uvar')
+          call getmem(vvar,1,va%ni,1,va%nj,1,nkin,'cmip7:cccma:vvar')
+          call getmem(qvar,1,qa%ni,1,qa%nj,1,nkin,'cmip7:cccma:qvar')
+          call getmem(zvar,1,ta%ni,1,ta%nj,1,nkin,'cmip7:cccma:zvar')
+          call getmem(tah,1,jx,1,iy,1,nkin,'cmip7:cccma:tah')
+          call getmem(qah,1,jx,1,iy,1,nkin,'cmip7:cccma:qah')
+          call getmem(uah,1,jx,1,iy,1,nkin,'cmip7:cccma:uah')
+          call getmem(vah,1,jx,1,iy,1,nkin,'cmip7:cccma:vah')
+          call getmem(zgh,1,jx,1,iy,1,nkin,'cmip7:cccma:zgh')
+        case ( 'CNRM-ESM2-1e' )
+          if ( ical /= gregorian ) then
+            write(stderr,*) 'CanESM5-1 requires gregorian calendar.'
+            call die(__FILE__,'Calendar mismatch',1)
+          end if
+          allocate(ps,ua,va,ta,qa,zg,orog)
+          ps%vname = 'ps'
+          ua%vname = 'ua'
+          va%vname = 'va'
+          ta%vname = 'ta'
+          qa%vname = 'hus'
+          zg%vname = 'zg'
+          orog%vname = 'orog'
+          call read_fx_cnrm(orog)
+          if ( idynamic == 3 ) then
+            allocate(orog%hint(3))
+            call h_interpolator_create(orog%hint(1),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, xlat, xlon)
+            call h_interpolator_create(orog%hint(2),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, ulat, ulon)
+            call h_interpolator_create(orog%hint(3),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, vlat, vlon)
+          else
+            allocate(orog%hint(2))
+            call h_interpolator_create(orog%hint(1),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, xlat, xlon)
+            call h_interpolator_create(orog%hint(2),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, dlat, dlon)
+          end if
+          ps%hint => orog%hint
+          ta%hint => orog%hint
+          ua%hint => orog%hint
+          va%hint => orog%hint
+          qa%hint => orog%hint
+          zg%hint => orog%hint
+          ps%hcoord => orog%hcoord
+          ta%hcoord => orog%hcoord
+          ua%hcoord => orog%hcoord
+          va%hcoord => orog%hcoord
+          qa%hcoord => orog%hcoord
+          zg%hcoord => orog%hcoord
+          call read_2d_cnrm(idate,ps,only_coord)
+          call read_3d_cnrm(idate,ta,only_coord)
+          ua%vcoord => ta%vcoord
+          va%vcoord => ta%vcoord
+          qa%vcoord => ta%vcoord
+          call read_3d_cnrm(idate,ua,only_coord)
+          call read_3d_cnrm(idate,va,only_coord)
+          call read_3d_cnrm(idate,qa,only_coord)
+          nkin = nipl
+          call getmem(sigmar,1,nkin,'cmip7:cnrm:sigmar')
+          do k = 1, nkin
+            sigmar(k) = (fplev(k)-fplev(nkin))/(fplev(1)-fplev(nkin))
+          end do
+          pss = (fplev(1)-fplev(nkin))/10.0_rkx
+          pst = fplev(nkin)/10.0_rkx
+          call getmem(pa_in,1,ta%ni,1,ta%nj,1,ta%nk,'cmip7:cnrm:pa_in')
+          call getmem(zp_in,1,ta%ni,1,ta%nj,1,ta%nk,'cmip7:cnrm:zp_in')
+          call getmem(tvar,1,ta%ni,1,ta%nj,1,nkin,'cmip7:cnrm:tvar')
+          call getmem(uvar,1,ua%ni,1,ua%nj,1,nkin,'cmip7:cnrm:uvar')
+          call getmem(vvar,1,va%ni,1,va%nj,1,nkin,'cmip7:cnrm:vvar')
+          call getmem(qvar,1,qa%ni,1,qa%nj,1,nkin,'cmip7:cnrm:qvar')
+          call getmem(zvar,1,ta%ni,1,ta%nj,1,nkin,'cmip7:cnrm:zvar')
+          call getmem(tah,1,jx,1,iy,1,nkin,'cmip7:cnrm:tah')
+          call getmem(qah,1,jx,1,iy,1,nkin,'cmip7:cnrm:qah')
+          call getmem(uah,1,jx,1,iy,1,nkin,'cmip7:cnrm:uah')
+          call getmem(vah,1,jx,1,iy,1,nkin,'cmip7:cnrm:vah')
+          call getmem(zgh,1,jx,1,iy,1,nkin,'cmip7:cnrm:zgh')
+        case ( 'UKESM1-3-LL' )
+          if ( ical /= y360 ) then
+            write(stderr,*) 'CanESM5-1 requires 360_day calendar.'
+            call die(__FILE__,'Calendar mismatch',1)
+          end if
+          allocate(ps,ua,va,ta,qa,zg,orog)
+          ps%vname = 'ps'
+          ua%vname = 'ua'
+          va%vname = 'va'
+          ta%vname = 'ta'
+          qa%vname = 'hus'
+          zg%vname = 'zg'
+          orog%vname = 'orog'
+          call read_fx_ukesm(orog)
+          if ( idynamic == 3 ) then
+            allocate(orog%hint(3))
+            call h_interpolator_create(orog%hint(1),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, xlat, xlon)
+            call h_interpolator_create(orog%hint(2),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, ulat, ulon)
+            call h_interpolator_create(orog%hint(3),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, vlat, vlon)
+          else
+            allocate(orog%hint(2))
+            call h_interpolator_create(orog%hint(1),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, xlat, xlon)
+            call h_interpolator_create(orog%hint(2),orog%hcoord%lat1d, &
+              orog%hcoord%lon1d, dlat, dlon)
+          end if
+          ps%hint => orog%hint
+          ta%hint => orog%hint
+          ua%hint => orog%hint
+          va%hint => orog%hint
+          qa%hint => orog%hint
+          zg%hint => orog%hint
+          ps%hcoord => orog%hcoord
+          ta%hcoord => orog%hcoord
+          ua%hcoord => orog%hcoord
+          va%hcoord => orog%hcoord
+          qa%hcoord => orog%hcoord
+          zg%hcoord => orog%hcoord
+          call read_2d_ukesm(idate,ps,only_coord)
+          call read_3d_ukesm(idate,ta,only_coord)
+          ua%vcoord => ta%vcoord
+          va%vcoord => ta%vcoord
+          qa%vcoord => ta%vcoord
+          call read_3d_ukesm(idate,ua,only_coord)
+          call read_3d_ukesm(idate,va,only_coord)
+          call read_3d_ukesm(idate,qa,only_coord)
+          nkin = nipl
+          call getmem(sigmar,1,nkin,'cmip7:ukesm:sigmar')
+          do k = 1, nkin
+            sigmar(k) = (fplev(k)-fplev(nkin))/(fplev(1)-fplev(nkin))
+          end do
+          pss = (fplev(1)-fplev(nkin))/10.0_rkx
+          pst = fplev(nkin)/10.0_rkx
+          call getmem(pa_in,1,ta%ni,1,ta%nj,1,ta%nk,'cmip7:ukesm:pa_in')
+          call getmem(zp_in,1,ta%ni,1,ta%nj,1,ta%nk,'cmip7:ukesm:zp_in')
+          call getmem(tv_in,1,ta%ni,1,ta%nj,1,ta%nk,'cmip7:ukesm:tv_in')
+          ! Height of the hybrid height levels, z = a + b * orog
+          do k = 1, ta%nk
+            zp_in(:,:,k) = ta%vcoord%ak(k) + ta%vcoord%bk(k) * orog%var(:,:)
+          end do
+          call getmem(tvar,1,ta%ni,1,ta%nj,1,nkin,'cmip7:ukesm:tvar')
+          call getmem(uvar,1,ua%ni,1,ua%nj,1,nkin,'cmip7:ukesm:uvar')
+          call getmem(vvar,1,va%ni,1,va%nj,1,nkin,'cmip7:ukesm:vvar')
+          call getmem(qvar,1,qa%ni,1,qa%nj,1,nkin,'cmip7:ukesm:qvar')
+          call getmem(zvar,1,ta%ni,1,ta%nj,1,nkin,'cmip7:ukesm:zvar')
+          call getmem(tah,1,jx,1,iy,1,nkin,'cmip7:ukesm:tah')
+          call getmem(qah,1,jx,1,iy,1,nkin,'cmip7:ukesm:qah')
+          call getmem(uah,1,jx,1,iy,1,nkin,'cmip7:ukesm:uah')
+          call getmem(vah,1,jx,1,iy,1,nkin,'cmip7:ukesm:vah')
+          call getmem(zgh,1,jx,1,iy,1,nkin,'cmip7:ukesm:zgh')
         case default
           call die(__FILE__,'Unsupported cmi76 model. Stop at line ',__LINE__)
       end select
@@ -169,6 +386,8 @@ module mod_cmip7
         call getmem(hu,1,jx,1,iy,1,nkin,'cmip7:hu')
         call getmem(hv,1,jx,1,iy,1,nkin,'cmip7:hv')
       end if
+
+      call write_cmip7_ghg( )
 
       write (stdout,*) 'Read in Static fields OK'
     end subroutine init_cmip7
@@ -214,6 +433,119 @@ module mod_cmip7
 !$OMP END SECTIONS
             ps%var = ps%var * 0.01_rkx
             call htsig(zp_in,ta%var,pa_in,qa%var,ps%var,orog%var)
+            call height(zvar,zp_in,ta%var,ps%var,pa_in,orog%var, &
+                        ta%ni,ta%nj,ta%nk,fplev,nkin)
+          case ( 'CanESM5-1' )
+!$OMP SECTIONS
+!$OMP SECTION
+            call read_2d_cccma(idate,ps)
+!$OMP SECTION
+            call read_3d_cccma(idate,ua)
+!$OMP SECTION
+            call read_3d_cccma(idate,va)
+!$OMP SECTION
+            call read_3d_cccma(idate,ta)
+!$OMP SECTION
+            call read_3d_cccma(idate,qa)
+!$OMP END SECTIONS
+            call sph2mxr(qa%var,qa%ni,qa%nj,qa%nk)
+            do k = 1, ta%nk
+              do j = 1, ta%nj
+                do i = 1, ta%ni
+                  pa_in(i,j,k) = ta%vcoord%ak(k) + ta%vcoord%bk(k) * ps%var(i,j)
+                end do
+              end do
+            end do
+            pa_in = pa_in * 0.01_rkx
+!$OMP SECTIONS
+!$OMP SECTION
+            call intlin(uvar,ua%var,pa_in,ua%ni,ua%nj,ua%nk,fplev,nkin)
+!$OMP SECTION
+            call intlin(vvar,va%var,pa_in,va%ni,va%nj,va%nk,fplev,nkin)
+!$OMP SECTION
+            call intlog(tvar,ta%var,pa_in,ta%ni,ta%nj,ta%nk,fplev,nkin)
+!$OMP SECTION
+            call intlin(qvar,qa%var,pa_in,qa%ni,qa%nj,qa%nk,fplev,nkin)
+!$OMP END SECTIONS
+            ps%var = ps%var * 0.01_rkx
+            call htsig(zp_in,ta%var,pa_in,qa%var,ps%var,orog%var)
+            call height(zvar,zp_in,ta%var,ps%var,pa_in,orog%var, &
+                        ta%ni,ta%nj,ta%nk,fplev,nkin)
+          case ( 'CNRM-ESM2-1e' )
+!$OMP SECTIONS
+!$OMP SECTION
+            call read_2d_cnrm(idate,ps)
+!$OMP SECTION
+            call read_3d_cnrm(idate,ua)
+!$OMP SECTION
+            call read_3d_cnrm(idate,va)
+!$OMP SECTION
+            call read_3d_cnrm(idate,ta)
+!$OMP SECTION
+            call read_3d_cnrm(idate,qa)
+!$OMP END SECTIONS
+            ! The spectral model specific humidity has small negative
+            ! values close to the surface.
+            qa%var = max(qa%var,0.0_rkx)
+            call sph2mxr(qa%var,qa%ni,qa%nj,qa%nk)
+            do k = 1, ta%nk
+              do j = 1, ta%nj
+                do i = 1, ta%ni
+                  pa_in(i,j,k) = ta%vcoord%ak(k) + ta%vcoord%bk(k) * ps%var(i,j)
+                end do
+              end do
+            end do
+            pa_in = pa_in * 0.01_rkx
+!$OMP SECTIONS
+!$OMP SECTION
+            call intlin(uvar,ua%var,pa_in,ua%ni,ua%nj,ua%nk,fplev,nkin)
+!$OMP SECTION
+            call intlin(vvar,va%var,pa_in,va%ni,va%nj,va%nk,fplev,nkin)
+!$OMP SECTION
+            call intlog(tvar,ta%var,pa_in,ta%ni,ta%nj,ta%nk,fplev,nkin)
+!$OMP SECTION
+            call intlin(qvar,qa%var,pa_in,qa%ni,qa%nj,qa%nk,fplev,nkin)
+!$OMP END SECTIONS
+            ps%var = ps%var * 0.01_rkx
+            call htsig(zp_in,ta%var,pa_in,qa%var,ps%var,orog%var)
+            call height(zvar,zp_in,ta%var,ps%var,pa_in,orog%var, &
+                        ta%ni,ta%nj,ta%nk,fplev,nkin)
+          case ( 'UKESM1-3-LL' )
+!$OMP SECTIONS
+!$OMP SECTION
+            call read_2d_ukesm(idate,ps)
+!$OMP SECTION
+            call read_3d_ukesm(idate,ua)
+!$OMP SECTION
+            call read_3d_ukesm(idate,va)
+!$OMP SECTION
+            call read_3d_ukesm(idate,ta)
+!$OMP SECTION
+            call read_3d_ukesm(idate,qa)
+!$OMP END SECTIONS
+            ! Pressure on the height levels from the hydrostatic relation
+            ! with the virtual temperature, upward from the surface.
+            do k = 1, ta%nk
+              do j = 1, ta%nj
+                do i = 1, ta%ni
+                  tv_in(i,j,k) = ta%var(i,j,k) * (1.0_rkx + ep1*qa%var(i,j,k))
+                end do
+              end do
+            end do
+            call psig(tv_in,zp_in,pa_in,ps%var,orog%var,ta%ni,ta%nj,ta%nk)
+            call sph2mxr(qa%var,qa%ni,qa%nj,qa%nk)
+            pa_in = pa_in * 0.01_rkx
+!$OMP SECTIONS
+!$OMP SECTION
+            call intlin(uvar,ua%var,pa_in,ua%ni,ua%nj,ua%nk,fplev,nkin)
+!$OMP SECTION
+            call intlin(vvar,va%var,pa_in,va%ni,va%nj,va%nk,fplev,nkin)
+!$OMP SECTION
+            call intlog(tvar,ta%var,pa_in,ta%ni,ta%nj,ta%nk,fplev,nkin)
+!$OMP SECTION
+            call intlin(qvar,qa%var,pa_in,qa%ni,qa%nj,qa%nk,fplev,nkin)
+!$OMP END SECTIONS
+            ps%var = ps%var * 0.01_rkx
             call height(zvar,zp_in,ta%var,ps%var,pa_in,orog%var, &
                         ta%ni,ta%nj,ta%nk,fplev,nkin)
           case default
@@ -293,6 +625,82 @@ module mod_cmip7
 !$OMP END SECTIONS
       end if
     end subroutine get_cmip7
+
+    !
+    ! Write the monthly CO2 of the GCM (ppm on latitude bands of equal
+    ! width from the South Pole) for all the months of the run in the
+    ! file domname_CO2.nc, read by the model in place of the scenario CO2.
+    !
+    !
+    ! Greenhouse gases of the GCM for the months of the run, in the file
+    ! domname_GHG.nc read by the model (mod_ipcc_scenario) in place of
+    ! the scenario values. EC-Earth3-ESM-1-1 gives the global mean CO2.
+    !
+    subroutine write_cmip7_ghg( )
+      implicit none
+      character(len=1024) :: filename
+      integer(ik4) :: nmon, n, y, m, y1, m1, y2, m2, d, h
+      integer(ik4) :: istatus, ncid, idtim, ivdat, ivco2
+      integer(ik4), allocatable, dimension(:) :: idate
+      real(rkx), allocatable, dimension(:) :: co2
+      real(rkx), dimension(1) :: val
+
+      select case (cmip7_model)
+        case ( 'EC-Earth3-ESM-1-1' )
+          continue
+        case default
+          write (stdout,*) 'No GCM greenhouse gases for ', trim(cmip7_model)
+          return
+      end select
+      call split_idate(globidate1,y1,m1,d,h)
+      call split_idate(globidate2,y2,m2,d,h)
+      nmon = (y2-y1)*12 + m2 - m1 + 1
+      allocate(idate(nmon), co2(nmon))
+      y = y1
+      m = m1
+      do n = 1, nmon
+        idate(n) = y*100 + m
+        call read_co2_ecea(y,m,val)
+        co2(n) = val(1)
+        m = m + 1
+        if ( m > 12 ) then
+          m = 1
+          y = y + 1
+        end if
+      end do
+      filename = trim(dirglob)//pthsep//trim(domname)//'_GHG.nc'
+      istatus = nf90_create(filename,nf90_clobber,ncid)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error create '//filename)
+      istatus = nf90_def_dim(ncid,'time',nmon,idtim)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error define time dim')
+      istatus = nf90_def_var(ncid,'date',nf90_int,idtim,ivdat)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error define date var')
+      istatus = nf90_put_att(ncid,ivdat,'long_name','Year and month')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
+      istatus = nf90_put_att(ncid,ivdat,'units','yyyymm')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
+      istatus = nf90_def_var(ncid,'co2',nf90_double,idtim,ivco2)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error define co2 var')
+      istatus = nf90_put_att(ncid,ivco2,'long_name', &
+        'Mole fraction of carbon dioxide in air')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error co2 attribute')
+      istatus = nf90_put_att(ncid,ivco2,'units','1e-6')
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error co2 attribute')
+      istatus = nf90_put_att(ncid,nf90_global,'source_model',cmip7_model)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error global attribute')
+      istatus = nf90_enddef(ncid)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error enddef')
+      istatus = nf90_put_var(ncid,ivdat,idate)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error write date')
+      istatus = nf90_put_var(ncid,ivco2,co2)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error write co2')
+      istatus = nf90_close(ncid)
+      call cmip7_error(istatus,__FILE__,__LINE__,'Error close '//filename)
+      write (stdout,'(a,i0,a,i0,a,f8.3,a,f8.3)') ' GCM GHG written for ', &
+        idate(1), '-', idate(nmon), ' CO2 ppm range ', minval(co2), ' - ', &
+        maxval(co2)
+      deallocate(idate, co2)
+    end subroutine write_cmip7_ghg
 
     subroutine conclude_cmip7( )
       implicit none

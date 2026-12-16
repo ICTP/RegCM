@@ -25,7 +25,7 @@ module mod_cmip7_ecea
   use mod_memutil, only : getmem
   use mod_kdinterp, only : h_interpolator_create
   use mod_cmip7_helper, only : cmip7_2d_var, cmip7_3d_var, cmip7_error, &
-    cmip7_fxpath, cmip7_path
+    cmip7_check_record, cmip7_fxpath, cmip7_path
   use netcdf
 
   implicit none
@@ -35,6 +35,7 @@ module mod_cmip7_ecea
   character(len=*), parameter :: ecea_version = 'v20260910'
 
   public :: read_3d_ecea, read_2d_ecea, read_fx_ecea, read_sst_ecea
+  public :: read_co2_ecea
 
   contains
 
@@ -114,6 +115,7 @@ module mod_cmip7_ecea
 
     recursive subroutine read_3d_ecea(idate,v,lonlyc)
       implicit none
+      logical :: lfresh
       type(rcm_time_and_date), intent(in) :: idate
       type(cmip7_3d_var), pointer, intent(inout) :: v
       logical, optional, intent(in) :: lonlyc
@@ -124,6 +126,7 @@ module mod_cmip7_ecea
       real(rk8), dimension(2) :: times
       type(rcm_time_interval) :: tdif
 
+      lfresh = ( v%ncid == -1 )
       if ( v%ncid == -1 ) then
         call split_idate(idate, year, month, day, hour)
         write(v%filename,'(a,i0.4,i0.2,a,i0.4,i0.2,i2,a)') &
@@ -190,6 +193,9 @@ module mod_cmip7_ecea
       tdif = idate - v%first_date
       irec = nint(tohours(tdif)/6.0) + 1
 
+      if ( lfresh ) then
+        call cmip7_check_record(irec,v%nrec,v%filename)
+      end if
       if ( irec > v%nrec ) then
         istatus = nf90_close(v%ncid)
         call cmip7_error(istatus,__FILE__,__LINE__, &
@@ -218,6 +224,7 @@ module mod_cmip7_ecea
 
     recursive subroutine read_2d_ecea(idate,v,lonlyc)
       implicit none
+      logical :: lfresh
       type(rcm_time_and_date), intent(in) :: idate
       type(cmip7_2d_var), pointer, intent(inout) :: v
       logical, optional, intent(in) :: lonlyc
@@ -228,6 +235,7 @@ module mod_cmip7_ecea
       real(rk8), dimension(2) :: times
       type(rcm_time_interval) :: tdif
 
+      lfresh = ( v%ncid == -1 )
       if ( v%ncid == -1 ) then
         call split_idate(idate, year, month, day, hour)
         write(v%filename,'(a,i0.4,i0.2,a,i0.4,i0.2,i2,a)') &
@@ -288,6 +296,9 @@ module mod_cmip7_ecea
       tdif = idate - v%first_date
       irec = nint(tohours(tdif)/6.0) + 1
 
+      if ( lfresh ) then
+        call cmip7_check_record(irec,v%nrec,v%filename)
+      end if
       if ( irec > v%nrec ) then
         istatus = nf90_close(v%ncid)
         call cmip7_error(istatus,__FILE__,__LINE__, &
@@ -346,6 +357,7 @@ module mod_cmip7_ecea
 
     recursive subroutine read_sst_ecea(idate,v,lat,lon)
       implicit none
+      logical :: lfresh
       type(rcm_time_and_date), intent(in) :: idate
       type(cmip7_2d_var), intent(inout) :: v
       real(rkx), pointer, contiguous, dimension(:,:), intent(in) :: lat, lon
@@ -356,6 +368,7 @@ module mod_cmip7_ecea
       real(rk8), dimension(2) :: times
       type(rcm_time_interval) :: tdif
 
+      lfresh = ( v%ncid == -1 )
       if ( v%ncid == -1 ) then
         call split_idate(idate, year, month, day, hour)
         y1 = year/10*10
@@ -420,6 +433,9 @@ module mod_cmip7_ecea
       tdif = idate - v%first_date
       irec = int((tohours(tdif)+12)/24) + 1
 
+      if ( lfresh ) then
+        call cmip7_check_record(irec,v%nrec,v%filename)
+      end if
       if ( irec > v%nrec ) then
         istatus = nf90_close(v%ncid)
         call cmip7_error(istatus,__FILE__,__LINE__, &
@@ -446,6 +462,46 @@ module mod_cmip7_ecea
         v%var = v%var + 273.15_rkx
       end where
     end subroutine read_sst_ecea
+
+    !
+    ! Monthly global mean near surface CO2 (ppm) of the month, a single
+    ! latitude band. The files hold 50 years from 1850, the last one
+    ! 2000-2021.
+    !
+    subroutine read_co2_ecea(year,month,co2)
+      implicit none
+      integer(ik4), intent(in) :: year, month
+      real(rkx), dimension(:), intent(out) :: co2
+      character(len=1024) :: filename
+      integer(ik4) :: istatus, ncid, ivar, y1, y2
+      integer(ik4), dimension(3) :: istart, icount
+      real(rkx), dimension(1,1,1) :: val
+
+      y1 = 1850 + ((year-1850)/50)*50
+      y2 = min(y1+49,2021)
+      write(filename,'(a,i0.4,a,i0.4,a)') &
+          trim(cmip7_path(year,'mon',ecea_version,'co2')), &
+          y1, '01-', y2, '12.nc'
+      istatus = nf90_open(filename,nf90_nowrite,ncid)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error opening file '//trim(filename)//'.')
+      istatus = nf90_inq_varid(ncid,'co2',ivar)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error searching co2 var in file '//trim(filename)//'.')
+      istart(1) = 1
+      istart(2) = 1
+      istart(3) = (year-y1)*12 + month
+      icount(1) = 1
+      icount(2) = 1
+      icount(3) = 1
+      istatus = nf90_get_var(ncid,ivar,val,istart,icount)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error reading co2 from file '//trim(filename)//'.')
+      istatus = nf90_close(ncid)
+      call cmip7_error(istatus,__FILE__,__LINE__, &
+        'Error close file '//trim(filename)//'.')
+      co2(:) = val(1,1,1)
+    end subroutine read_co2_ecea
 
 end module mod_cmip7_ecea
 

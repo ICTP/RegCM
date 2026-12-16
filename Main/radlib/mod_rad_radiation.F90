@@ -19,7 +19,8 @@ module mod_rad_radiation
   use mod_realkinds, only : rk8, rkx
   use mod_stdio, only : stderr
   use mod_mpmessage, only : fatal
-  use mod_dynparam, only : kz, kzp1, kzp2, kzp3, kzp4, nspi
+  use mod_dynparam, only : ici1, jci1, jci2, kz, kzp1, kzp2, kzp3, kzp4, &
+    nspi
   use mod_constants, only : amcfc11, amcfc12, amch4, amco2, amd, amn2o, amo3, &
     cpd, dlowval, egrav, ep2, navgdr, sigm, stdp
 #ifdef DEBUG
@@ -27,7 +28,7 @@ module mod_rad_radiation
 #endif
   use mod_runparams, only : idirect, ichem, iclimaaer
   use mod_runparams, only : scon, iccmswcld
-  use mod_ipcc_scenario, only : ghgval, igh_cfc11, igh_cfc12, igh_ch4, &
+  use mod_ipcc_scenario, only : ghgcol, igh_cfc11, igh_cfc12, igh_ch4, &
     igh_co2, igh_n2o
 
   ! Used by this module only
@@ -53,7 +54,7 @@ module mod_rad_radiation
     real(rk8), dimension(:), pointer, contiguous :: dlat => null( )
     real(rk8), dimension(:), pointer, contiguous :: xptrop => null( )
     ! co2, ch4, n2o, cfc11, cfc12 before the stratospheric scaling
-    real(rk8), dimension(:,:), pointer, contiguous :: ghg => null( )
+    real(rk8), dimension(:,:,:), pointer, contiguous :: ghg => null( )
     real(rk8), dimension(:), pointer, contiguous :: ts => null( )
     real(rk8), dimension(:), pointer, contiguous :: ps => null( )
     real(rk8), dimension(:), pointer, contiguous :: fsns => null( )
@@ -1585,12 +1586,14 @@ module mod_rad_radiation
   !
   ! Input
   !   lat      - Latitude
+  !   pmid     - Level pressure (Pa)
   !   iyear    - year YYYY
   !   imonth   - Month 1-12
   !
   ! Output
   !
-  !   ALL PROFILES FOR NOW HAVE SAME VALUE EVERY LEVEL (Step for CMIP7)
+  !   The profiles have the same value at every level, unless the gas of
+  !   the driving GCM is given on pressure levels.
   !
   !   co2      - Carbon dioxide mass mixing ratio profile
   !   ch4      - Methane mass mixing ratio profile
@@ -1600,34 +1603,43 @@ module mod_rad_radiation
   !
   !-----------------------------------------------------------------------
   !
-  subroutine radini(n1,n2,iyear,imonth,lat,co2,ch4,n2o,cfc11,cfc12)
+  subroutine radini(n1,n2,iyear,imonth,lat,pmid,co2,ch4,n2o,cfc11,cfc12)
     implicit none
     integer(ik4), intent(in) :: n1, n2, iyear, imonth
     real(rk8), dimension(n1:n2), intent(in) :: lat
+    real(rk8), dimension(kz,n1:n2), intent(in) :: pmid
     real(rk8), dimension(kz,n1:n2), intent(out) :: co2, ch4, n2o
     real(rk8), dimension(kz,n1:n2), intent(out) :: cfc11, cfc12
-    real(rk8) :: val(5,n1:n2)
-    integer(ik4) :: n, k
+    real(rkx), dimension(kz) :: val
+    integer(ik4) :: n, k, j, i, nj
     !
     ! Set general radiation consts; convert to cgs units where
-    ! appropriate.
+    ! appropriate. The column n is at the cross point (j,i).
     !
-    ! Cannot be done in parallel because it requires I/O from file
-    ! The I/O from file is now removed from ghgval!
-    !
+    nj = jci2 - jci1 + 1
     do n = n1, n2
-      val(1,n) = ghgval(igh_co2,iyear,imonth,lat(n))*(amco2/amd)
-      val(2,n) = ghgval(igh_ch4,iyear,imonth,lat(n))*(amch4/amd)
-      val(3,n) = ghgval(igh_n2o,iyear,imonth,lat(n))*(amn2o/amd)
-      val(4,n) = ghgval(igh_cfc11,iyear,imonth,lat(n))*(amcfc11/amd)
-      val(5,n) = ghgval(igh_cfc12,iyear,imonth,lat(n))*(amcfc12/amd)
-    end do
-    do concurrent (k=1:kz, n=n1:n2)
-      co2(k,n) = val(1,n)
-      ch4(k,n) = val(2,n)
-      n2o(k,n) = val(3,n)
-      cfc11(k,n) = val(4,n)
-      cfc12(k,n) = val(5,n)
+      j = jci1 + mod(n-1,nj)
+      i = ici1 + (n-1)/nj
+      call ghgcol(igh_co2,iyear,imonth,lat(n),j,i,pmid(:,n),val)
+      do k = 1, kz
+        co2(k,n) = val(k)*(amco2/amd)
+      end do
+      call ghgcol(igh_ch4,iyear,imonth,lat(n),j,i,pmid(:,n),val)
+      do k = 1, kz
+        ch4(k,n) = val(k)*(amch4/amd)
+      end do
+      call ghgcol(igh_n2o,iyear,imonth,lat(n),j,i,pmid(:,n),val)
+      do k = 1, kz
+        n2o(k,n) = val(k)*(amn2o/amd)
+      end do
+      call ghgcol(igh_cfc11,iyear,imonth,lat(n),j,i,pmid(:,n),val)
+      do k = 1, kz
+        cfc11(k,n) = val(k)*(amcfc11/amd)
+      end do
+      call ghgcol(igh_cfc12,iyear,imonth,lat(n),j,i,pmid(:,n),val)
+      do k = 1, kz
+        cfc12(k,n) = val(k)*(amcfc12/amd)
+      end do
     end do
     !
     ! Set execution flag for aerosol and their interaction with radiation
@@ -5453,11 +5465,11 @@ module mod_rad_radiation
     real(rk8), dimension(kzp1,rt%n1:rt%n2) :: pnm, plco2, co2pth, plh2o
     real(rk8), dimension(kzp1,rt%n1:rt%n2) :: tclrsf, cld
     do concurrent ( k = 1:kz, n = rt%n1:rt%n2 )
-      co2(k,n) = rt%ghg(1,n)
-      ch4(k,n) = rt%ghg(2,n)
-      n2o(k,n) = rt%ghg(3,n)
-      cfc11(k,n) = rt%ghg(4,n)
-      cfc12(k,n) = rt%ghg(5,n)
+      co2(k,n) = rt%ghg(k,1,n)
+      ch4(k,n) = rt%ghg(k,2,n)
+      n2o(k,n) = rt%ghg(k,3,n)
+      cfc11(k,n) = rt%ghg(k,4,n)
+      cfc12(k,n) = rt%ghg(k,5,n)
     end do
     cld(:,:) = 0.0_rk8
     call radinp(rt%n1,rt%n2,rt%pmid,rt%pint,rt%q,co2,cld, &
@@ -5572,15 +5584,15 @@ module mod_rad_radiation
     ! Set latitude dependent radiation input: radini sets many
     ! radiation parameters
     !
-    call radini(rt%n1,rt%n2,iyear,imonth,rt%dlat, &
+    call radini(rt%n1,rt%n2,iyear,imonth,rt%dlat,rt%pmid, &
                 co2,ch4,n2o,cfc11,cfc12)
     if ( rt%labsem ) then
-      do concurrent ( n = rt%n1:rt%n2 )
-        rt%ghg(1,n) = co2(1,n)
-        rt%ghg(2,n) = ch4(1,n)
-        rt%ghg(3,n) = n2o(1,n)
-        rt%ghg(4,n) = cfc11(1,n)
-        rt%ghg(5,n) = cfc12(1,n)
+      do concurrent ( k = 1:kz, n = rt%n1:rt%n2 )
+        rt%ghg(k,1,n) = co2(k,n)
+        rt%ghg(k,2,n) = ch4(k,n)
+        rt%ghg(k,3,n) = n2o(k,n)
+        rt%ghg(k,4,n) = cfc11(k,n)
+        rt%ghg(k,5,n) = cfc12(k,n)
       end do
     end if
     !

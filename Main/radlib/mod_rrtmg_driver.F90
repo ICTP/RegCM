@@ -23,8 +23,8 @@ module mod_rrtmg_driver
     amw, c287, dlowval, rep2, rgas, secpd
   use mod_dynparam, only : dayspy, ici1, ici2, idynamic, jci1, jci2, kz, &
     kzp1, kzp2, nicross, njcross, ntr
-  use mod_ipcc_scenario, only : ghgval, igh_cfc11, igh_cfc12, igh_ch4, &
-    igh_co2, igh_n2o
+  use mod_ipcc_scenario, only : ghg_levels, ghgval, igh_cfc11, igh_cfc12, &
+    igh_ch4, igh_co2, igh_n2o
   use mod_memutil, only : getmem
   use mod_rad_common, only : cloud_cdnc_so4, cloud_fice, cloud_layer, &
     dge2rei, ice_inhom_ratio, kclimf, kclimh, ktf, kth, o3prof
@@ -620,6 +620,9 @@ module mod_rrtmg_driver
     integer :: irei
     real(rk8) :: tmp1l, tmp2l, tmp3l, tmp1i, tmp2i, tmp3i
     real(rk8) :: w1, w2, p1, p2
+#ifndef RCEMIP
+    real(rk8) :: ps
+#endif
 !
 !   Set index for cloud particle properties based on the wavelength,
 !   according to A. Slingo (1989) equations 1-3:
@@ -920,17 +923,34 @@ module mod_rrtmg_driver
       cfc120(n) = ghgval(igh_cfc12,iyear,imonth,0.0_rk8)*(amcfc12/amd)
     end do
 #else
-    do n = 1, npr
-      co20(n) = ghgval(igh_co2,iyear,imonth,dlat(n))*(amco2/amd)
-      ch40(n) = ghgval(igh_ch4,iyear,imonth,dlat(n))*(amch4/amd)
-      n2o0(n) = ghgval(igh_n2o,iyear,imonth,dlat(n))*(amn2o/amd)
-      cfc110(n) = ghgval(igh_cfc11,iyear,imonth,dlat(n))*(amcfc11/amd)
-      cfc120(n) = ghgval(igh_cfc12,iyear,imonth,dlat(n))*(amcfc12/amd)
+    ! Values at the surface (Pa)
+    do i = ici1, ici2
+      do j = jci1, jci2
+        n = (j-jci1+1)+(i-ici1)*npj
+        ps = psfc(n)*100.0_rk8
+        co20(n) = ghgval(igh_co2,iyear,imonth,dlat(n),j,i,ps)*(amco2/amd)
+        ch40(n) = ghgval(igh_ch4,iyear,imonth,dlat(n),j,i,ps)*(amch4/amd)
+        n2o0(n) = ghgval(igh_n2o,iyear,imonth,dlat(n),j,i,ps)*(amn2o/amd)
+        cfc110(n) = ghgval(igh_cfc11,iyear,imonth,dlat(n),j,i,ps) * &
+                    (amcfc11/amd)
+        cfc120(n) = ghgval(igh_cfc12,iyear,imonth,dlat(n),j,i,ps) * &
+                    (amcfc12/amd)
+      end do
     end do
 #endif
 
     call trcmix(1,npr,kth,dlat,xptrop,play,co20,n2o0,ch40,cfc110,cfc120, &
                 co2mmr,n2ommr,ch4mmr,cfc11mmr,cfc12mmr)
+#ifndef RCEMIP
+    !
+    ! The gases of the driving GCM on pressure levels replace the profiles
+    !
+    call gcm_profile(igh_co2,amco2/amd,co2mmr)
+    call gcm_profile(igh_ch4,amch4/amd,ch4mmr)
+    call gcm_profile(igh_n2o,amn2o/amd,n2ommr)
+    call gcm_profile(igh_cfc11,amcfc11/amd,cfc11mmr)
+    call gcm_profile(igh_cfc12,amcfc12/amd,cfc12mmr)
+#endif
 
     do k = 1, kth
       do n = 1, npr
@@ -1200,6 +1220,29 @@ module mod_rrtmg_driver
         end do
       end if
     end if  ! inflagsw
+
+#ifndef RCEMIP
+    contains
+
+      subroutine gcm_profile(igas,factor,mmr)
+        implicit none
+        integer(ik4), intent(in) :: igas
+        real(rk8), intent(in) :: factor
+        real(rk8), dimension(:,:), intent(inout) :: mmr
+        integer(ik4) :: kk, ii, jj, nn
+        if ( .not. ghg_levels(igas) ) return
+        do kk = 1, kth
+          do ii = ici1, ici2
+            do jj = jci1, jci2
+              nn = (jj-jci1+1)+(ii-ici1)*npj
+              mmr(nn,kk) = ghgval(igas,iyear,imonth,dlat(nn),jj,ii, &
+                                  play(nn,kk)*100.0_rk8)*factor
+            end do
+          end do
+        end do
+      end subroutine gcm_profile
+#endif
+
   end subroutine prep_dat_rrtm
 
 end module mod_rrtmg_driver
