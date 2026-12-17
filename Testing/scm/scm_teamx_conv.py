@@ -28,7 +28,9 @@
 #     Kolsass ceilometer, the low, middle and high cover against ERA5;
 #   - surface downward long wave and short wave against Schlitters and
 #     Radfeld;
-#   - boundary layer height against ERA5 (daytime, 9 to 15 UTC).
+#   - boundary layer height against ERA5 (daytime, 9 to 15 UTC);
+#   - the wind in 100-500, 500-1000, 1000-1800 m above ground against the
+#     Kolsass Doppler lidar (VAD).
 #
 # Examples (files of make_teamx_conv.py in the current directory):
 #   scm_teamx_conv.py --case scm_teamx_conv_20250709
@@ -50,6 +52,7 @@ sc.GROUPS['scmparam'].append('frcfile')
 sc.GROUP_OF['frcfile'] = 'scmparam'
 
 LAYERS = ((1100.0, 700.0), (700.0, 400.0), (400.0, 200.0))
+LIDAR_LAYERS = ((100.0, 500.0), (500.0, 1000.0), (1000.0, 1800.0))
 
 
 def nan_mean(x):
@@ -79,7 +82,7 @@ def read_obs(path):
         w = lines[i].split()
         i += 1
         if lines[i - 1].startswith('# HOUR'):
-            names = w[5:]
+            names = w[4:]
         if not w or w[0].startswith('#'):
             continue
         if w[0] == 'SONDE':
@@ -167,6 +170,7 @@ def evaluate(steps, sondes, hours):
     lowm, midm, him, lowo, mido, hio = [], [], [], [], [], []
     rad = {}
     pblm, pblo = [], []
+    wind = {n: [] for n in range(len(LIDAR_LAYERS))}
     for o in hours:
         s = byh.get(o['h'])
         if s is None:
@@ -190,6 +194,14 @@ def evaluate(steps, sondes, hours):
                 if s['time'] == 0.0:
                     continue
                 rad.setdefault((st, k), []).append((s[m], x))
+        for n, (z1, z2) in enumerate(LIDAR_LAYERS):
+            ou = o.get('lid_u%d' % (n + 1), float('nan'))
+            ov = o.get('lid_v%d' % (n + 1), float('nan'))
+            ks = [k for k, z in enumerate(lev['z']) if z1 <= z < z2]
+            if ou == ou and ov == ov and ks and s['time'] > 0.0:
+                mu = nan_mean([lev['u'][k] for k in ks])
+                mv = nan_mean([lev['v'][k] for k in ks])
+                wind[n].append((mu, mv, ou, ov))
         utc = int(o['date'][8:10])
         if 9 <= utc <= 15:
             pblm.append(s['zpbl'])
@@ -214,6 +226,18 @@ def evaluate(steps, sondes, hours):
                          math.sqrt(nan_mean([x * x for x in d])),
                          corr([a for a, _ in v], [b for _, b in v]), len(v))
     r['pbl'] = (nan_mean(pblm), nan_mean(pblo), len(pblm))
+    r['wind'] = []
+    for n in range(len(LIDAR_LAYERS)):
+        w = wind[n]
+        if not w:
+            r['wind'].append(None)
+            continue
+        du = nan_mean([a[0] - a[2] for a in w])
+        dv = nan_mean([a[1] - a[3] for a in w])
+        rv = math.sqrt(nan_mean([(a[0] - a[2]) ** 2 + (a[1] - a[3]) ** 2
+                                 for a in w]))
+        ws = nan_mean([math.hypot(a[2], a[3]) for a in w])
+        r['wind'].append((du, dv, rv, ws, len(w)))
     return r
 
 
@@ -235,6 +259,12 @@ def report(r, title):
         print('  %-10s %s obs %6.1f  bias %+6.1f  rmsd %5.1f  corr %5.2f '
               '(n %d)' % ((st, k) + v))
     print('  PBL height 9-15 UTC (m) %6.0f  ERA5 %6.0f (n %d)' % r['pbl'])
+    for (z1, z2), w in zip(LIDAR_LAYERS, r['wind']):
+        if w is None:
+            continue
+        print('  wind %4d-%4d m vs Kolsass lidar: bias u %+5.1f v %+5.1f  '
+              'vector rmse %4.1f (lidar mean speed %4.1f m/s, n %d)' %
+              ((z1, z2) + w))
     print('  soundings: T bias (K), q bias (g/kg) in ground-700, 700-400, '
           '400-200 hPa')
     for date, h, d in r['sonde']:

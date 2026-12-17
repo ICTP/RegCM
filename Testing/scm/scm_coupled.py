@@ -58,7 +58,7 @@ GROUPS = {
                  'lcuforc',
                  'isplit', 'csplit', 'pbl_scheme', 'microphysics',
                  'radiation_scheme', 'rrtmdir', 'cldinhom',
-                 'cldinhom_ice', 'icldrei', 'iccmswcld', 'phasefile'],
+                 'cldinhom_ice', 'icldrei', 'iccmswcld', 'phasefile', 'lcfsupsat'],
     'rrtmparam': ['inflgsw', 'iceflgsw', 'liqflgsw', 'inflglw', 'iceflglw',
                   'liqflglw', 'icld', 'irng', 'imcica'],
     'kfparam': ['kf_entrate', 'kf_dpp', 'kf_max_dtcape', 'kf_convrate',
@@ -98,6 +98,8 @@ INT_FIELDS = ('kpbl', 'ktype', 'kctop', 'kcbot')
 LEVEL_FIELDS = ['z', 'p', 'T', 'q', 'mfu', 'dTcu', 'dTpbl', 'dqcu',
                 'dqpbl', 'omega', 'dTmic', 'dqmic', 'qcond', 'cldf',
                 'dTrad', 'lwcr', 'cfls']
+# wind, after the digest fields (not in the digest)
+LEVEL_EXTRA = ['u', 'v']
 
 
 def find_exe(exe):
@@ -154,9 +156,9 @@ def parse_output(path):
         s = {}
         for n, x in zip(STEP_FIELDS + SFC_FIELDS, w[2:]):
             s[n] = int(x) if n in INT_FIELDS else float(x)
-        s['levels'] = {n: [] for n in LEVEL_FIELDS}
+        s['levels'] = {n: [] for n in LEVEL_FIELDS + LEVEL_EXTRA}
         for _ in range(nk):
-            for n, x in zip(LEVEL_FIELDS, lines[i].split()):
+            for n, x in zip(LEVEL_FIELDS + LEVEL_EXTRA, lines[i].split()):
                 s['levels'][n].append(float(x))
             i += 1
         cols.setdefault(w[1], []).append(s)

@@ -59,7 +59,7 @@ module mod_ncout
     iwavcpl, iwhitecap, izengrough, k2_const, kf_convrate, kf_dpp, &
     kf_entrate, kf_max_dtcape, kf_rad_max, kf_rad_min, kf_rhtrig, &
     kf_trigger, kfac_deep, kfac_shal, lakemod, lcuforcing, &
-    larcticcorr, &
+    larcticcorr, lcfsupsat, &
     lconst2050, lepcld, liqflglw, liqflgsw, lmfcapebl, lmfdd, lmfdudv, &
     lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, lmfuvdis, lmfwstar, lmoistn2, &
     lsctop, lstand, lsync, minorig, &
@@ -3853,6 +3853,9 @@ module mod_ncout
           ncattribute_integer('cloud_convective_cf_formula',iconvcf))
         call outstream_addatt(outstream(i)%ncout(j), &
           ncattribute_logical('cloud_arctic_cloud_correction',larcticcorr))
+        call outstream_addatt(outstream(i)%ncout(j), &
+          ncattribute_logical('cloud_fraction_ice_supersaturation', &
+          lcfsupsat))
         if ( ichem == 1 .and. iaerosol == 1 .and. iindirect == 2 ) then
           call outstream_addatt(outstream(i)%ncout(j), &
             ncattribute_real8('mean_critical_radius',rcrit))

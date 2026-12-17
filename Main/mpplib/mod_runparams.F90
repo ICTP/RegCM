@@ -466,6 +466,8 @@ module mod_runparams
   ! CCM water vapour long wave from the CAM tables
   logical, public :: ccm_h2otab
   logical, public :: larcticcorr ! Vavrus and Valiser Arctic correction
+  ! Cloud fraction RH below -38 C to the Koop limited ice saturation
+  logical, public :: lcfsupsat
   ! Limits of the relative humidity used by the cloud fraction, the
   ! surface schemes and the output
   real(rkx), parameter, public :: rhmin = 0.01_rkx

@@ -4,8 +4,9 @@ all: DeveloperGuide.pdf
 
 TEXFILES = MainDeveloperGuide.tex share_and_utility.tex \
            DeveloperGuide.tex    TitleDeveloperGuide.tex \
-	   OASISInterface.tex
-BIBFILLES = Biblio_Developer.bib
+	   OASISInterface.tex    BuildSystem.tex \
+	   ModelParameters.tex   SingleColumnTests.tex
+BIBFILES = Biblio_Developer.bib
 
 DeveloperGuide.pdf: DeveloperGuide.tex $(TEXFILES) $(BIBFILES) $(FIGURES)
 	latex DeveloperGuide

@@ -7,15 +7,24 @@ Initial state: the Kolsass sounding of the start time, on the levels of
 make_teamx_case.py (20 m deep at the ground, to 12 km, then 20 log
 pressure layers to 1 hPa).
 
-Forcing (hourly, linear in time in scm_coupled): ERA5 pressure levels
-bilinear at Kolsass. Omega; horizontal advection of T and q, -u.grad,
-from centred differences on the 0.25 degree grid. In the valley, below
-the ERA5 ground (the lowest pressure level above the ERA5 surface
-pressure at every point of the 4 x 4 points around Kolsass), the
-advection is zero and omega goes linearly to zero at the ground. The
+Forcing (hourly, linear in time in scm_coupled): ERA5 pressure levels,
+mean over the 5 x 5 points (1 degree, about 100 km) centred on the grid
+point nearest to Kolsass, the scale of the column the schemes represent
+(at a single point ERA5 has a local orographic afternoon ascent). Omega;
+horizontal advection of T and q, -u.grad, from centred differences on
+the 0.25 degree grid. In the valley, below the ERA5 ground (the lowest
+pressure level above the ERA5 surface pressure at every point of the
+box), the advection is zero and omega goes linearly to zero at the
+ground. The
 targets (T, q, u, v; with tauwind the winds relax to them) are ERA5
-above its ground, below it the lowest valid wind and q, and T on a 6.5
-K/km lapse rate. Surface: ERA5 sensible and latent heat fluxes
+above its ground; below it the lowest valid ERA5 wind, and T and q of
+the Kolsass soundings, linear in time between the launches (the
+nearest one before the first and after the last). A 1D column does not
+warm as the valley, whose smaller volume the same surface flux heats
+two to three times faster, nor vents its moisture as the slope flows:
+with taurelax and a negative zrelax (scm_coupled) T and q relax to the
+soundings in the valley only. Surface, bilinear at Kolsass: ERA5
+sensible and latent heat fluxes
 (hourly accumulations, the mean of the two hours around the record),
 and the ERA5 skin temperature, moved to the valley floor height with
 6.5 K/km, as ground temperature of the radiation.
@@ -24,7 +33,9 @@ Observations (PREFIX_obs.txt): every sounding in the window (T, q on
 its layers), and hourly: Kolsass ceilometer cloud fraction and cloud
 base, Schlitters and Radfeld downward long wave and short wave, ERA5 at
 Kolsass (total and convective rain, CAPE, total, low, medium, high
-cloud cover, cloud base height, boundary layer height).
+cloud cover, cloud base height, boundary layer height), the Kolsass
+Doppler lidar wind (VAD, u and v in 100-500, 500-1000, 1000-1800 m above
+ground).
 
 Usage: make_teamx_conv.py START HOURS [--era5 DIR] [--teamx DIR]
        [--out PREFIX]
@@ -35,6 +46,7 @@ import datetime as dt
 import glob
 import os
 import sys
+import zipfile
 
 import netCDF4 as nc
 import numpy as np
@@ -56,7 +68,17 @@ def era5_open(era5):
         d = nc.Dataset(f)
         name = [v for v in d.variables if d[v].ndim == 4][0]
         pl.setdefault(name, []).append(d)
-    sfc = nc.Dataset(os.path.join(era5, 'sfc_202507.nc'))
+    # the CDS sends the single levels as a zip of two files when they
+    # mix instantaneous and accumulated fields: unpack it
+    f = os.path.join(era5, 'sfc_202507.nc')
+    if zipfile.is_zipfile(f):
+        dz = os.path.join(era5, 'sfc_202507')
+        with zipfile.ZipFile(f) as z:
+            z.extractall(dz)
+        sfc = [nc.Dataset(g) for g in sorted(glob.glob(os.path.join(dz,
+                                                                  '*.nc')))]
+    else:
+        sfc = [nc.Dataset(f)]
     return pl, sfc
 
 
@@ -74,16 +96,23 @@ class Era5:
         self.lat = np.asarray(d0['latitude'][:], float)
         self.lon = np.asarray(d0['longitude'][:], float)
         self.plev = np.asarray(d0['pressure_level'][:], float) * 100.0
+        # every variable with its own times (the weeks come as separate
+        # files, not all of them may be there)
         self.pl = {}
+        self.ptime = {}
         for k, ds in pl.items():
             tt = np.concatenate([times_of(d) for d in ds])
             a = np.concatenate([np.asarray(d[k][:], float) for d in ds])
             o = np.argsort(tt)
             self.pl[k] = a[o]
-            self.ptime = tt[o]
-        self.stime = times_of(sfc)
-        self.sfc = {k: np.asarray(sfc[k][:], float) for k in sfc.variables
-                    if sfc[k].ndim == 3}
+            self.ptime[k] = tt[o]
+        self.stime = times_of(sfc[0])
+        self.sfc = {}
+        for d in sfc:
+            if not np.array_equal(times_of(d), self.stime):
+                sys.exit('ERA5 single level files with different times')
+            self.sfc.update({k: np.asarray(d[k][:], float)
+                             for k in d.variables if d[k].ndim == 3})
         if self.sfc['z'].ndim == 3:
             self.zsfc = self.sfc['z'][0] / G
         # bilinear weights at Kolsass
@@ -93,43 +122,61 @@ class Era5:
         fx = (KLON - self.lon[self.i]) / (self.lon[self.i + 1] - self.lon[self.i])
         self.w = np.array([[(1 - fy) * (1 - fx), (1 - fy) * fx],
                            [fy * (1 - fx), fy * fx]])
+        # nearest grid point, centre of the forcing box
+        self.jb = int(np.argmin(np.abs(self.lat - KLAT)))
+        self.ib = int(np.argmin(np.abs(self.lon - KLON)))
 
     def at(self, a):
         """bilinear at Kolsass of the last two dimensions"""
         b = a[..., self.j:self.j + 2, self.i:self.i + 2]
         return (b * self.w).sum(axis=(-2, -1))
 
+    def plev_at(self, k, t):
+        """pressure level field k at time t"""
+        n = np.where(self.ptime[k] == t)[0]
+        if len(n) == 0:
+            sys.exit('ERA5 %s missing at %s' % (k, t))
+        return self.pl[k][int(n[0])]
+
     def hour(self, t):
-        n = int(np.where(self.ptime == t)[0][0])
-        m = int(np.where(self.stime == t)[0][0])
-        return n, m
+        m = np.where(self.stime == t)[0]
+        if len(m) == 0:
+            sys.exit('ERA5 single levels missing at %s' % t)
+        return int(m[0])
+
+    def box(self, a):
+        """mean of the last two dimensions over the 5 x 5 points (1 degree)
+        around the grid point nearest to Kolsass"""
+        return a[..., self.jb - 2:self.jb + 3,
+                 self.ib - 2:self.ib + 3].mean(axis=(-2, -1))
 
     def profile(self, t):
-        """ERA5 at Kolsass at time t: dict of profiles on self.plev and
-        the index of the lowest valid level."""
-        n, m = self.hour(t)
+        """ERA5 1 degree box mean around Kolsass at time t: dict of
+        profiles on self.plev, with the levels above the ground of all the
+        points of the box (valid)."""
+        m = self.hour(t)
         sp = self.sfc['sp'][m]
-        blk = sp[self.j - 1:self.j + 3, self.i - 1:self.i + 3]
+        blk = sp[self.jb - 2:self.jb + 3, self.ib - 2:self.ib + 3]
         valid = self.plev < blk.min() - 500.0
         dy = np.radians(0.25) * REARTH
         dx = dy * np.cos(np.radians(KLAT))
-        u = self.pl['u'][n]
-        v = self.pl['v'][n]
+        u = self.plev_at('u', t)
+        v = self.plev_at('v', t)
         out = {}
         for k in ('t', 'q'):
-            a = self.pl[k][n]
+            a = self.plev_at(k, t)
             # latitude decreasing with the index
             gy = -np.gradient(a, axis=1) / dy
             gx = np.gradient(a, axis=2) / dx
-            out[k + 'adv'] = self.at(-(u * gx + v * gy))
-            out[k] = self.at(a)
+            out[k + 'adv'] = self.box(-(u * gx + v * gy))
+            out[k] = self.box(a)
         for k in ('u', 'v', 'w'):
-            out[k] = self.at(self.pl[k][n])
+            out[k] = self.box(self.plev_at(k, t))
         out['valid'] = valid
         return out
 
     def surface(self, t):
-        n, m = self.hour(t)
+        m = self.hour(t)
         m1 = min(m + 1, len(self.stime) - 1)
         shf = -0.5 * (self.sfc['sshf'][m] + self.sfc['sshf'][m1]) / 3600.0
         lhf = -0.5 * (self.sfc['slhf'][m] + self.sfc['slhf'][m1]) / 3600.0
@@ -139,7 +186,7 @@ class Era5:
 
     def hourly(self, t):
         """ERA5 diagnostics at Kolsass at hour t"""
-        _, m = self.hour(t)
+        m = self.hour(t)
         g = {k: float(self.at(self.sfc[k][m])) for k in
              ('tp', 'cp', 'cape', 'tcc', 'lcc', 'mcc', 'hcc', 'blh')}
         g['tp'] *= 1000.0
@@ -148,6 +195,36 @@ class Era5:
         g['cbh'] = float(np.nanmean(np.where(cbh > 1e10, np.nan, cbh))) \
             if np.isfinite(cbh).any() else np.nan
         return g
+
+
+LIDAR_LAYERS = ((100.0, 500.0), (500.0, 1000.0), (1000.0, 1800.0))
+
+
+def lidar_wind(teamx, t, minutes=30):
+    """Kolsass DLR Windcube VAD lidar: mean u, v (m/s) within minutes of
+    t in the layers of LIDAR_LAYERS (m above ground), NaN without data."""
+    out = [np.nan] * (2 * len(LIDAR_LAYERS))
+    f = os.path.join(teamx, 'vad_kolsass', 'teamx_dlr_dlid86_l2_00_%s.nc' %
+                     t.strftime('%Y%m%d000000'))
+    if not os.path.isfile(f):
+        return out
+    d = nc.Dataset(f)
+    tt = np.asarray(d['time'][:], dtype=float)
+    t0 = (t - dt.datetime(1970, 1, 1)).total_seconds()
+    m = np.abs(tt - t0) <= minutes * 60.0
+    if not m.any():
+        return out
+    z = np.asarray(d['Z'][:], dtype=float)
+    ws = np.ma.filled(d['WSPD'][m, :], np.nan).astype(float)
+    wd = np.radians(np.ma.filled(d['WDIR'][m, :], np.nan).astype(float))
+    u = -ws * np.sin(wd)
+    v = -ws * np.cos(wd)
+    for n, (z1, z2) in enumerate(LIDAR_LAYERS):
+        k = (z >= z1) & (z < z2)
+        if np.isfinite(u[:, k]).sum() >= 10:
+            out[2 * n] = float(np.nanmean(u[:, k]))
+            out[2 * n + 1] = float(np.nanmean(v[:, k]))
+    return out
 
 
 def to_column(e, pa, ps):
@@ -166,12 +243,40 @@ def to_column(e, pa, ps):
     res['tadv'][below] = 0.0
     res['qadv'][below] = 0.0
     res['w'][below] = e['w'][klow] * (ps - pa[below]) / (ps - plow)
-    # T on a 6.5 K/km lapse rate below the ERA5 ground (hydrostatic)
+    # T on a 6.5 K/km lapse rate below the ERA5 ground (hydrostatic),
+    # where no sounding replaces it
     res['t'][below] = e['t'][klow] * (pa[below] / plow) ** \
         (287.04 * LAPSE / G)
     for k in ('q', 'u', 'v'):
         res[k][below] = e[k][klow]
+    res['below'] = below
     return res
+
+
+def sonde_targets(sondes, t, pa):
+    """T, q (specific) of the Kolsass soundings at the column levels pa,
+    linear in time between the launches around t (the nearest one
+    outside them); levels above a sounding top are NaN."""
+    times = [x[0] for x in sondes]
+    if t <= times[0]:
+        pair = [(sondes[0], 1.0)]
+    elif t >= times[-1]:
+        pair = [(sondes[-1], 1.0)]
+    else:
+        n = max(i for i, x in enumerate(times) if x <= t)
+        w = (t - times[n]).total_seconds() / \
+            (times[n + 1] - times[n]).total_seconds()
+        pair = [(sondes[n], 1.0 - w), (sondes[n + 1], w)]
+    tt = np.zeros(len(pa))
+    qq = np.zeros(len(pa))
+    for (_, v), w in pair:
+        lp = np.log(v['air_pressure'])[::-1]
+        ok = np.log(pa) >= lp[0]
+        ts = np.interp(np.log(pa), lp, v['air_temperature'][::-1])
+        r = np.interp(np.log(pa), lp, v['humidity_mixing_ratio'][::-1])
+        tt += w * np.where(ok, ts, np.nan)
+        qq += w * np.where(ok, r / (1.0 + r), np.nan)
+    return tt, qq
 
 
 ERA = None
@@ -196,6 +301,18 @@ def main():
     nk = len(pa)
     ERA = Era5(a.era5)
     name = 'K' + a.start
+    # soundings of the window and the ones around it: in the valley,
+    # below the ERA5 ground, the T and q targets
+    t1 = t0 + dt.timedelta(hours=a.hours)
+    sondes = []
+    for f in sorted(glob.glob(os.path.join(
+            sdir, 'raso_teamx_sEOP_kolsass_*_ascent.nc'))):
+        ts = dt.datetime.strptime(os.path.basename(f).split('_')[4],
+                                  '%Y%m%d%H')
+        if t0 - dt.timedelta(hours=24) <= ts <= t1 + dt.timedelta(hours=24):
+            v = read_sonde(f)
+            if len(v['Z']) >= 100:
+                sondes.append((ts, v))
     with open(out + '.txt', 'w') as o:
         o.write('# RegCM coupled single column case, TEAMx Kolsass summer '
                 'convection from %s, %d hours, built by make_teamx_conv.py\n'
@@ -227,6 +344,10 @@ def main():
         for h in range(a.hours + 1):
             t = t0 + dt.timedelta(hours=h)
             e = to_column(ERA.profile(t), pa, ps)
+            ts, qs = sonde_targets(sondes, t, pa)
+            sel = e['below'] & np.isfinite(ts)
+            e['t'][sel] = ts[sel]
+            e['q'][sel] = qs[sel]
             shf, lhf, skt = ERA.surface(t)
             o.write('%.3f %.3f %.3f %s\n' % (skt, shf, lhf,
                                              t.strftime('%Y%m%d%H')))
@@ -236,16 +357,25 @@ def main():
                          e['q'][k], e['u'][k], e['v'][k]))
     stations = [Station(f) for f in sorted(glob.glob(
         os.path.join(a.teamx, 'WEOP', '891*_v1.nc')))]
-    t1 = t0 + dt.timedelta(hours=a.hours)
     with open(out + '_obs.txt', 'w') as o:
         o.write('# observations of the TEAMx Kolsass convection case from '
                 '%s, %d hours\n' % (a.start, a.hours))
         o.write('# SONDE date hours_from_start nlev, then nlev lines p(Pa) '
                 'T(K) q(kg/kg), top to bottom\n')
-        o.write('# HOUR date hours_from_start ceil_cf ceil_base(m) ' +
-                ' '.join('%s_lwdn %s_swdn' % (s.name, s.name)
-                         for s in stations) +
-                ' era5: tp cp(mm/h) cape tcc lcc mcc hcc cbh(m) blh(m)\n')
+        names = ['ceil_cf', 'ceil_base']
+        for s in stations:
+            names += ['%s_lwdn' % s.name, '%s_swdn' % s.name]
+        names += ['tp', 'cp', 'cape', 'tcc', 'lcc', 'mcc', 'hcc', 'cbh',
+                  'blh']
+        for n in range(len(LIDAR_LAYERS)):
+            names += ['lid_u%d' % (n + 1), 'lid_v%d' % (n + 1)]
+        o.write('# units: ceil_cf Kolsass ceilometer cloud fraction, '
+                'ceil_base lowest cloud base (m above ground); station '
+                'lwdn, swdn (W/m2); ERA5 at Kolsass: tp, cp (mm/h), cape '
+                '(J/kg), tcc lcc mcc hcc (0-1), cbh blh (m); lid_u, lid_v '
+                'Kolsass lidar wind (m/s) in %s m above ground\n' %
+                ', '.join('%d-%d' % lay for lay in LIDAR_LAYERS))
+        o.write('# HOUR date hours_from_start ' + ' '.join(names) + '\n')
         for f in sorted(glob.glob(os.path.join(
                 sdir, 'raso_teamx_sEOP_kolsass_*_ascent.nc'))):
             ds = os.path.basename(f).split('_')[4]
@@ -272,6 +402,7 @@ def main():
             g = ERA.hourly(t)
             row += [g[k] for k in ('tp', 'cp', 'cape', 'tcc', 'lcc', 'mcc',
                                    'hcc', 'cbh', 'blh')]
+            row += lidar_wind(a.teamx, t)
             o.write('HOUR %s %d ' % (t.strftime('%Y%m%d%H'), h) +
                     ' '.join('%.3f' % x for x in row) + '\n')
     print('wrote %s.txt, %s_forcing.txt, %s_obs.txt (%d levels)' %

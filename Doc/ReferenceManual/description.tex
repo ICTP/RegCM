@@ -2134,11 +2134,12 @@ The convective precipitation is liquid or frozen with the liquid fraction of
 the saturation; above the melting level all of it falls as snow, with the
 latent heat of freezing of all the liquid part (glaciation of precipitation,
 as in the ECMWF IFS).  Snow melts where the wet-bulb temperature $T_w$,
-approximated as in \citet{Wilson_99}, is above 0°C, over the layer down to
-$T_w = 5$°C: of the snow reaching the wet-bulb zero the fraction
-$1-T_w/5$\,K is left at $T_w$, so each layer melts the part of the incoming
-snow between the wet-bulb temperature of the level above and its own, at most
-at the rate that relaxes the layer to 0°C in 7.5~h.
+approximated as in \citet{Wilson_99}, is above 0°C. Each layer melts the
+incoming snow up to the latent heat it can give in the convective time step
+$\Delta t_c$ without its wet-bulb temperature falling below 0°C, a snow flux
+of $c_p\,(T_w-273.15)\,\Delta p/(g\,L_f\,\Delta t_c)$ for a layer of
+depth $\Delta p$, and the heat of fusion is taken from that layer: heavy snow
+cools the layers it crosses to 0°C, and the rest falls to the layers below.
 
 The implementation in RegCM uses the ECMWF revision of the Tiedtke scheme
 described in \citet{Tiedtke_89}, with the CAPE-based convective trigger and
@@ -2525,7 +2526,15 @@ same values. The same $RH_\mathrm{crit}$ is the threshold of the formation of
 new clouds in the Nogherotto-Tompkins microphysics and of the subgrid
 condensation of the UW boundary layer, whatever the cloud fraction scheme.
 An optional correction for Arctic low cloud is based on
-\citet{Vavrus_08}.\\
+\citet{Vavrus_08}. With \texttt{lcfsupsat} = .true. (namelist
+\texttt{cldparam}, default false), below the homogeneous freezing
+temperature ($-38\,^\circ$C) the relative humidity of this scheme and of
+the Xu--Randall one is taken with respect to the vapour that the NoTo clear
+air can hold, the ice saturation times the factor
+$\min(2.583 - T/207.8,\,e_{s,l}/e_{s,i})$ of homogeneous ice nucleation
+\citep{koop:00}: clear air supersaturated with respect to ice in the upper
+troposphere is then not overcast. The mixed phase layer and the
+microphysics keep the usual relative humidity.\\
 
 \item {\bf Xu--Randall (\texttt{xu-randall}, \texttt{icldfrac}=1):}
 The semiempirical scheme of
@@ -2749,6 +2758,17 @@ diagonally dominant matrix (the diagonal holds one plus the sinks, the
 off-diagonal elements minus the sources) and a non-negative right hand side:
 it is solved by Gaussian elimination without pivoting, which conserves the
 total water to round-off and gives non-negative mixing ratios.
+
+\paragraph{Melting and freezing of precipitation.}
+Above 0°C the ice and the snow melt, to cloud water and to rain, up to the
+amount whose latent heat of fusion cools the layer to 0°C in the time step,
+$c_p\,(T-273.15)/L_f$, shared between the two species in proportion to their
+amounts. Below 0°C the rain freezes to snow, up to $c_p\,(273.15-T)/L_f$.
+The amounts that can melt or freeze are those the implicit solver starts
+from: the hydrometeors in the layer plus those falling into it during the
+time step. So the precipitation crossing a layer above (below) 0°C melts
+(freezes) there, within the heat the layer can give, and does not reach the
+layers below in the phase it had above.
 
 \begin{figure} [htpb!]% Inline image example
 \begin{center}

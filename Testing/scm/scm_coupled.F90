@@ -43,7 +43,8 @@
 !     scheme;
 !   - a relaxation of temperature and humidity with time scale taurelax
 !     (default one day), above zrelax (linear ramp from zrelax/2; zero,
-!     the default, relaxes all levels), to the initial profile or, if
+!     the default, relaxes all levels; negative: below -zrelax, linear
+!     ramp to zero at -1.5 zrelax), to the initial profile or, if
 !     tgtfile is given (default scm_amazon_target.txt), to the
 !     profiles of that file (same format, for each column four profiles
 !     at 0, 6, 12 and 18 UTC, linearly interpolated in time, repeated
@@ -325,6 +326,12 @@ program scm_coupled
   ! when not empty, T, cloud liquid and ice of every column and level are
   ! written to this file at every output step (phase partition studies)
   character(len=256) :: phasefile
+  ! lcfsupsat: below -38 C (homogeneous freezing) the relative humidity
+  ! of the diagnostic cloud fraction is the one to the vapour that the
+  ! NoTo clear air can hold, the ice saturation times the Koop
+  ! homogeneous nucleation factor min(2.583-T/207.8,esliq/esice)
+  logical :: lcfsupsat
+  real(rkx), pointer, contiguous, dimension(:,:,:) :: rhcf
   type(mod_2_micro) :: mo2mc
   type(micro_2_mod) :: mc2mo
   type(mod_2_cum) :: m2c
@@ -342,7 +349,7 @@ program scm_coupled
     ocean_flux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
     radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice, &
-    icldrei, iccmswcld, phasefile, lradsfc, sfcfile, radsfcfile
+    icldrei, iccmswcld, phasefile, lradsfc, sfcfile, radsfcfile, lcfsupsat
   namelist /rrtmparam/ inflgsw, iceflgsw, liqflgsw, inflglw, iceflglw, &
     liqflglw, icld, irng, imcica
   namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
@@ -451,6 +458,7 @@ program scm_coupled
   sfcfile = 'scm_sfc.txt'
   radsfcfile = 'scm_radsfc.txt'
   phasefile = ''
+  lcfsupsat = .false.
   dtrad = 1800.0_rkx
   dtabem = 64800.0_rkx
   albland = 0.13_rkx
@@ -732,6 +740,9 @@ program scm_coupled
       if ( zrelax > d_zero ) then
         wrelax(j,k) = min(max((za(j,k)-d_half*zrelax)/(d_half*zrelax), &
           d_zero),d_one)/taurelax
+      else if ( zrelax < d_zero ) then
+        wrelax(j,k) = min(max((za(j,k)+1.5_rkx*zrelax)/(d_half*zrelax), &
+          d_zero),d_one)/taurelax
       else
         wrelax(j,k) = d_one/taurelax
       end if
@@ -894,7 +905,7 @@ program scm_coupled
     'dTcu dTpbl(K/day) dqcu dqpbl(g/kg/day) omega(Pa/s) '// &
     'dTmic(K/day) dqmic(g/kg/day) qc+qi(g/kg) cldfrac(radiation) '// &
     'dTrad(K/day) lwc(g/m3, in cloud, seen by radiation) '// &
-    'cfls(large scale cloud fraction of the cloud scheme)'
+    'cfls(large scale cloud fraction of the cloud scheme) u v(m/s)'
   write(io,'(a,3i6)') 'NCOL ', ncol, nk, nsteps/nout
   if ( len_trim(phasefile) > 0 ) then
     open(newunit=iph,file=phasefile,status='replace',action='write')
@@ -1078,13 +1089,13 @@ program scm_coupled
           rainl(j)*86400.0_rkx, rainc_acc(j), rainl_acc(j), wspd, &
           rsut(j), rlut(j), rsutcs(j), rlutcs(j), rlds(j), rsds(j)
         do k = 1, nk
-          write(io,'(f10.2,f10.3,f9.3,15es14.5e3)') za(j,k), &
+          write(io,'(f10.2,f10.3,f9.3,14es14.5e3,2f9.3)') za(j,k), &
             pa(j,k)*0.01_rkx, t(j,k), q(j,k)/(d_one+q(j,k))*1.0e3_rkx, &
             mfu(j,k), ctt(j,k)*86400.0_rkx, ptt(j,k)*86400.0_rkx, &
             cqt(j,k)*8.64e7_rkx, pqt(j,k)*8.64e7_rkx, omls(j,k), &
             mtt(j,k)*86400.0_rkx, mqt(j,k)*8.64e7_rkx, &
             (qcnd(j,k,iqc)+qcnd(j,k,iqi))*1.0e3_rkx, cfrad(j,k), &
-            hrad(j,k)*86400.0_rkx, lwcrad(j,k), cfr(j,k)
+            hrad(j,k)*86400.0_rkx, lwcrad(j,k), cfr(j,k), u(j,k), v(j,k)
         end do
         if ( len_trim(phasefile) > 0 ) then
           do k = 1, nk
@@ -1760,6 +1771,7 @@ program scm_coupled
     call getmem(qvp,1,ncol,1,1,1,nk,'scm:qvp')
     call getmem(mo2mc%rhcrit,1,ncol,1,1,1,nk,'scm:mrhcrit')
     call getmem(totcp,1,ncol,1,1,1,nk,'scm:totcp')
+    call getmem(rhcf,1,ncol,1,1,1,nk,'scm:rhcf')
     call getmem(rh0p,1,ncol,1,1,'scm:rh0p')
     call getmem(mc2mo%tten,1,ncol,1,1,1,nk,'scm:ctten')
     call getmem(mc2mo%qxten,1,ncol,1,1,1,nk,1,nqx,'scm:cqxten')
@@ -1816,6 +1828,7 @@ program scm_coupled
   subroutine micro_step(lseq)
     implicit none
     logical, intent(in) :: lseq
+    real(rkx) :: fsup
     do j = 1, ncol
       do k = 1, nk
         mo2mc%t(j,1,k) = t(j,k)
@@ -1853,6 +1866,15 @@ program scm_coupled
         end do
         mo2mc%qs(j,1,k) = pfwsat(t(j,k),pa(j,k))
         mo2mc%rh(j,1,k) = min(max(q(j,k)/mo2mc%qs(j,1,k),d_zero),d_one)
+        if ( lcfsupsat .and. t(j,k) < tzero-38.0_rkx ) then
+          fsup = min(2.583_rkx-t(j,k)/207.8_rkx, &
+            pfwsatl(t(j,k),pa(j,k))/mo2mc%qs(j,1,k))
+          fsup = max(fsup,d_one)
+          rhcf(j,1,k) = min(max(q(j,k)/(fsup*mo2mc%qs(j,1,k)), &
+            d_zero),d_one)
+        else
+          rhcf(j,1,k) = mo2mc%rh(j,1,k)
+        end if
         qvp(j,1,k) = q(j,k)
         ! cloud water + ice, as cldfrac in mod_micro_interface
         totcp(j,1,k) = &
@@ -1885,10 +1907,10 @@ program scm_coupled
     call sundqvist_rhcrit(mo2mc%t,rh0p,mo2mc%rhcrit)
     select case ( icldfrac )
       case (0)
-        call sundqvist_cldfrac(mo2mc%phs,qvp,mo2mc%rh,mo2mc%rhcrit, &
+        call sundqvist_cldfrac(mo2mc%phs,qvp,rhcf,mo2mc%rhcrit, &
           mo2mc%cldf)
       case (1)
-        call xuran_cldfrac(totcp,mo2mc%qs,mo2mc%rh,mo2mc%cldf)
+        call xuran_cldfrac(totcp,mo2mc%qs,rhcf,mo2mc%cldf)
       case (8)
         mo2mc%cldf(:,1,:) = min(max(cfpc(:,:),d_zero),d_one)
       case default

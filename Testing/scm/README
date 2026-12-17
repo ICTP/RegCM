@@ -48,6 +48,10 @@ Files
                       (lradsfc) from the TEAMx Inn Valley soundings and
                       stations
   scm_teamx_rad.py    compares its clear sky radiation with the stations
+  make_teamx_conv.py  builds a summer convection case at Kolsass (initial
+                      sounding, hourly ERA5 forcing, observations)
+  scm_teamx_conv.py   runs it and compares with soundings, ceilometer,
+                      stations, the Kolsass wind lidar and ERA5
   scm_ocean.F90       ocean surface flux schemes on samples of the
                       lowest level and the surface
   scm_ocean.py        evaluation of all the schemes and options
@@ -164,6 +168,13 @@ convective cloud overlapped with the NoTo cloud, in cloud water times
 cldinhom, 0.4), ocean albedo of the
 model or albland (0.13) on land. Its heating replaces the input T
 tendency, its net surface radiation drives the COARE cool skin.
+
+With lcfsupsat = .true. the relative humidity of the diagnostic cloud
+fraction (Sundqvist, Xu-Randall) below -38 C (homogeneous freezing; the
+mixed phase layer is unchanged) is the one to the vapour the
+NoTo clear air can hold, the ice saturation times the Koop factor
+min(2.583-T/207.8, esliq/esice): clear ice supersaturated air (upper
+troposphere) is no longer overcast. NoTo and UW see the usual RH.
 
 The output levels also have the NoTo tendencies, cloud water + ice, the
 cloud fraction seen by the radiation, the radiative heating, the in-cloud
@@ -438,6 +449,32 @@ km from Kolsass, in a valley: the surrounding slopes add downward long
 wave and shade the short wave, and the model has no aerosol, so a few
 W/m2 of long wave deficit and a positive short wave bias are expected
 from the setting, not from the schemes.
+
+make_teamx_conv.py START HOURS builds a summer convection case of one
+column at Kolsass: the sounding at START (yyyymmddhh) on the levels of
+the radiation case, the hourly ERA5 forcing at Kolsass (omega and
+horizontal advection above the ERA5 ground, none in the valley below
+it, ERA5 surface fluxes and skin temperature) and the observations of
+the window (soundings, ceilometer, station radiation, the Kolsass
+Doppler lidar wind in TEAMx/vad_kolsass, ERA5 rain, cloud and PBL
+height). It needs the ERA5 July 2025 files (--era5, pressure levels
+plev_<variable>_202507_<week>.nc and single levels sfc_202507.nc, as the
+CDS sends them). scm_teamx_conv.py runs it with interactive radiation,
+the winds relaxed to ERA5 and T, q free:
+
+  ./make_teamx_conv.py 2025070905 60 --era5 ERA5DIR --out DIR/conv0709
+  ./scm_teamx_conv.py --case DIR/conv0709
+  ./scm_teamx_conv.py --case DIR/conv0709 \
+      --sweep cumulus=tiedtke,kain-fritsch,grell,emanuel
+  ./scm_teamx_conv.py --case DIR/conv0709 \
+      --set taurelax=10800 --set zrelax=-1500
+
+The forcing is the ERA5 mean over 1 degree around Kolsass. A single
+column does not warm as the valley (smaller volume, two to three times
+the heating of the same flux over a plain) nor vents its moisture: free,
+it gets too cold and moist below the ridges. The last example relaxes T
+and q to the soundings in the valley only (a negative zrelax relaxes
+below -zrelax, ramp to zero at -1.5 zrelax), the troposphere stays free.
 
 Ocean flux test
 ---------------

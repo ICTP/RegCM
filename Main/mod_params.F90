@@ -50,7 +50,8 @@ module mod_params
     k2_const, kf_convrate, kf_dpp, kf_entrate, kf_max_dtcape, kf_rad_max, &
     kf_rad_min, kf_rhtrig, kf_trigger, kf_radlcl, kf_cldrad, kf_cldwfac, &
     kfac_deep, &
-    kfac_shal, lakemod, larcticcorr, lconst2050, lepcld, liqflglw, liqflgsw, &
+    kfac_shal, lakemod, larcticcorr, lcfsupsat, lconst2050, lepcld, &
+    liqflglw, liqflgsw, &
     lmfcapebl, lmfdd, lmfdudv, lmfmid, lmfpen, lmfscv, lmfsmooth, lmftrac, &
     lmfuvdis, lmfwstar, lmoistn2, lsctop, lstand, lsync, minorig, &
     mo_dzita, moloch_do_test_1, moloch_do_test_2, &
@@ -218,7 +219,7 @@ module mod_params
     namelist /cldparam/ rh0oce, rh0land,  &
       kfac_shal, kfac_deep, k2_const, &
       iconvcf, larcticcorr, cldinhom, cldinhom_ice, rcrit, &
-      coef_ccn, icldrei, iccmswcld
+      coef_ccn, icldrei, iccmswcld, lcfsupsat
 
     namelist /microparam/ stats, budget_compute, &
       rkconv, &
@@ -460,6 +461,7 @@ module mod_params
     kfac_deep = 0.07_rkx   ! Conv. cf factor in relation with updraft mass flux
     iconvcf   = 0          ! Conv. cf formula: 0 log of mfu, 1 Xu-Krueger
     larcticcorr = .true.   ! Vavrus and Waliser Arctic cloud correction
+    lcfsupsat = .false.    ! Cloud fraction RH below -38 C wrt Koop limit
     cldinhom  = 0.4_rkx    ! Factor on the in-cloud water seen by radiation
     cldinhom_ice = -1.0_rkx ! Same for the ice part, < 0 : by scheme
     icldrei   = -1         ! Ice radius: 0 Sun 2001, 1 WRF, 2 Sun no lat
@@ -1785,6 +1787,7 @@ module mod_params
     call bcast(rcrit)
     call bcast(coef_ccn)
     call bcast(larcticcorr)
+    call bcast(lcfsupsat)
     call bcast(k2_const)
     call bcast(iconvcf)
     call bcast(kfac_shal)

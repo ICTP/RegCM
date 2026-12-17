@@ -43,6 +43,11 @@ integration with prescribed large scale forcing.
         \verb=scm_toga_obs.txt=: three days of the TOGA COARE case
         (profiles, time series forcing, observed budget), built by
         \verb=make_toga_case.py=; \verb=scm_toga.py=: its wrapper;
+  \item \verb=make_teamx_case.py=, \verb=scm_teamx_rad.py=: the TEAMx
+        Inn Valley surface radiation case and its evaluation;
+        \verb=make_teamx_conv.py=, \verb=scm_teamx_conv.py=: the TEAMx
+        summer convection cases and their wrapper (the case files are
+        built from the campaign data, not in the repository);
   \item \verb=scm_ocean.F90=, \verb=scm_ocean.py=: the ocean surface flux
         schemes on samples of the lowest level and the surface, and their
         evaluation;
@@ -271,7 +276,9 @@ schemes and of the large scale forcing:
   \item a relaxation of temperature and humidity,
         $-(X - X_r)/\tau$, with $\tau$ = \code{taurelax} (default one day),
         at all levels or above \code{zrelax} (linear ramp from
-        \code{zrelax}/2). The target $X_r$ is the initial profile or,
+        \code{zrelax}/2), or, with a negative \code{zrelax}, below
+        $-$\code{zrelax} (linear ramp to zero at $-1.5$~\code{zrelax}).
+        The target $X_r$ is the initial profile or,
         with \code{tgtfile} (default \verb=scm_amazon_target.txt=), the
         profiles of that file at 0, 6, 12 and 18~UTC, linearly
         interpolated in time and repeated every day. The relaxation stands
@@ -308,7 +315,9 @@ from 6 to 18, keeping the daily means $\overline{H}$ and
 $\overline{LE}$ of the profile file: at night the sensible heat flux is
 $-0.25\,\overline{H}$ and the latent heat flux $0.1\,\overline{LE}$,
 in daytime the peaks are $1.125\,\pi\,\overline{H}$ and
-$0.95\,\pi\,\overline{LE}$. Over the ocean (a positive SST in the
+$0.95\,\pi\,\overline{LE}$. With a time series forcing
+(\code{frcfile}) the land fluxes of the forcing are used as they are and
+its SST, when positive, is the ground temperature. Over the ocean (a positive SST in the
 profile file) the ocean scheme of the model, \code{zengocndrv}
 (\code{ocean\_flux} = \code{'zeng'}, with \code{izengrough}) or
 \code{coare3\_drv} (\code{ocean\_flux} = \code{'coare'}), gives every step the fluxes, the drag
@@ -336,7 +345,14 @@ large scale flow) and clipped as in the \code{status\_update} of the
 MOLOCH core; the rain and snow reaching the ground are the large scale
 rain. The random critical relative humidity (\code{sundqvist\_rhcrit}),
 used by the cloud fraction, by NoTo and by UW, uses the step count, set in
-a minimal \code{rcmtimer}. The parameters are
+a minimal \code{rcmtimer}. With \code{lcfsupsat} = .true. (as the
+\code{cldparam} switch of the model) the relative
+humidity given to the cloud fraction below $-38\,^\circ$C (homogeneous
+freezing; the mixed phase layer is unchanged) is taken with
+respect to the vapour the NoTo clear air can hold, the ice saturation
+times the Koop factor $\min(2.583-T/207.8,\,e_{s,l}/e_{s,i})$, so ice
+supersaturated clear air is not overcast; NoTo and UW keep the usual
+relative humidity. The parameters are
 read from \code{microparam} and from \code{cldparam} (\code{rh0oce},
 \code{rh0land},
 \code{larcticcorr}). With \code{lnoto} false there is no microphysics:
@@ -385,8 +401,9 @@ The namelist has a \code{scmparam} group (\code{infile},
 \code{csplit}, \code{omfac},
 \code{ocean\_flux}, \code{izengrough}, \code{ocnsw}, \code{ocnlw},
 \code{lnoto}, \code{irad}, \code{dtrad}, \code{dtabem},
-\code{albland}, \code{cldinhom}, \code{cldinhom\_ice}, \code{scenario}, \code{rrtmdir} and
-the scheme names
+\code{albland}, \code{cldinhom}, \code{cldinhom\_ice}, \code{scenario}, \code{rrtmdir},
+\code{lradcmp}, \code{lradsfc}, \code{sfcfile}, \code{radsfcfile},
+\code{lcfsupsat} and the scheme names
 \code{pbl\_scheme}, \code{cumulus}, \code{microphysics},
 \code{cloud\_fraction}, \code{radiation\_scheme}) and the model groups
 \code{tiedtkeparam}, \code{kfparam}, \code{emanparam},
@@ -407,7 +424,10 @@ the output has per column a \verb=STEP= line (time, local hour, surface
 fluxes, PBL height and top level, the moisture factor of the eddy
 diffusivity \code{hqfac} computed as in \code{holtbl}, cloud type, top
 and base level, convective and large scale rain rate and their
-accumulations, wind speed of the lowest level) and one line per level:
+accumulations, wind speed of the lowest level, the top of atmosphere
+reflected short wave and outgoing long wave, all sky and clear sky, and
+the surface downward long wave and short wave of the last radiation
+call) and one line per level:
 height, pressure, temperature, specific humidity, updraft mass flux, the
 temperature and humidity tendencies of the cumulus and boundary layer
 schemes, the large scale $\omega$, the temperature and humidity
@@ -418,7 +438,7 @@ radiation and the large scale cloud fraction of the cloud scheme
 \code{'xu-randall'} on the cloud water and ice, as \code{cldfrac} of the
 model, or \code{'prognostic'}, the cover of the start of the step updated
 by NoTo, with no large scale advection as the condensate), which is also
-the cloud cover of NoTo.
+the cloud cover of NoTo, and the wind components $u$ and $v$.
 
 \section{Amazon and ITCZ cases}
 
@@ -706,6 +726,129 @@ scheme. \code{make check} runs three days from 19 December 1992 with the
 four cumulus schemes (\verb=reference/scm_coupled_toga.dig=,
 \verb=scm_coupled_kf_toga.dig=, \verb=scm_coupled_em_toga.dig=,
 \verb=scm_coupled_grell_toga.dig=).
+
+\section{TEAMx Inn Valley cases}
+
+The TEAMx programme (Multi-scale transport and exchange processes in the
+atmosphere over mountains, \citealp{teamx_whitepaper,rotach2022teamx})
+observed the Inn Valley (Austria), the site of the earlier CROSSINN
+experiment \citep{adler2021crossinn}, in a winter (January--February 2025)
+and a summer (June--July 2025) Extended Observing Period of its
+observational campaign \citep{lehner2026toc}. The cases use the data sets
+of the campaign published on Zenodo, not in the repository:
+\begin{itemize}
+  \item the radiosoundings at Kolsass (47.305\textdegree N,
+        11.622\textdegree E, 545~m, valley floor): 82 in winter and 107
+        in summer, every three hours in the intensive periods
+        \citep{teamx_raso_weop,teamx_raso_seop};
+  \item the GeoSphere Austria stations of the valley floor Schlitters
+        and Radfeld, 15 to 25~km down the valley: 10 minute downward and
+        upward long wave and short wave, 2~m temperature, from November
+        2024 \citep{teamx_aws_geosphere};
+  \item the SkyVue8 ceilometer at Kolsass (attenuated backscatter every
+        30~s, 22 June to 2 August 2025, \citealp{teamx_ceilo_kolsass});
+  \item the DLR Windcube 200S Doppler lidar at Kolsass (VAD wind every
+        10 minutes from 100~m to about 1.8~km above the ground, 11 April
+        to 3 August 2025, \citealp{teamx_dwl_kolsass});
+  \item for the convection cases, the hourly ERA5 pressure levels and
+        single levels of July 2025 over 46.25--48.5\textdegree N,
+        10.25--13\textdegree E, downloaded from the Copernicus Climate
+        Data Store.
+\end{itemize}
+The scripts take the campaign directory with \code{--teamx} and write
+the case files where \code{--out} says.
+
+\subsection{Surface radiation}
+
+With \code{lradsfc} = .true. (and \code{irad} = 1, \code{rrtmdir})
+\verb=scm_coupled= makes no time step: it calls the CCM and the RRTMG
+radiation once on every column of \code{infile}, cloud free, with the sun
+of the column date and the surface of \code{sfcfile} (per column the
+name, the ground temperature, the albedo and the emissivity, in the
+order of \code{infile}), and writes to \code{radsfcfile} the surface
+downward and upward long wave and short wave and the outgoing long wave
+of both schemes. \code{tgtfile} must be empty.
+
+\verb=make_teamx_case.py= makes one column per Kolsass sounding that
+reaches 12.5~km (182 columns): 20~m deep layers at the ground, 12\%
+deeper each to at most 1~km up to 12~km, then 20 layers evenly spaced
+in log pressure to 1~hPa (58 levels), the sounding averaged in each
+layer, above its top the mid latitude winter (October to March) or
+summer standard atmosphere of \verb=mod_stdatm= shifted to the
+temperature of the top of the sounding, with $3\times10^{-6}$~kg/kg of
+water vapour. The surface is the one of Schlitters within 15 minutes of
+the hour: the ground temperature from the upward and downward long wave,
+$\left[(L^\uparrow - (1-\epsilon) L^\downarrow)/(\epsilon\sigma)
+\right]^{1/4}$, with the emissivity 0.98 on snow (albedo above 0.4),
+else 0.96, the albedo the ratio of the short wave out and in of the day
+(incoming above 100~W~m$^{-2}$). The observation file has the radiation
+of both stations, the 2~m temperature, the precipitable water of the
+column, the ceilometer cloud fraction and lowest cloud base within 30
+minutes, and a sounding clear flag: relative humidity below 95\% over
+water and below 100\% over ice at every level of the sounding.
+
+\verb=scm_teamx_rad.py= compares the downward long wave and short wave
+with the stations on the clear columns. A column is clear at a station
+when the sounding is clear, the ceilometer, where it has data, sees no
+cloud, and the observed downward long wave is at most 5\% above the clear
+sky formula of \citet{dilley1998} with the 2~m temperature of the
+station and the precipitable water of the sounding, which leaves out the
+fog and the low cloud at the station that the sounding, 15 to 25~km
+away, does not see. The short wave also needs the sun above 10\textdegree
+and a steady pyranometer (standard deviation of the 10 minute records
+within 15 minutes below 20~W~m$^{-2}$). The valley setting enters the
+comparison: the slopes add downward long wave and shade the short wave,
+and the radiation has no aerosol in this test.
+
+\subsection{Summer convection}
+
+\verb=make_teamx_conv.py= builds a case of one column at Kolsass from a
+summer sounding (the start) for a number of hours: the initial state is
+the sounding on the levels of the surface radiation case, the time
+series forcing (\code{frcfile}, hourly) comes from the ERA5 means over
+the 5~$\times$~5 grid points (1\textdegree, about 100~km) centred on the
+point nearest to Kolsass, the scale of the column the schemes represent
+(at a single point ERA5 has a local orographic afternoon ascent). Omega,
+and the horizontal advection of $T$ and $q$, $-\mathbf{v}\cdot\nabla$
+with centred differences on the 0.25\textdegree{} grid, are taken where
+the pressure level is above the ERA5 ground at all the points of the
+box; in the valley below it the advection is zero and omega goes
+linearly to zero at the ground. The targets of the relaxations are ERA5
+above its ground; below it the lowest valid ERA5 wind, and $T$ and $q$
+of the Kolsass soundings, linear in time between the launches (the
+nearest one outside them). The surface fluxes, bilinear at Kolsass, are
+the ERA5 sensible and latent heat fluxes (mean of the hourly
+accumulations of the two hours around the record), the ground
+temperature the ERA5 skin temperature moved to
+the height of the valley floor with 6.5~K/km. The observation file has
+every sounding of the window (on its layers) and hourly the ceilometer
+cloud fraction and lowest cloud base, the Schlitters and Radfeld
+downward long wave and short wave and, at Kolsass, the ERA5 total and
+convective rain, CAPE, total, low, middle and high cloud cover, cloud
+base height and boundary layer height, and the Kolsass lidar wind
+($u$, $v$ within 30 minutes) in 100--500, 500--1000 and 1000--1800~m
+above the ground.
+
+\verb=scm_teamx_conv.py= runs a case (with \code{--set} and
+\code{--sweep} as \verb=scm_toga.py=) with interactive radiation, the
+winds relaxed to ERA5 in 3 hours, $T$ and $q$ free and the land albedo
+0.18. A single column does not warm as the valley, whose smaller volume
+the same surface heat flux heats two to three times faster than the air
+over a plain, nor vents its moisture as the slope winds do: with the
+ERA5 fluxes it ends up too cold and too moist below the ridges, with
+low cloud. With \code{--set taurelax=10800 --set zrelax=-1500} the
+temperature and humidity relax in 3 hours to the soundings in the valley
+only (below 1.5~km above the ground, ramp to 2.25~km), and the
+troposphere above stays free. The wrapper compares the temperature and humidity with every sounding
+(bias in the layers ground to 700, 700 to 400 and 400 to 200~hPa), the
+hourly rain with ERA5 (total, convective fraction, correlation, hour of
+the largest rain), the cloud cover (maximum overlap of the radiation
+cloud fraction) and the lowest cloud base (cloud fraction above 0.2)
+with the ceilometer, the low, middle and high cover with ERA5, the
+surface downward radiation with the two stations, the daytime boundary
+layer height with ERA5 and the wind in the three layers with the lidar
+(bias of $u$ and $v$, vector rmse). The windows with soundings and moist
+convection are 9 to 11, 18 to 20 and 25 to 26 July 2025.
 
 \section{Ocean surface flux test}
 
