@@ -44,6 +44,10 @@ Files
                       observed budget), built by make_toga_case.py
   scm_toga.py         runs it (or the whole IOP) and compares with the
                       observed budget
+  make_teamx_case.py  builds the surface radiation case of scm_coupled
+                      (lradsfc) from the TEAMx Inn Valley soundings and
+                      stations
+  scm_teamx_rad.py    compares its clear sky radiation with the stations
   scm_ocean.F90       ocean surface flux schemes on samples of the
                       lowest level and the surface
   scm_ocean.py        evaluation of all the schemes and options
@@ -392,6 +396,48 @@ Tiedtke and Grell get the forcing tendencies (lcuforc, default).
 "make check" runs the three day window with the four cumulus schemes
 against reference/scm_coupled_toga.dig, scm_coupled_kf_toga.dig,
 scm_coupled_em_toga.dig and scm_coupled_grell_toga.dig.
+
+Surface radiation test (TEAMx)
+------------------------------
+With lradsfc = .true. (and irad = 1) scm_coupled does no time
+integration: it calls the CCM and the RRTMG radiation once on every
+column of infile, clear sky, with the sun of the column date and the
+surface of sfcfile (one line per column: name, ground temperature K,
+albedo, emissivity, in the order of infile), and writes the downward
+and upward long wave and short wave at the surface and the OLR of both
+schemes to radsfcfile. rrtmdir must give the RRTMG tables.
+
+make_teamx_case.py builds the case from the TEAMx (Inn Valley, 2025)
+data: one column per Kolsass radiosounding of the winter and summer
+EOP reaching 12.5 km (182 columns, 58 levels to 1 hPa, the standard
+atmosphere above the sounding), the surface from the GeoSphere station
+of Schlitters (ground temperature from its long wave radiation, albedo
+of the day) and the observed radiation of Schlitters and Radfeld:
+
+  ./make_teamx_case.py --teamx /home/clima-archive-b/ggiulian/TEAMx \
+      --out DIR/scm_teamx_rad
+  cat > rad.in << EOF
+   &scmparam
+    infile = 'DIR/scm_teamx_rad.txt', outfile = 'DIR/rad.out',
+    irad = 1, lradsfc = .true., tgtfile = '',
+    sfcfile = 'DIR/scm_teamx_rad_sfc.txt',
+    radsfcfile = 'DIR/scm_teamx_radsfc.txt',
+    rrtmdir = '/home/esp-shared-b/RegCM_Data/RRTM',
+   /
+  EOF
+  ./scm_coupled rad.in
+  ./scm_teamx_rad.py DIR/scm_teamx_radsfc.txt DIR/scm_teamx_rad_obs.txt
+
+scm_teamx_rad.py compares the downward long wave and short wave of the
+two schemes with the stations on the clear columns: cloud free sounding
+and observed long wave at most 5 % (third argument) above the clear sky
+formula of Dilley and O'Brien (1998) with the station 2 m temperature
+and the precipitable water of the sounding; for the short wave also the
+sun above 10 degrees and a steady pyranometer. The stations are 15 to 25
+km from Kolsass, in a valley: the surrounding slopes add downward long
+wave and shade the short wave, and the model has no aerosol, so a few
+W/m2 of long wave deficit and a positive short wave bias are expected
+from the setting, not from the schemes.
 
 Ocean flux test
 ---------------

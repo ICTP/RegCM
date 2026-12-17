@@ -150,7 +150,9 @@
 ! time series instead: omega, horizontal advection of T and q, SST,
 ! prescribed surface fluxes (ocean_flux = 'none') and the observed T, q, u, v
 ! as relaxation and wind targets, linear in time between its records;
-! tgtfile is then not read.
+! tgtfile is then not read. On a land column the fluxes of the forcing
+! are used as they are (no half sine) and its SST, when positive, is the
+! ground temperature (skin temperature).
 !
 ! The namelist has a &scmparam group and the model groups &tiedtkeparam,
 ! &kfparam,
@@ -300,6 +302,7 @@ program scm_coupled
   ! TOA reflected short wave, outgoing long wave, all sky and clear sky
   ! (W/m2) of the last radiation call
   real(rkx), allocatable, dimension(:) :: rsut, rlut, rsutcs, rlutcs
+  real(rkx), allocatable, dimension(:) :: rlds, rsds
   real(rkx) :: albland
   real(rk8) :: cday0
   type(mod_2_rad) :: m2r
@@ -314,6 +317,11 @@ program scm_coupled
   ! layers in the atmosphere of the case, written to radcmpfile
   logical :: lradcmp
   character(len=256) :: radcmpfile
+  ! Surface radiation test (lradsfc): CCM and RRTMG clear sky on the
+  ! columns as read, with the ground temperature, albedo and emissivity
+  ! of sfcfile, surface and top of atmosphere fluxes to radsfcfile
+  logical :: lradsfc
+  character(len=256) :: sfcfile, radsfcfile
   ! when not empty, T, cloud liquid and ice of every column and level are
   ! written to this file at every output step (phase partition studies)
   character(len=256) :: phasefile
@@ -334,7 +342,7 @@ program scm_coupled
     ocean_flux, izengrough, ocnsw, ocnlw, lnoto, irad, dtrad, dtabem, &
     albland, scenario, cumulus, cloud_fraction, pbl_scheme, microphysics, &
     radiation_scheme, rrtmdir, lradcmp, radcmpfile, cldinhom, cldinhom_ice, &
-    icldrei, iccmswcld, phasefile
+    icldrei, iccmswcld, phasefile, lradsfc, sfcfile, radsfcfile
   namelist /rrtmparam/ inflgsw, iceflgsw, liqflgsw, inflglw, iceflglw, &
     liqflglw, icld, irng, imcica
   namelist /emanparam/ minorig, elcrit_ocn, elcrit_lnd, tlcrit, &
@@ -355,7 +363,7 @@ program scm_coupled
   namelist /cldparam/ kfac_deep, kfac_shal, k2_const, iconvcf, &
     rh0oce, rh0land, larcticcorr
   namelist /microparam/ rkconv, rcovpmin,   &
-    rpecons, rcldiff, rcldiffp, rdeptoff, rovlliqice
+    rpecons, rcldiff, rcldiffp, rdeptoff, rovlliqice, budget_compute
   namelist /holtslagparam/ ricr_ocn, ricr_lnd, zhnew_fac, &
     lmoistn2, lsctop
   namelist /uwparam/ atwo, rstbl, czero, nuk
@@ -439,6 +447,9 @@ program scm_coupled
   iccmswcld = 0
   lradcmp = .false.
   radcmpfile = 'scm_radcmp.txt'
+  lradsfc = .false.
+  sfcfile = 'scm_sfc.txt'
+  radsfcfile = 'scm_radsfc.txt'
   phasefile = ''
   dtrad = 1800.0_rkx
   dtabem = 64800.0_rkx
@@ -755,6 +766,9 @@ program scm_coupled
   allocate(hrad(ncol,nk), cfrad(ncol,nk), lwcrad(ncol,nk))
   allocate(ocnsw_now(ncol), ocnlw_now(ncol))
   allocate(rsut(ncol), rlut(ncol), rsutcs(ncol), rlutcs(ncol))
+  allocate(rlds(ncol), rsds(ncol))
+  rlds = d_zero
+  rsds = d_zero
   rsut = d_zero
   rlut = d_zero
   rsutcs = d_zero
@@ -780,6 +794,11 @@ program scm_coupled
   rcmtimer%model_internal_time = 1
   rcmtimer%model_timestep = int(dtstep,ik8)
   if ( irad == 1 ) call init_rad
+  if ( lradsfc ) then
+    if ( irad /= 1 ) call scm_error('lradsfc needs irad = 1')
+    call rad_surface
+    stop
+  end if
   mtt = d_zero
   mqt = d_zero
   qcnd = d_zero
@@ -869,7 +888,8 @@ program scm_coupled
   write(io,'(a)') '# STEP name time(h) local_hour shf lhf(W/m2) '// &
     'zpbl(m) kpbl hqfac ktype kctop kcbot rainc rainl(mm/day) '// &
     'rainc_acc rainl_acc(mm) wspd(m/s, lowest level) '// &
-    'rsut rlut rsutcs rlutcs(W/m2, TOA, last radiation call)'
+    'rsut rlut rsutcs rlutcs(W/m2, TOA, last radiation call) '// &
+    'rlds rsds(W/m2, surface downward, last radiation call)'
   write(io,'(a)') '# z(m) p(hPa) T(K) q(g/kg) mfu(kg/m2/s) '// &
     'dTcu dTpbl(K/day) dqcu dqpbl(g/kg/day) omega(Pa/s) '// &
     'dTmic(K/day) dqmic(g/kg/day) qc+qi(g/kg) cldfrac(radiation) '// &
@@ -1050,12 +1070,13 @@ program scm_coupled
         else
           kty = merge(1,0,cu_ktop(j,1) > 0)
         end if
-        write(io,'(a,1x,a,2f9.3,2f9.2,f9.1,i4,f7.3,3i4,4es14.5e3,f8.3,4f8.2)') &
+        write(io, &
+          '(a,1x,a,2f9.3,2f9.2,f9.1,i4,f7.3,3i4,4es14.5e3,f8.3,6f8.2)') &
           'STEP', trim(col_name(j)), time/3600.0_rkx, hour, &
           m2p%hfx(j,1), m2p%qfx(j,1)*wlhv, zpblj, p2m%kpbl(j,1), hqfac, &
           kty, cu_ktop(j,1), cu_kbot(j,1), rainc(j)*86400.0_rkx, &
           rainl(j)*86400.0_rkx, rainc_acc(j), rainl_acc(j), wspd, &
-          rsut(j), rlut(j), rsutcs(j), rlutcs(j)
+          rsut(j), rlut(j), rsutcs(j), rlutcs(j), rlds(j), rsds(j)
         do k = 1, nk
           write(io,'(f10.2,f10.3,f9.3,15es14.5e3)') za(j,k), &
             pa(j,k)*0.01_rkx, t(j,k), q(j,k)/(d_one+q(j,k))*1.0e3_rkx, &
@@ -1112,7 +1133,7 @@ program scm_coupled
     do j = 1, ncol
       hour = modulo(col_hour(j) + time/3600.0_rkx,24.0_rkx)
       sfac = sin(mathpi*(hour-6.0_rkx)/12.0_rkx)
-      if ( col_land(j) /= 1 ) then
+      if ( col_land(j) /= 1 .or. nfrc > 0 ) then
         m2p%hfx(j,1) = col_shf(j)
         m2p%qfx(j,1) = col_lhf(j)/wlhv
       else if ( sfac > d_zero ) then
@@ -1618,7 +1639,8 @@ program scm_coupled
       sfps(j) = pf(j,nk+1)
       sfta(j) = tatm(j)*(sfps(j)/patm(j))**rovcp
       rhox(j) = m2p%rhox2d(j,1)
-      tgb(j) = merge(col_sst(j),sfta(j),col_ocn(j))
+      tgb(j) = merge(col_sst(j),sfta(j),col_ocn(j) .or. &
+        (nfrc > 0 .and. col_sst(j) > d_zero))
       tgrd(j) = tgb(j)
       tgbrd(j) = tgb(j)
       hpbl(j) = p2m%zpbl(j,1)
@@ -2085,19 +2107,19 @@ program scm_coupled
     call allocate_mod_rad_aerosol
     call allocate_mod_rad_o3blk
     call allocate_mod_rad_outrad
-    if ( irrtm == 1 .or. lradcmp ) then
+    if ( irrtm == 1 .or. lradcmp .or. lradsfc ) then
       call allocate_mod_rad_rrtmg
       call rrtmg_sw_ini(real(cpd,rk8),trim(rrtmdir)//'/rrtmg_sw.nc')
       call rrtmg_lw_ini(real(cpd,rk8),trim(rrtmdir)//'/rrtmg_lw.nc')
       syncro_radfor => rcm_syncro(rcmtimer,1.0e9_rkx)
     end if
-    if ( irrtm /= 1 .or. lradcmp ) then
+    if ( irrtm /= 1 .or. lradcmp .or. lradsfc ) then
       call allocate_mod_rad_colmod3
       call getmem(gasabsnxt,jci1,jci2,ici1,ici2,1,kz,1,4,'scm:gasabsnxt')
       call getmem(gasabstot,jci1,jci2,ici1,ici2,1,kzp1,1,kzp1, &
                   'scm:gasabstot')
       call getmem(gasemstot,jci1,jci2,ici1,ici2,1,kzp1,'scm:gasemstot')
-      call getmem(absemin,jci1,jci2,ici1,ici2,1,5*kz+8,'scm:absemin')
+      call getmem(absemin,jci1,jci2,ici1,ici2,1,10*kz+3,'scm:absemin')
     end if
     call getmem(m2r%tatms,1,ncol,1,1,1,nk,'scm:rt')
     call getmem(m2r%qxatms,1,ncol,1,1,1,nk,1,nqx,'scm:rqx')
@@ -2263,6 +2285,9 @@ program scm_coupled
       rlut(j) = real(curflx(j,9),rkx)
       rsutcs(j) = real(curflx(j,7)-curflx(j,3),rkx)
       rlutcs(j) = real(curflx(j,5),rkx)
+      ! surface downward long wave and short wave
+      rlds(j) = r2m%flwd(j,1)
+      rsds(j) = r2m%sinc(j,1)
     end do
     if ( lradcmp ) then
       call rad_compare
@@ -2340,6 +2365,105 @@ program scm_coupled
     close(iu2)
     print *, 'radiation comparison written to ', trim(radcmpfile)
   end subroutine rad_compare
+
+  ! Clear sky surface radiation of CCM and RRTMG on the columns as read
+  ! (no cloud, no aerosol). Each column has its own date: the schemes run
+  ! once per column, with the sun position and the earth sun distance of
+  ! its date and hour, and the output of that column is kept. Ground
+  ! temperature, albedo (all bands) and emissivity per column from
+  ! sfcfile (name tg(K) albedo emissivity, one line per column, in the
+  ! order of infile). Output per column: cos(zenith), then for CCM and
+  ! RRTMG the surface downward and upward long wave and short wave and
+  ! the top of atmosphere outgoing long wave (W/m2).
+  subroutine rad_surface
+    implicit none
+    integer(ik4), dimension(12), parameter :: mlen = &
+      [31,28,31,30,31,30,31,31,30,31,30,31]
+    real(rkx), dimension(ncol) :: sfc_tg, sfc_alb, sfc_emis, cosz
+    real(rkx), dimension(5,2,ncol) :: flx
+    character(len=64) :: sname
+    real(rk8) :: cday
+    integer(ik4) :: iu2, jc, isch, iy, im, id, ih
+    logical :: first
+    open(newunit=iu2,file=sfcfile,status='old',action='read',iostat=ios)
+    if ( ios /= 0 ) call scm_error('cannot open '//trim(sfcfile))
+    do jc = 1, ncol
+      do
+        read(iu2,'(a)') line
+        if ( line(1:1) /= '#' ) exit
+      end do
+      read(line,*) sname, sfc_tg(jc), sfc_alb(jc), sfc_emis(jc)
+      if ( trim(sname) /= trim(col_name(jc)) ) then
+        call scm_error('sfcfile column '//trim(sname)//' is not '// &
+          trim(col_name(jc)))
+      end if
+    end do
+    close(iu2)
+    do j = 1, ncol
+      m2r%tg(j,1) = sfc_tg(j)
+      m2r%aldirs(j,1) = sfc_alb(j)
+      m2r%aldifs(j,1) = sfc_alb(j)
+      m2r%aldirl(j,1) = sfc_alb(j)
+      m2r%aldifl(j,1) = sfc_alb(j)
+      m2r%albvs(j,1) = sfc_alb(j)
+      m2r%albvl(j,1) = sfc_alb(j)
+      m2r%emiss(j,1) = sfc_emis(j)
+      do k = 1, nk
+        m2r%tatms(j,1,k) = t(j,k)
+        m2r%qxatms(j,1,k,iqv) = q(j,k)
+        m2r%qxatms(j,1,k,iqc) = d_zero
+        m2r%qxatms(j,1,k,iqi) = d_zero
+        m2r%rhatms(j,1,k) = min(max(q(j,k)/pfwsat(t(j,k),pa(j,k)), &
+          d_zero),d_one)
+        m2r%rhoatms(j,1,k) = pa(j,k)/(rgas*t(j,k))
+        m2r%cldfrc(j,1,k) = d_zero
+        m2r%cldlwc(j,1,k) = d_zero
+      end do
+    end do
+    first = .true.
+    do jc = 1, ncol
+      read(col_date(jc),'(i4,3i2)') iy, im, id, ih
+      cday = real(sum(mlen(1:im-1)) + id,rk8)
+      if ( im > 2 .and. mod(iy,4) == 0 .and. &
+           (mod(iy,100) /= 0 .or. mod(iy,400) == 0) ) then
+        cday = cday + 1.0_rk8
+      end if
+      cday = cday + real(ih,rk8)/24.0_rk8
+      call orb_decl(real(int(cday),rk8),eccen,mvelpp,lambm0,obliqr, &
+        declin,eccf)
+      do j = 1, ncol
+        m2r%coszrs(j,1) = min(max(real(orb_cosz(cday, &
+          real(col_lat(j),rk8),real(col_lon(j),rk8),declin),rkx), &
+          d_zero),d_one)
+      end do
+      cosz(jc) = m2r%coszrs(jc,1)
+      do isch = 1, 2
+        if ( isch == 1 ) then
+          call colmod3(iy,im,.false.,first,m2r,r2m)
+          first = .false.
+        else
+          call rrtmg_driver(iy,im,id,.false.,m2r,r2m)
+        end if
+        flx(1,isch,jc) = r2m%flwd(jc,1)
+        flx(2,isch,jc) = r2m%flwd(jc,1) + r2m%flw(jc,1)
+        flx(3,isch,jc) = r2m%sinc(jc,1)
+        flx(4,isch,jc) = r2m%sinc(jc,1) - r2m%fsw(jc,1)
+        flx(5,isch,jc) = real(curflx(jc,9),rkx)
+      end do
+    end do
+    open(newunit=iu2,file=radsfcfile,status='replace',action='write')
+    write(iu2,'(a)') '# clear sky surface radiation (W/m2) of CCM and '// &
+      'RRTMG on the columns of '//trim(infile)
+    write(iu2,'(a)') '# column date cosz tg alb emis  CCM: lwdn lwup '// &
+      'swdn swup olr  RRTMG: lwdn lwup swdn swup olr'
+    do j = 1, ncol
+      write(iu2,'(a,1x,a10,f7.4,f8.2,2f6.3,10f9.2)') trim(col_name(j)), &
+        col_date(j), cosz(j), sfc_tg(j), sfc_alb(j), sfc_emis(j), &
+        flx(:,1,j), flx(:,2,j)
+    end do
+    close(iu2)
+    print *, 'surface radiation written to ', trim(radsfcfile)
+  end subroutine rad_surface
 
 #include <clwfromt.inc>
 

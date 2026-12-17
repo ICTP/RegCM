@@ -92,6 +92,8 @@ GROUP_OF = {v: g for g, vs in GROUPS.items() for v in vs}
 STEP_FIELDS = ['time', 'hour', 'shf', 'lhf', 'zpbl', 'kpbl', 'hqfac',
                'ktype', 'kctop', 'kcbot', 'rainc', 'rainl', 'rainc_acc',
                'rainl_acc', 'wspd', 'rsut', 'rlut', 'rsutcs', 'rlutcs']
+# surface downward radiation, after the digest fields (not in the digest)
+SFC_FIELDS = ['rlds', 'rsds']
 INT_FIELDS = ('kpbl', 'ktype', 'kctop', 'kcbot')
 LEVEL_FIELDS = ['z', 'p', 'T', 'q', 'mfu', 'dTcu', 'dTpbl', 'dqcu',
                 'dqpbl', 'omega', 'dTmic', 'dqmic', 'qcond', 'cldf',
@@ -150,7 +152,7 @@ def parse_output(path):
     while i < len(lines):
         w = lines[i].split(); i += 1
         s = {}
-        for n, x in zip(STEP_FIELDS, w[2:]):
+        for n, x in zip(STEP_FIELDS + SFC_FIELDS, w[2:]):
             s[n] = int(x) if n in INT_FIELDS else float(x)
         s['levels'] = {n: [] for n in LEVEL_FIELDS}
         for _ in range(nk):

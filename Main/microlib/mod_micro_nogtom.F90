@@ -418,7 +418,7 @@ module mod_micro_nogtom
     real(rkx) :: covptot, covpclr
     ! real(rkx) :: botm, rm
     real(rkx) :: qold, tcond, dqs, chng, chngmax, icenuclei
-    real(rkx) :: qpretot, fluxq
+    real(rkx) :: qpretot, fluxq, qavail
     ! constants for deposition process
     real(rkx) :: vpice, vpliq, xadd, xbdd, cvds, &
                  qice0, qinew, rainaut, snowaut
@@ -1596,7 +1596,21 @@ module mod_micro_nogtom
             ! ice saturation T < 273K
             ! liquid water saturation for T > 273K
             !---------------------------------------------
-            qicetot = qxfg(iqqi)+qxfg(iqqs)
+            ! The frozen water in the layer or falling across it during
+            ! the step, as the solver starts from it: the first guess
+            ! without the fall sink.
+            qicetot = d_zero
+            !$acc loop seq
+            do n = 1, nqx
+              if ( iphase(n) == 2 ) then
+                qavail = qx0(n)
+                !$acc loop seq
+                do m = 1, nqx
+                  qavail = qavail + qsexp(n,m)
+                end do
+                qicetot = qicetot + max(qavail,d_zero)
+              end if
+            end do
             if ( qicetot > activqx ) then
               ! Calculate subsaturation
               ! qsice(k,j,i)-qxfg(iqqv),d_zero)
@@ -1629,13 +1643,19 @@ module mod_micro_nogtom
                   if ( iphase(n) == 2 ) then
                     m = imelt(n) ! imelt(iqqi)=iqql, imelt(iqqs)=iqqr
                     if ( m < 0 ) cycle
-                    phases = qxfg(n)/qicetot
-                    chng = min(qxfg(n),phases*chngmax)
+                    qavail = qx0(n)
+                    !$acc loop seq
+                    do jn = 1, nqx
+                      qavail = qavail + qsexp(n,jn)
+                    end do
+                    qavail = max(qavail,d_zero)
+                    phases = qavail/qicetot
+                    chng = min(qavail,phases*chngmax)
                     chng = max(chng,d_zero)
                     ! n = iqqi,iqqs; m = iqql,iqqr
                     qsexp(m,n) =  qsexp(m,n) + chng
                     qsexp(n,m) =  qsexp(n,m) - chng
-                    qxfg(n) =  qxfg(n) - chng
+                    qxfg(n) = (qavail-chng)/(d_one+fallsink(n))
                     qxfg(m) =  qxfg(m) + chng
 #ifdef DEBUG
                     if ( stats ) then
@@ -1656,14 +1676,22 @@ module mod_micro_nogtom
           ! All rain freezes in a timestep if the temperature is below 0 C
           ! calculate sublimation latent heat
 
+          ! The rain in the layer or falling across it during the step, as
+          ! the solver starts from it: the first guess without the fall sink.
           chngmax = max((tzero-tk)*rldcp,d_zero)
-          if ( chngmax > d_zero .and. qxfg(iqqr) > activqx ) then
-            chng = min(qxfg(iqqr),chngmax)
+          qavail = qx0(iqqr)
+          !$acc loop seq
+          do jn = 1, nqx
+            qavail = qavail + qsexp(iqqr,jn)
+          end do
+          qavail = max(qavail,d_zero)
+          if ( chngmax > d_zero .and. qavail > activqx ) then
+            chng = min(qavail,chngmax)
             chng = max(chng,d_zero)
             qsexp(iqqs,iqqr) = qsexp(iqqs,iqqr) + chng
             qsexp(iqqr,iqqs) = qsexp(iqqr,iqqs) - chng
             qxfg(iqqs) = qxfg(iqqs) + chng
-            qxfg(iqqr) = qxfg(iqqr) - chng
+            qxfg(iqqr) = (qavail-chng)/(d_one+fallsink(iqqr))
 #ifdef DEBUG
             if ( stats ) then
               ngs%statsfrz(k,j,i) = chng

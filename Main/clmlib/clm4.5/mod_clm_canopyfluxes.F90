@@ -1295,10 +1295,11 @@ module mod_clm_canopyfluxes
        !Litter layer resistance. Added by K.Sakaguchi
        ! critical depth for 100% litter burial by snow (=litter thickness)
        snow_depth_c = z_dl
-       ! effective snow cover for (dry)plant litter
-       fsno_dl = snow_depth(c)/snow_depth_c
+       ! effective snow cover for (dry)plant litter: snow_depth is the depth
+       ! over the snow covered fraction, the rest of the litter is exposed
+       fsno_dl = frac_sno(c)*min(snow_depth(c)/snow_depth_c,1._rk8)
        ! exposed (dry)litter area index
-       elai_dl = lai_dl*(1._rk8 - min(fsno_dl,1._rk8))
+       elai_dl = lai_dl*(1._rk8 - fsno_dl)
        ! dry litter layer resistance
        rdl = ( 1._rk8 - exp(-elai_dl) ) / ( 0.004_rk8*uaf(p))
 
