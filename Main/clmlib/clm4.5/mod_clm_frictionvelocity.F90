@@ -616,7 +616,9 @@ module mod_clm_frictionvelocity
         fv(n)  = ustar(n)
       end if
     end do
-
+#endif
+#ifdef OPENACC
+    !$acc wait
 #endif
   end subroutine FrictionVelocity_async
 
