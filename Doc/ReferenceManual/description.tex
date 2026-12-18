@@ -2526,15 +2526,7 @@ same values. The same $RH_\mathrm{crit}$ is the threshold of the formation of
 new clouds in the Nogherotto-Tompkins microphysics and of the subgrid
 condensation of the UW boundary layer, whatever the cloud fraction scheme.
 An optional correction for Arctic low cloud is based on
-\citet{Vavrus_08}. With \texttt{lcfsupsat} = .true. (namelist
-\texttt{cldparam}, default false), below the homogeneous freezing
-temperature ($-38\,^\circ$C) the relative humidity of this scheme and of
-the Xu--Randall one is taken with respect to the vapour that the NoTo clear
-air can hold, the ice saturation times the factor
-$\min(2.583 - T/207.8,\,e_{s,l}/e_{s,i})$ of homogeneous ice nucleation
-\citep{koop:00}: clear air supersaturated with respect to ice in the upper
-troposphere is then not overcast. The mixed phase layer and the
-microphysics keep the usual relative humidity.\\
+\citet{Vavrus_08}.\\
 
 \item {\bf Xu--Randall (\texttt{xu-randall}, \texttt{icldfrac}=1):}
 The semiempirical scheme of

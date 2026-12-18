@@ -58,7 +58,7 @@ GROUPS = {
                  'lcuforc',
                  'isplit', 'csplit', 'pbl_scheme', 'microphysics',
                  'radiation_scheme', 'rrtmdir', 'cldinhom',
-                 'cldinhom_ice', 'icldrei', 'iccmswcld', 'phasefile', 'lcfsupsat'],
+                 'cldinhom_ice', 'icldrei', 'iccmswcld', 'phasefile'],
     'rrtmparam': ['inflgsw', 'iceflgsw', 'liqflgsw', 'inflglw', 'iceflglw',
                   'liqflglw', 'icld', 'irng', 'imcica'],
     'kfparam': ['kf_entrate', 'kf_dpp', 'kf_max_dtcape', 'kf_convrate',

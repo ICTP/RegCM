@@ -611,11 +611,6 @@
                       !     depth in m (Neggers et al. 2011, JGR 116)
  larcticcorr = .true. ! Vavrus and Waliser Arctic cloud correction
                       ! Modifies low cloud fraction when temperature is low
- lcfsupsat = .false., ! Below -38 C the relative humidity of the sundqvist
-                      ! and xu-randall cloud fraction is taken to the
-                      ! ice saturation times the Koop homogeneous
-                      ! nucleation factor (the clear air limit of NoTo):
-                      ! no overcast in ice supersaturated clear air
  cldinhom  = 0.4,     ! Factor on the in-cloud water seen by the radiation
                       ! (cloud inhomogeneity, Cahalan et al. 1994, plus
                       ! tuning to CERES/MODIS); 1.0 for homogeneous clouds

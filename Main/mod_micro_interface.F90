@@ -25,7 +25,7 @@ module mod_micro_interface
   use mod_mppparam, only : italk
   use mod_regcm_types, only : ik4, micro_2_mod, mod_2_micro, nogtom_stats
   use mod_runparams, only : cldinhom, dt, hsigma, iaerosol, ibltyp, ichem, &
-    icldfrac, icup, idiag, iindirect, ipptls, iqc, iqi, iqr, lcfsupsat, &
+    icldfrac, icup, idiag, iindirect, ipptls, iqc, iqi, iqr, &
     iqs, iqv, pc_physic, pc_total, rcmtimer, stats
   use mod_micro_nogtom, only : allocate_mod_nogtom, init_nogtom, nogtom
   use mod_micro_wsm5, only : allocate_mod_wsm5, init_wsm5, wsm5
@@ -53,8 +53,6 @@ module mod_micro_interface
   ! Threshold relative humidity of the Sundqvist cloud fraction
   real(rkx), pointer, contiguous, dimension(:,:) :: rh0 => null( )
   real(rkx), pointer, contiguous, dimension(:,:,:) :: totc => null( )
-  ! Relative humidity seen by the Sundqvist and Xu-Randall cloud fraction
-  real(rkx), pointer, contiguous, dimension(:,:,:) :: rhcf => null( )
 
   public :: rh0
 
@@ -111,9 +109,6 @@ module mod_micro_interface
     end if
     call getmem(rh0,jci1,jci2,ici1,ici2,'micro:rh0')
     call getmem(totc,jci1,jci2,ici1,ici2,1,kz,'micro:totc')
-    if ( lcfsupsat ) then
-      call getmem(rhcf,jci1,jci2,ici1,ici2,1,kz,'micro:rhcf')
-    end if
   end subroutine allocate_micro
 
   subroutine init_micro
@@ -231,7 +226,7 @@ module mod_micro_interface
     implicit none
     real(rkx), pointer, contiguous, &
       dimension(:,:,:), intent(inout) :: cldlwc, cldfra
-    real(rkx) :: w1, w2, liq, ice, fcc_ls, cwc, finh, wl, fsup
+    real(rkx) :: w1, w2, liq, ice, fcc_ls, cwc, finh, wl
     integer(ik4) :: i, j, k
 
     if ( icldfrac == 3 ) then
@@ -258,52 +253,12 @@ module mod_micro_interface
       call sundqvist_rhcrit(mo2mc%t,rh0,mo2mc%rhcrit)
     end if
 
-    ! With lcfsupsat, below -38 C (homogeneous freezing) the relative
-    ! humidity of the Sundqvist and Xu-Randall cloud fraction is taken
-    ! with respect to the vapour the NoTo clear air can hold, the ice
-    ! saturation times the Koop factor min(2.583-T/207.8,esliq/esice):
-    ! ice supersaturated clear air in the upper troposphere is not
-    ! overcast. The mixed phase layer and NoTo keep the usual RH.
-    if ( lcfsupsat .and. (icldfrac == 0 .or. icldfrac == 1) ) then
-#ifdef STDPAR_FIXED
-      do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
-#else
-      !$acc parallel loop collapse(3)
-      do k = 1, kz
-      do i = ici1, ici2
-      do j = jci1, jci2
-#endif
-        if ( mo2mc%t(j,i,k) < tzero-38.0_rkx ) then
-          fsup = min(2.583_rkx-mo2mc%t(j,i,k)/207.8_rkx, &
-            pfwsatl(mo2mc%t(j,i,k),mo2mc%phs(j,i,k))/mo2mc%qs(j,i,k))
-          fsup = max(fsup,d_one)
-          rhcf(j,i,k) = min(max(mo2mc%qvn(j,i,k)/ &
-            (fsup*mo2mc%qs(j,i,k)),d_zero),d_one)
-        else
-          rhcf(j,i,k) = mo2mc%rh(j,i,k)
-        end if
-#ifndef STDPAR_FIXED
-      end do
-      end do
-#endif
-      end do
-    end if
-
     select case ( icldfrac )
       case (0)
-        if ( lcfsupsat ) then
-          call sundqvist_cldfrac(mo2mc%phs,mo2mc%qvn,rhcf, &
-                                 mo2mc%rhcrit,mc2mo%fcc)
-        else
-          call sundqvist_cldfrac(mo2mc%phs,mo2mc%qvn,mo2mc%rh, &
-                                 mo2mc%rhcrit,mc2mo%fcc)
-        end if
+        call sundqvist_cldfrac(mo2mc%phs,mo2mc%qvn,mo2mc%rh, &
+                               mo2mc%rhcrit,mc2mo%fcc)
       case (1)
-        if ( lcfsupsat ) then
-          call xuran_cldfrac(totc,mo2mc%qs,rhcf,mc2mo%fcc)
-        else
-          call xuran_cldfrac(totc,mo2mc%qs,mo2mc%rh,mc2mo%fcc)
-        end if
+        call xuran_cldfrac(totc,mo2mc%qs,mo2mc%rh,mc2mo%fcc)
       case (2)
         call thomp_cldfrac(mo2mc%phs,mo2mc%t,mo2mc%qvn,totc, &
                            mo2mc%qsn,mo2mc%qin,mo2mc%ldmsk,  &
@@ -438,8 +393,6 @@ module mod_micro_interface
 #include <clwfromt.inc>
 
   end subroutine cldfrac
-
-#include <saturation.inc>
 
 end module mod_micro_interface
 ! vim: tabstop=8 expandtab shiftwidth=2 softtabstop=2
