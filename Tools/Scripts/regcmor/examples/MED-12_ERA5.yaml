@@ -1,0 +1,64 @@
+# regcmor configuration: one file per simulation.
+#
+#   python -m regcmor MED-12_ERA5.yaml --workers 4
+#
+# Single entries can be changed on the command line, e.g.
+#   --set input.directory=/other/path --set dataset.version_realization=v1-r2
+
+# esgvoc project of the vocabulary and prefix of the CMOR tables
+project: cordex-cmip6
+
+# Directory with the CORDEX-CMIP6_<table>.json CMOR tables
+# (https://github.com/WCRP-CORDEX/cordex-cmip6-cmor-tables, Tables/)
+tables: /scratch/claude/regcmor/ext/cordex-cmip6-cmor-tables/Tables
+
+input:
+  # RegCM output written with ifcordex = .true.: <prefix>_<STREAM>.<date>.nc
+  directory: /scratch/claude/regcmor/test/in
+  prefix: MED-12
+  # CLM4.5 surface data of the domain (mksurfdata output), for the lake,
+  # urban and glacier fractions (sftlaf, sfturf, sftgif); optional
+  # clm_surface: /path/to/MED-12_CLM45_surface.nc
+
+output:
+  # Root of the CORDEX directory tree (DRS)
+  directory: /scratch/claude/regcmor/test/out
+  # netCDF compression level, 0 for none
+  deflate: 1
+  # HDF5 internal packing of the archive specifications with h5repack
+  # (consolidated metadata, single chunk time); needs the HDF5 tools
+  repack: true
+  # Only the variables esgvoc knows (known branded variables) are written;
+  # true writes also the other variables of the CMOR tables
+  allow_unbranded: false
+
+# Global attributes. Everything checked against the esgvoc vocabulary.
+dataset:
+  activity_id: DD
+  domain_id: MED-12
+  institution_id: ICTP
+  source_id: RegCM5-0
+  driving_source_id: ERA5
+  driving_experiment_id: evaluation
+  driving_variant_label: r1i1p1f1
+  version_realization: v1-r1
+  contact: regcm-cordex@example.org
+  comment: ''
+  references: https://github.com/ICTP/RegCM
+
+# Variables and frequencies (CMOR table names). "all" asks for every
+# CORDEX variable of the tables the model output can give (and esgvoc
+# knows), at the frequencies listed; the others are skipped (-v lists them
+# with the reason). --variables tas,pr on the command line restricts it.
+variables:
+  all: [1hr, 3hr, 6hr, day, mon, fx]
+
+# Or a list of frequencies per variable, e.g.
+#
+# variables:
+#   tas: [1hr, day, mon]
+#   pr: [1hr, day, mon]
+#   ua850: [6hr, day, mon]
+#   orog: [fx]
+#   sftlf: [fx]
+#   areacella: [fx]

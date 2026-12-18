@@ -333,14 +333,17 @@ module mod_projections
       allocate(pj%p)
     end if
     !
-    ! Offset of the domain centre from the first grid point: the centre is
-    ! in the middle of the grid, at index ci+1, cj+1 (half a grid point
-    ! further for a staggered grid). The projections working with the grid
-    ! index (LAMCON, POLSTR, NORMER, ROTMER) take it as ci1, cj1; the
-    ! regular latitude-longitude grids take the offset ci, cj.
+    ! Offset of the domain centre from the first grid point. The model
+    ! uses the dot points 1..nlon and the cross points 1..nlon-1, the
+    ! cross point i between the dot points i and i+1: the centre of both
+    ! is at the dot index (nlon+1)/2, the cross index nlon/2 (cntrj, cntri
+    ! of the namelist). The centre is at index ci+1, cj+1. The projections
+    ! working with the grid index (LAMCON, POLSTR, NORMER, ROTMER) take it
+    ! as ci1, cj1; the regular latitude-longitude grids take the offset
+    ! ci, cj.
     !
-    ci = real(pjpara%nlon,rk8) * 0.5_rk8
-    cj = real(pjpara%nlat,rk8) * 0.5_rk8
+    ci = real(pjpara%nlon-1,rk8) * 0.5_rk8
+    cj = real(pjpara%nlat-1,rk8) * 0.5_rk8
     if ( .not. pjpara%staggerx ) ci = ci - 0.5_rk8
     if ( .not. pjpara%staggery ) cj = cj - 0.5_rk8
     ci1 = ci + 1.0_rk8
@@ -1008,12 +1011,11 @@ module mod_projections
     real(rk8), intent(in) :: plat, plon
     real(rk8), intent(out) :: elat, elon
 
+    ! The rotated frame origin is on the meridian opposite to the pole
     if ( plon < 0.0_rk8 ) then
       elon = plon + mathpi_r8
-    else if ( plon > 0.0_rk8 ) then
-      elon = plon - mathpi_r8
     else
-      elon = 0.0_rk8
+      elon = plon - mathpi_r8
     end if
     if ( plat > 0.0_rk8 ) then
       elat = halfpi_r8-plat

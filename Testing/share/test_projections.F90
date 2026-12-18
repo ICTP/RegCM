@@ -66,6 +66,9 @@ program test_projections
            0.0_rk8,0.0_rk8,30.0_rk8,60.0_rk8,60,50)
   call run('ROTLLR even grid','ROTLLR',50.0_rk8,10.0_rk8, &
            39.25_rk8,-162.0_rk8,0.0_rk8,0.0_rk8,60,50)
+  call run('ROTLLR pole at 0E','ROTLLR',80.0_rk8,140.0_rk8, &
+           6.55_rk8,0.0_rk8,0.0_rk8,0.0_rk8,61,51)
+  call pole_meridian( )
   call memory_destroy
   call test_end('test_projections')
 
@@ -107,9 +110,9 @@ program test_projections
     call pj%initialize(pp)
 
     call pj%llij(real(clat,rkx),real(clon,rkx),ri,rj)
-    call check(abs(ri-real(nx+1,rkx)*0.5_rkx) < 1.0e-9_rkx .and. &
-               abs(rj-real(ny+1,rkx)*0.5_rkx) < 1.0e-9_rkx, &
-               label//': centre at the middle of the grid')
+    call check(abs(ri-real(nx,rkx)*0.5_rkx) < 1.0e-9_rkx .and. &
+               abs(rj-real(ny,rkx)*0.5_rkx) < 1.0e-9_rkx, &
+               label//': centre at the middle of the cross grid')
 
     call getmem(xl,1,nx,1,ny,'xl')
     call getmem(xo,1,nx,1,ny,'xo')
@@ -177,6 +180,47 @@ program test_projections
     call relmem(v0)
     call pj%destruct( )
   end subroutine run
+
+  ! A ROTLLR pole at longitude 0 is the same pole as at 360 or -360.
+  subroutine pole_meridian( )
+    implicit none
+    type(anyprojparams) :: pp
+    type(regcm_projection) :: p0, p1, p2
+    real(rkx) :: la0, lo0, la1, lo1, la2, lo2
+    real(rk8) :: err
+    integer(ik4) :: i, j
+    pp%pcode = 'ROTLLR'
+    pp%ds = 25000.0_rk8
+    pp%clat = 80.0_rk8
+    pp%clon = 140.0_rk8
+    pp%plat = 6.55_rk8
+    pp%trlat1 = 0.0_rk8
+    pp%trlat2 = 0.0_rk8
+    pp%nlat = 51
+    pp%nlon = 61
+    pp%staggerx = .false.
+    pp%staggery = .false.
+    pp%rotparam = .false.
+    pp%plon = 0.0_rk8
+    call p0%initialize(pp)
+    pp%plon = 360.0_rk8
+    call p1%initialize(pp)
+    pp%plon = -360.0_rk8
+    call p2%initialize(pp)
+    err = 0.0_rk8
+    do j = 1, pp%nlat, 5
+      do i = 1, pp%nlon, 5
+        call p0%ijll(real(i,rkx),real(j,rkx),la0,lo0)
+        call p1%ijll(real(i,rkx),real(j,rkx),la1,lo1)
+        call p2%ijll(real(i,rkx),real(j,rkx),la2,lo2)
+        err = max(err,gcd(la0,lo0,la1,lo1),gcd(la0,lo0,la2,lo2))
+      end do
+    end do
+    call check(err < 1.0e-3_rk8,'ROTLLR plon 0 = plon 360 = plon -360')
+    call p0%destruct( )
+    call p1%destruct( )
+    call p2%destruct( )
+  end subroutine pole_meridian
 
   ! Unit vector (east, north) along the grid i (n = 1) or j (n = 2) axis.
   function axis(pj,ri,rj,n) result(e)

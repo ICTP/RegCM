@@ -1,0 +1,4 @@
+# Ruff configuration for regcmor
+line-length = 79
+
+[lint]

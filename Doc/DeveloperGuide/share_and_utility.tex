@@ -4288,18 +4288,24 @@ association.
 \code{initialize} computes the offset of the domain centre from the first
 grid point,
 \[
-  c_i = \frac{n_\text{lon}}{2} - \frac{1}{2}\,[\text{not staggered in } x],
+  c_i = \frac{n_\text{lon}-1}{2} - \frac{1}{2}\,[\text{not staggered in } x],
   \qquad
-  c_j = \frac{n_\text{lat}}{2} - \frac{1}{2}\,[\text{not staggered in } y],
+  c_j = \frac{n_\text{lat}-1}{2} - \frac{1}{2}\,[\text{not staggered in } y],
 \]
 and all the projections place (\code{clat}, \code{clon}) at the grid
-position $(c_i + 1, c_j + 1)$, the middle of the grid: with
-$n_\text{lon} = 61$ cross points, at $i = 31$. A staggered grid is shifted by
-half a grid spacing with respect to the cross grid. The projections working
+position $(c_i + 1, c_j + 1)$. The model uses the dot points
+$1\ldots n_\text{lon}$ and the cross points $1\ldots n_\text{lon}-1$, the
+cross point $i$ between the dot points $i$ and $i+1$ (a staggered grid is
+shifted by half a grid spacing towards the first point with respect to the
+cross grid): (\code{clat}, \code{clon}) is the middle of both, the dot index
+$(n_\text{lon}+1)/2$ and the cross index $n_\text{lon}/2$. With
+$n_\text{lon} = 61$, at the cross position $i = 30.5$. The output files
+(cross points $2\ldots n_\text{lon}-2$) and the part of the domain outside
+the lateral relaxation zone have the same centre. The projections working
 with the grid index (\code{LAMCON}, \code{POLSTR}, \code{NORMER},
 \code{ROTMER}) receive the index $c_i + 1$, the latitude--longitude grids
-the offset $c_i$. The namelist variables
-\code{cntri} and \code{cntrj} are not used by the projection.
+the offset $c_i$. The namelist defaults of \code{cntri} and \code{cntrj}
+are the same cross index; they are not used by the projection.
 
 Below, $R$ is the Earth radius (\code{earthrad\_r8}), $\Delta s$ the grid
 spacing, $\varphi$ and $\lambda$ latitude and longitude, $\varphi_c$ and
@@ -4420,7 +4426,10 @@ $(\varphi_p, \lambda_p)$:
 The rotated north pole is at (\code{plat}, \code{plon}). \code{get\_equator}
 converts it into the rotation angle $\varphi_0$ (the colatitude of the
 pole, with the sign of its hemisphere) and the longitude $\lambda_0$ of the
-point where the rotated prime meridian crosses the rotated equator. The
+point where the rotated prime meridian crosses the rotated equator, on the
+meridian opposite to the pole ($\lambda_0 = \text{plon} \mp 180^\circ$, so
+that $\text{plon} = 0$, $360$ and $-360$ are the same pole, as in the CF
+\code{rotated\_latitude\_longitude} grid mapping). The
 private subroutines \code{geo\_to\_rotated} and \code{rotated\_to\_geo}
 rotate the unit vector of a point around the axis through the longitudes
 $\lambda_0 \pm 90^\circ$:
