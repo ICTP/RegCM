@@ -28,6 +28,14 @@ resolution with which the present number of points is enough. For the
 ROTLLR projection it also gives the namelist which puts the usable model
 points exactly on the CORDEX reference grid.
 
+The boundaries table is the domain definition. Some reference grids of
+the tables do not cover it (CAS, EAS, MNA and SEA, older grids of the
+regions whose boundaries were updated): the script warns about them, and
+with --cmip CMIP6 (the default) it extends them, on the same rotated
+pole, spacing and grid points, by the whole rows and columns needed to
+cover the CMIP6 boundaries. The output on the extended grid contains the
+published reference grid as a subset.
+
     cordex_domain_check.py regcm.in [--domain MED-12] [--tables DIR]
 """
 
@@ -448,6 +456,56 @@ def _grid_points(row):
     return np.degrees(lat), np.degrees(lon)
 
 
+def grid_margins(row, lat, lon):
+    """
+    Spare reference grid points W, E, S, N (negative: missing) around the
+    geographical points lat, lon (degrees), in the frame of the grid. A
+    regular grid global in longitude has no W, E sides (+inf).
+    """
+    rot = _rotation(_grid_pole(row))
+    la = np.radians(np.asarray(lat, dtype=np.float64))
+    lo = np.radians(np.asarray(lon, dtype=np.float64))
+    if rot is not None:
+        la, lo = geo_to_rotated(rot[0], rot[1], la, lo)
+    ry, rx = np.degrees(la), np.degrees(lo)
+    x0 = float(row['lower_left_longitude'])
+    y0 = float(row['lower_left_latitude'])
+    dx = float(row['grid_spacing_longitude'])
+    dy = float(row['grid_spacing_latitude'])
+    nx, ny = int(row['n_longitude']), int(row['n_latitude'])
+    xc = x0 + 0.5 * (nx - 1) * dx
+    rx = _wrap(rx - xc) + xc
+    s = (float((ry.min() - y0) / dy),
+         float((y0 + (ny - 1) * dy - ry.max()) / dy))
+    if rot is None and nx * dx >= 359.9:
+        return (math.inf, math.inf) + s
+    return (float((rx.min() - x0) / dx),
+            float((x0 + (nx - 1) * dx - rx.max()) / dx)) + s
+
+
+# Missing reference grid points (any side) which are more than the
+# rounding of the table values
+GRID_SLACK = 0.5
+
+
+def extend_grid(row, m):
+    """
+    The reference grid with the whole rows and columns added on the sides
+    missing (margins m from grid_margins) more than GRID_SLACK points.
+    """
+    add = [math.ceil(-v) if v < -GRID_SLACK else 0 for v in m]
+    new = dict(row)
+    dx = float(row['grid_spacing_longitude'])
+    dy = float(row['grid_spacing_latitude'])
+    new['n_longitude'] = str(int(row['n_longitude']) + add[0] + add[1])
+    new['n_latitude'] = str(int(row['n_latitude']) + add[2] + add[3])
+    new['lower_left_longitude'] = repr(round(
+        float(row['lower_left_longitude']) - add[0] * dx, 10))
+    new['lower_left_latitude'] = repr(round(
+        float(row['lower_left_latitude']) - add[2] * dy, 10))
+    return new, add
+
+
 def load_references(tables, cmip, domain_id, ds_km):
     """
     The boundaries outline of the region and the reference grid of the
@@ -490,11 +548,39 @@ def load_references(tables, cmip, domain_id, ds_km):
                                   f'({b["domain"]})', dlat, dlon,
                                   'boundaries'))
             refs[-1].centre = (float(b['cpd_lat']), float(b['cpd_lon']))
+    name = f'{row["domain_id"]} reference grid'
+    warning = None
+    bref = next((r for r in refs if r.kind == 'boundaries'), None)
+    m = None if bref is None else grid_margins(row, bref.lat, bref.lon)
+    if m is not None and min(m) < -GRID_SLACK:
+        warning = (f'WARNING: the CORDEX-{cmip} {row["domain_id"]} '
+                   f'reference grid ({row["n_longitude"]} x '
+                   f'{row["n_latitude"]}) does not cover the {region} '
+                   f'boundaries table: spare points {_sides(m)}')
+        if cmip == 'CMIP6':
+            row, add = extend_grid(row, m)
+            name = (f'{row["domain_id"]} reference grid extended to the '
+                    f'CMIP6 boundaries')
+            warning += (f'.\n  Using the CMIP6 domain definition: the '
+                        f'grid extended by {_added(add)}, now '
+                        f'{row["n_longitude"]} x {row["n_latitude"]} with '
+                        f'lower left {row["lower_left_longitude"]}, '
+                        f'{row["lower_left_latitude"]} (the published grid '
+                        f'is a subset of it)')
+        else:
+            warning += ('.\n  The CMIP5 reference grid is checked as '
+                        'published; the verdict follows the boundaries '
+                        'table')
     lat, lon = grid_outline(row)
-    refs.append(Reference(f'{row["domain_id"]} reference grid',
-                          lat, lon, 'grid'))
+    refs.append(Reference(name, lat, lon, 'grid'))
     refs[-1].row = row
+    refs[-1].warning = warning
     return refs
+
+
+def _added(add):
+    sides = ('W', 'E', 'S', 'N')
+    return ', '.join(f'{n} {s}' for n, s in zip(add, sides) if n) or 'none'
 
 
 # ----------------------------------------------------------------- checks
@@ -654,6 +740,8 @@ def report(d, refs, verbose=True):
         m = margins(d, ref)
         print()
         print(f'{ref.name}:')
+        if getattr(ref, 'warning', None):
+            print(f'  {ref.warning}')
         if m is None:
             print('  outline not representable on this projection')
             ok = ok and ref.kind != 'boundaries'
@@ -661,8 +749,10 @@ def report(d, refs, verbose=True):
         good = min(m) >= -TOLERANCE
         if ref.kind == 'boundaries':
             ok = good
+        km = min(m) * d.ds
+        km = 0.0 if abs(km) < 0.5 else km
         print(f'  {"COVERED" if good else "NOT COVERED"}; spare usable '
-              f'points {_sides(m)} (about {min(m) * d.ds:+.0f} km at the '
+              f'points {_sides(m)} (about {km:+.0f} km at the '
               f'tightest side)')
         if ref.kind == 'grid':
             row = ref.row
@@ -727,7 +817,7 @@ def main(argv=None):
         new, error = on_reference_grid(d, grid.row)
         print()
         print(f'ROTLLR namelist with the usable points on the '
-              f'{grid.row["domain_id"]} reference grid:')
+              f'{grid.name}:')
         print(_namelist(new))
         if error is not None:
             print(f'  (offset from the reference grid {error:.1e} grid '
