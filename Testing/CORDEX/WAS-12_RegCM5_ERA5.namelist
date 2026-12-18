@@ -18,7 +18,7 @@
  /
 
  &terrainparam
- domname  = 'WAS-22',
+ domname  = 'WAS-12',
  h2opct = 50.,
  h2ohgt = .false.,
  dirter = 'input',

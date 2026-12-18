@@ -1,6 +1,6 @@
  &dimparam
- iy     = 741,
- jx     = 993,
+ iy     = 548,
+ jx     = 837,
  kz     = 30,
  /
 
@@ -11,14 +11,14 @@
  &geoparam
  iproj = 'ROTLLR',
  ds = -0.11,
- clat = 24.09,
- clon = 119.20,
+ clat = 33.8902,
+ clon = 116.5598,
  plat = 61.0,
  plon = 296.3,
  /
 
  &terrainparam
- domname  = 'EAS-22',
+ domname  = 'EAS-12',
  h2opct = 50.,
  h2ohgt = .false.,
  dirter = 'input',
