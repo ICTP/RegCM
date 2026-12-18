@@ -50,7 +50,7 @@ module mod_atm_stub
   use mod_regcm_types, only : domain, domain_subgrid, ik4, lm_exchange, &
     lm_state, surfstate, v2dbound, v3dbound
   use mod_ncio, only : clmbc_search, icbc_search, open_clmbc, open_icbc, &
-    read_icbc
+    read_icbc, fixqcqi
 
   implicit none
 
@@ -668,6 +668,11 @@ module mod_atm_stub
       end if
 
       call open_icbc(icbc_date)
+      !
+      ! Only the I/O rank inspects the ICBC file: share which optional
+      ! fields (qc, qi, w) it holds, or the ranks read different fields.
+      !
+      call fixqcqi( )
       if ( sfbcread == 1 ) then
         call open_clmbc(icbc_date)
         !

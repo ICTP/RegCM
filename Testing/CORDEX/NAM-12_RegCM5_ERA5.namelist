@@ -1,0 +1,90 @@
+ &dimparam
+ jx     = 656,
+ iy     = 556,
+ kz     = 30,
+ /
+ &coreparam
+ idynamic = 3,
+ /
+ &geoparam
+ iproj = 'ROTLLR',
+ ds = -0.11,
+ clat = 47.48,
+ clon = -97.0,
+ plat = 42.5,
+ plon = 83.0,
+ /
+ &terrainparam
+ domname  = 'NAM-12',
+ h2opct = 50.,
+ h2ohgt = .false.,
+ dirter = 'input',
+ inpter = 'RCMDATA/',
+ /
+
+ &boundaryparam
+ nspgx  = 18,
+ nspgd  = 18,
+ high_nudge =    3.0D0,
+ medium_nudge =  2.0D0,
+ low_nudge =     1.0D0,
+ /
+
+ &globdatparam
+ ibdyfrq =     6,
+ ssttyp = 'ERA5D',
+ dattyp = 'ERA5',
+ gdate1 = 2000010100,
+ gdate2 = 2000020100,
+ calendar = 'proleptic_gregorian',
+ dirglob = 'input',
+ inpglob = 'RCMDATA/',
+ /
+
+ &restartparam
+ ifrest  = .false.,
+ mdate0  = 2001010100,
+ mdate1  = 2001010100,
+ mdate2  = 2001020100,
+ /
+
+ &timeparam
+ dt     =   120,
+ /
+
+ &outparam
+ ifcordex = .true. ,
+ dirout  = 'output',
+ do_parallel_netcdf_in  = .true.,
+ do_parallel_netcdf_out = .false.,
+ /
+
+ &physicsparam
+ iboudy  =          5,
+ pbl_scheme = 'holtslag',
+ cumulus_land = 'tiedtke',
+ cumulus_ocean = 'tiedtke',
+ microphysics = 'noto',
+ ocean_flux = 'zeng',
+ cloud_fraction = 'sundqvist',
+ radiation_scheme = 'ccm',
+ scenario =   'SSP585',
+ isolconst =         0,
+ iclimaaer =         2,
+ radclimpath = 'RCMDATA/MERRA2/OPPMONTH',
+ /
+
+ &clm_inparm
+ fpftcon = 'pft-physiology.c130503.nc',
+ fsnowoptics = 'snicar_optics_5bnd_c090915.nc',
+ fsnowaging = 'snicar_drdt_bst_fit_60_c070416.nc',
+ /
+
+ &clm_soilhydrology_inparm
+ h2osfcflag = 1,
+ origflag = 0,
+ /
+
+ &clm_hydrology1_inparm
+ oldfflag = 0,
+ /
