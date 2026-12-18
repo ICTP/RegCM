@@ -218,7 +218,7 @@ module mod_write
     idtxt = 9
     v2dvar_base(10)%vname = 'areacella'
     v2dvar_base(10)%vunit = 'm2'
-    v2dvar_base(10)%long_name = 'Atmosphere >Grid-Cell Area'
+    v2dvar_base(10)%long_name = 'Atmosphere Grid-Cell Area'
     v2dvar_base(10)%standard_name = 'cell_area'
 
     ! Sub-grid statistics of the DEM, the last two 2D variables

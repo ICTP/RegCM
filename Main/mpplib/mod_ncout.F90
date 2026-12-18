@@ -2362,7 +2362,7 @@ module mod_ncout
         call setup_var(v2dvar_sub,sub_topo,vsize,'topo','m', &
           'Surface Model Elevation','surface_altitude')
         call setup_var(v2dvar_sub,sub_area,vsize,'areacella','m2', &
-          'Land Area Fraction','land_area_fraction')
+          'Atmosphere Grid-Cell Area','cell_area')
         call setup_var(v2dvar_sub,sub_ps,vsize,'ps','hPa', &
           'Surface Pressure','surface_air_pressure',.true.,'time: mean')
 
@@ -4325,7 +4325,7 @@ module mod_ncout
       call setup_var(var,topo,vsize,'topo','m', &
         'Surface Model Elevation','surface_altitude',lgetspace=.false.)
       call setup_var(var,area,vsize,'areacella','m2', &
-        'Land Area Fraction','land_area_fraction',lgetspace=.false.)
+        'Atmosphere Grid-Cell Area','cell_area',lgetspace=.false.)
       call setup_var(var,ps,vsize,'ps','Pa', &
         'Surface Pressure','surface_air_pressure',.true.,lgetspace=.false.)
       var(xlon)%rval => xlon_out
@@ -4358,7 +4358,7 @@ module mod_ncout
       call setup_var(var,topo,vsize,'topo','m', &
         'Surface Model Elevation','surface_altitude')
       call setup_var(var,area,vsize,'areacella','m2', &
-        'Land Area Fraction','land_area_fraction')
+        'Atmosphere Grid-Cell Area','cell_area')
       call setup_var(var,ps,vsize,'ps','Pa', &
         'Surface Air Pressure','surface_air_pressure',.true.)
       xlon_out => var(xlon)%rval
