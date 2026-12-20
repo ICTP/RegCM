@@ -608,6 +608,8 @@ module mod_clm_snowhydrology
     integer(ik4) :: jj  ! snow layer index for the water sum
     real(rk8) :: wsum   ! snowpack total water mass (ice+liquid) [kg/m2]
     real(rk8) :: fsno_melt
+    real(rk8) :: dzmax
+    real(rk8), parameter :: rhosnomin = 50.0_rk8
     integer(ik4), pointer, contiguous :: clandunit(:)       !landunit index for each column
     integer(ik4), pointer, contiguous :: ltype(:)           !landunit type
     real(rk8), pointer, contiguous :: snow_depth(:)    ! snow height (m)
@@ -641,7 +643,7 @@ module mod_clm_snowhydrology
 #ifdef STDPAR
     do concurrent ( fc = 1:num_snowc ) &
       local(c,l,j,jj,wx,void,bi,fi,td,dexpf,ddz1,ddz2,ddz3,pdzdtc, &
-            wsum,fsno_melt)
+            wsum,fsno_melt,dzmax)
 #else
     do concurrent ( fc = 1:num_snowc )
 #endif
@@ -720,9 +722,13 @@ module mod_clm_snowhydrology
             ! Limit compaction to be no greater than fully saturated
             ! layer thickness
 
+            ! The melt term may expand the layer, but not below the
+            ! density at which CombineSnowLayers removes it.
+            dzmax = max(dz(c,j),wx/(frac_sno(c)*rhosnomin))
             dz(c,j) = max(dz(c,j) * &
                     (1._rk8+pdzdtc*dtsrf),(h2osoi_ice(c,j) / &
                     denice+ h2osoi_liq(c,j)/denh2o)/frac_sno(c))
+            dz(c,j) = min(dz(c,j),dzmax)
           end if
 
           ! Pressure of overlying snow

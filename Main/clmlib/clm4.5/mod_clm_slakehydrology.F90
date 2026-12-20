@@ -636,7 +636,9 @@ module mod_clm_slakehydrology
         else
           h2osno(c) = h2osno(c) + (-qflx_sub_snow(p)+qflx_dew_snow(p))*dtsrf
         end if
-        if (h2osno_temp > 0._rk8) then
+        ! Scale the depth only from a consistent state: with a trace
+        ! snow amount the ratio would amplify any residual depth.
+        if (h2osno_temp > 0._rk8 .and. snow_depth(c) > 0._rk8) then
           snow_depth(c) = snow_depth(c) * h2osno(c) / h2osno_temp
         else
           !Assume a constant snow bulk density = 250.
@@ -645,10 +647,10 @@ module mod_clm_slakehydrology
 
 #if (defined PERGRO)
         if (abs(h2osno(c)) < 1.e-10_rk8) h2osno(c) = 0._rk8
-        if (h2osno(c) == 0._rk8) snow_depth(c) = 0._rk8
 #else
         h2osno(c) = max(h2osno(c), 0._rk8)
 #endif
+        if (h2osno(c) <= 0._rk8) snow_depth(c) = 0._rk8
 
       end if
 
