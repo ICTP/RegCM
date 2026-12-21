@@ -599,8 +599,7 @@ module mod_lm_interface
     type(exp_data), intent(inout) :: expfie
     integer(ik4) :: j, i
     real(rkx), parameter :: minwind = 0.5_rkx
-    real(rkx), parameter :: minwindcp = minwind*rsqrt2
-    real(rkx), parameter :: minstress = 0.0075_rkx*rsqrt2
+    real(rkx), parameter :: minstress = 0.0075_rkx
     real(rkx), parameter :: minustar = 2.0E-3_rkx
 
     if ( .not. associated(expfie%psfc) ) then
@@ -623,27 +622,9 @@ module mod_lm_interface
       expfie%wndv(j,i) = lm%v10m(j,i)
       expfie%taux(j,i) = sum(lms%taux(:,j,i))*rdnnsg
       expfie%tauy(j,i) = sum(lms%tauy(:,j,i))*rdnnsg
-      ! Ensure wind at least approx 0.5 m/s
-      if ( expfie%wndu(j,i) >= 0.0_rkx ) then
-        expfie%wndu(j,i) = max(expfie%wndu(j,i),minwindcp)
-      else
-        expfie%wndu(j,i) = min(expfie%wndu(j,i),-minwindcp)
-      end if
-      if ( expfie%wndv(j,i) >= 0.0_rkx ) then
-        expfie%wndv(j,i) = max(expfie%wndv(j,i),minwindcp)
-      else
-        expfie%wndv(j,i) = min(expfie%wndv(j,i),-minwindcp)
-      end if
-      if ( expfie%taux(j,i) >= 0.0_rkx ) then
-        expfie%taux(j,i) = max(expfie%taux(j,i),minstress)
-      else
-        expfie%taux(j,i) = min(expfie%taux(j,i),-minstress)
-      end if
-      if ( expfie%tauy(j,i) >= 0.0_rkx ) then
-        expfie%tauy(j,i) = max(expfie%tauy(j,i),minstress)
-      else
-        expfie%tauy(j,i) = min(expfie%tauy(j,i),-minstress)
-      end if
+      ! Ensure wind speed at least minwind and stress at least minstress
+      call limit_magnitude(expfie%wndu(j,i),expfie%wndv(j,i),minwind)
+      call limit_magnitude(expfie%taux(j,i),expfie%tauy(j,i),minstress)
       expfie%sflx(j,i) = (sum(lms%evpr(:,j,i))-sum(lms%prcp(:,j,i)))*rdnnsg
       expfie%snow(j,i) = sum(lms%sncv(:,j,i))*rdnnsg
       expfie%wspd(j,i) = max(sqrt(expfie%wndu(j,i)**2 + &
@@ -658,6 +639,24 @@ module mod_lm_interface
       expfie%rnof(j,i) = lm%dtrnof(j,i)
     end do
   end subroutine export_data_from_surface
+
+  ! Scale the vector (u,v) to have magnitude at least vmin, keeping its
+  ! direction. If it has none (u = v = 0), use equal positive components.
+  pure subroutine limit_magnitude(u,v,vmin)
+    !$acc routine seq
+    implicit none
+    real(rkx), intent(inout) :: u, v
+    real(rkx), intent(in) :: vmin
+    real(rkx) :: vmag
+    vmag = hypot(u,v)
+    if ( vmag <= tiny(vmag) ) then
+      u = vmin*rsqrt2
+      v = vmin*rsqrt2
+    else if ( vmag < vmin ) then
+      u = vmin*(u/vmag)
+      v = vmin*(v/vmag)
+    end if
+  end subroutine limit_magnitude
 !
   subroutine import_data_into_surface(impfie,ldmskb,wetdry,tol)
     use mod_atm_interface, only : cplmsk
