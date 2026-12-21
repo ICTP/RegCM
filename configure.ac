@@ -470,7 +470,7 @@ if test "x$DEBUG" = x1; then
       ;;
     nvhpc)
       FCFLAGS="-Mbounds -Mcache_align -Mchkstk -Mdalign \
-               -Miomutex -Mrecursive -Ktrap=divz -O0 -g \
+               -Mrecursive -Ktrap=divz -O0 -g \
                -gopt -traceback $FCFLAGS"
       NOOPTFC="$FCFLAGS"
       ;;
