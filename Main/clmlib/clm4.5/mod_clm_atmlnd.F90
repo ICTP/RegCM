@@ -159,6 +159,12 @@ module mod_clm_atmlnd
     real(rk8), pointer, contiguous, dimension(:,:) :: h2osoi => null()
     ! soil water in first 10 cm
     real(rk8), pointer, contiguous, dimension(:) :: h2o10cm => null()
+    ! soil ice kg/m^2 per layer and in the first 10 cm (diagnostics)
+    real(rk8), pointer, contiguous, dimension(:,:) :: h2osoi_ice => null()
+    real(rk8), pointer, contiguous, dimension(:) :: ice10cm => null()
+    ! snow depth (m) and snow covered fraction (diagnostics)
+    real(rk8), pointer, contiguous, dimension(:) :: snow_depth => null()
+    real(rk8), pointer, contiguous, dimension(:) :: frac_sno => null()
     ! FAB  soil volumetric water content (m3/m3)
     real(rk8), pointer, contiguous, dimension(:,:) :: h2osoi_vol => null()
     ! soil/snow temperaure profils
@@ -321,6 +327,10 @@ end subroutine init_atm2lnd_type
     allocate(l2a%tsoi(ibeg:iend,nlevsoi))
     allocate(l2a%h2osoi_vol(ibeg:iend,nlevsoi))
     allocate(l2a%h2o10cm(ibeg:iend))
+    allocate(l2a%h2osoi_ice(ibeg:iend,nlevsoi))
+    allocate(l2a%ice10cm(ibeg:iend))
+    allocate(l2a%snow_depth(ibeg:iend))
+    allocate(l2a%frac_sno(ibeg:iend))
     allocate(l2a%qflx_surf(ibeg:iend))
     allocate(l2a%qflx_tot(ibeg:iend))
     allocate(l2a%qflx_snow_melt(ibeg:iend))
@@ -372,6 +382,10 @@ end subroutine init_atm2lnd_type
     l2a%vdustfrac(ibeg:iend) = ival
     l2a%tsoi(ibeg:iend,:) = ival
     l2a%h2o10cm(ibeg:iend) = ival
+    l2a%h2osoi_ice(ibeg:iend,:) = ival
+    l2a%ice10cm(ibeg:iend) = ival
+    l2a%snow_depth(ibeg:iend) = ival
+    l2a%frac_sno(ibeg:iend) = ival
     l2a%qflx_surf(ibeg:iend) = ival
     l2a%qflx_tot(ibeg:iend) = ival
     l2a%qflx_snow_melt(ibeg:iend) = ival
@@ -397,6 +411,7 @@ end subroutine init_atm2lnd_type
     use mod_clm_subgridave, only : c2g, p2g
     use mod_clm_varcon , only : sb
     use mod_clm_varpar , only : numrad
+    use mod_clm_varcon , only : zisoi, dzsoi
 #ifdef LCH4
     use mod_clm_ch4varcon  , only : ch4offline
 #endif
@@ -412,7 +427,7 @@ end subroutine init_atm2lnd_type
     integer(ik4) :: begl, endl
     ! per-proc gridcell ending gridcell indices
     integer(ik4) :: begg, endg
-    integer(ik4) :: g ! indices
+    integer(ik4) :: g, j ! indices
     type(gridcell_type), pointer :: gptr  ! pointer to gridcell derived subtype
     type(column_type), pointer :: cptr    ! pointer to column derived subtype
     type(pft_type), pointer :: pptr       ! pointer to pft derived subtype
@@ -512,6 +527,30 @@ end subroutine init_atm2lnd_type
       call c2g(begc,endc,begl,endl,begg,endg, &
                cptr%cws%h2osoi_liqice_10cm,clm_l2a%h2o10cm, &
                c2l_scale_type='unity', &
+               l2g_scale_type='unity')
+      ! Diagnostics for the output: soil ice per layer and in the top
+      ! 10 cm (uniform soil layers zisoi), snow depth and snow cover.
+      tmpc(:,:) = cptr%cws%h2osoi_ice(:,1:nlevsoi)
+      call c2g(begc,endc,begl,endl,begg,endg,nlevsoi, &
+               tmpc,clm_l2a%h2osoi_ice, &
+               c2l_scale_type='unity', &
+               l2g_scale_type='unity')
+      do concurrent ( g = begg:endg )
+        clm_l2a%ice10cm(g) = 0.0_rk8
+        !$acc loop seq
+        do j = 1, nlevsoi
+          clm_l2a%ice10cm(g) = clm_l2a%ice10cm(g) + &
+              clm_l2a%h2osoi_ice(g,j) * &
+              max(0.0_rk8,min(zisoi(j),0.1_rk8)-zisoi(j-1))/dzsoi(j)
+        end do
+      end do
+      call c2g(begc,endc,begl,endl,begg,endg, &
+               cptr%cps%snow_depth,clm_l2a%snow_depth, &
+               c2l_scale_type='urbanf', &
+               l2g_scale_type='unity')
+      call c2g(begc,endc,begl,endl,begg,endg, &
+               cptr%cps%frac_sno,clm_l2a%frac_sno, &
+               c2l_scale_type='urbanf', &
                l2g_scale_type='unity')
       call c2g(begc,endc,begl,endl,begg,endg, &
                cptr%cps%emg,clm_l2a%emg,      &

@@ -35,6 +35,8 @@ module mod_lm_interface
     shf_twetb_out, srf_aldifs_out, srf_aldirs_out, srf_evp_out, &
     srf_evpot_out, srf_fld_out, srf_flw_out, srf_fsw_out, srf_grau_out, &
     srf_hail_out, srf_hfso_out, srf_htindx_out, srf_lena_out, srf_mrsos_out, &
+    srf_snd_out, srf_snc_out, srf_mrso_out, srf_mrfso_out, srf_mrfsos_out, &
+    srf_mrsfl_out, &
     srf_mslp_out, srf_pcpmax_out, srf_prcv_out, srf_q2m_out, srf_rh2m_out, &
     srf_rhoa_out, srf_scv_out, srf_seaice_out, srf_sena_out, srf_sina_out, &
     srf_smw_out, srf_snow_out, srf_snowmelt_out, srf_srunoff_out, &
@@ -175,6 +177,11 @@ module mod_lm_interface
                                     ici1,ici2,1,num_soil_layers,'lm:sw_vol')
     call getmem(lms%tsoi,1,nnsg,jci1,jci2, &
                                   ici1,ici2,1,num_soil_layers,'lm:tsoi')
+    call getmem(lms%snd,1,nnsg,jci1,jci2,ici1,ici2,'lm:snd')
+    call getmem(lms%snc,1,nnsg,jci1,jci2,ici1,ici2,'lm:snc')
+    call getmem(lms%sice10,1,nnsg,jci1,jci2,ici1,ici2,'lm:sice10')
+    call getmem(lms%sice,1,nnsg,jci1,jci2, &
+                                  ici1,ici2,1,num_soil_layers,'lm:sice')
 #endif
 #ifdef ECLM
     ! Fields received from eCLM; the soil profiles have the eCLM layers
@@ -898,6 +905,11 @@ module mod_lm_interface
 #ifdef CLM45
     real(rkx), pointer, contiguous :: lms_hfso(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lms_tsoi(:,:,:,:) => null( )
+    real(rkx), pointer, contiguous :: lms_tsw(:,:,:) => null( )
+    real(rkx), pointer, contiguous :: lms_snd(:,:,:) => null( )
+    real(rkx), pointer, contiguous :: lms_snc(:,:,:) => null( )
+    real(rkx), pointer, contiguous :: lms_sice10(:,:,:) => null( )
+    real(rkx), pointer, contiguous :: lms_sice(:,:,:,:) => null( )
 #endif
 
     lm_iveg => lm%iveg
@@ -951,6 +963,11 @@ module mod_lm_interface
 #ifdef CLM45
     lms_hfso => lms%hfso
     lms_tsoi => lms%tsoi
+    lms_tsw => lms%tsw
+    lms_snd => lms%snd
+    lms_snc => lms%snc
+    lms_sice10 => lms%sice10
+    lms_sice => lms%sice
 #endif
     if ( ichem == 1 ) then
       lm_wetdepflx => lm%wetdepflx
@@ -1702,20 +1719,111 @@ module mod_lm_interface
             srf_hfso_out(j,i) = xsum*rdnnsg
           end do
         end if
+        ! Soil water and ice in the top 10 cm (CMOR mrsos, mrfsos)
         if ( associated(srf_mrsos_out) ) then
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
             if ( lm_ldmsk(j,i) == 1 ) then
               xsum = d_zero
               !$acc loop seq
-              do nl = 1, 4
+              do ns = 1, nnsg
+                xsum = xsum + lms_tsw(ns,j,i)
+              end do
+              srf_mrsos_out(j,i) = xsum*rdnnsg
+            else
+              srf_mrsos_out(j,i) = dmissval
+            end if
+          end do
+        end if
+        if ( associated(srf_mrfsos_out) ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+            if ( lm_ldmsk(j,i) == 1 ) then
+              xsum = d_zero
+              !$acc loop seq
+              do ns = 1, nnsg
+                xsum = xsum + lms_sice10(ns,j,i)
+              end do
+              srf_mrfsos_out(j,i) = xsum*rdnnsg
+            else
+              srf_mrfsos_out(j,i) = dmissval
+            end if
+          end do
+        end if
+        ! Column totals of soil water and soil ice
+        if ( associated(srf_mrso_out) ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+            if ( lm_ldmsk(j,i) == 1 ) then
+              xsum = d_zero
+              !$acc loop seq
+              do nl = 1, num_soil_layers
                 !$acc loop seq
                 do ns = 1, nnsg
                   xsum = xsum + lms_sw(ns,j,i,nl)
                 end do
               end do
-              srf_mrsos_out(j,i) = xsum*rdnnsg
+              srf_mrso_out(j,i) = xsum*rdnnsg
             else
-              srf_mrsos_out(j,i) = dmissval
+              srf_mrso_out(j,i) = dmissval
+            end if
+          end do
+        end if
+        if ( associated(srf_mrfso_out) ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+            if ( lm_ldmsk(j,i) == 1 ) then
+              xsum = d_zero
+              !$acc loop seq
+              do nl = 1, num_soil_layers
+                !$acc loop seq
+                do ns = 1, nnsg
+                  xsum = xsum + lms_sice(ns,j,i,nl)
+                end do
+              end do
+              srf_mrfso_out(j,i) = xsum*rdnnsg
+            else
+              srf_mrfso_out(j,i) = dmissval
+            end if
+          end do
+        end if
+        if ( associated(srf_mrsfl_out) ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2, &
+                          n = 1:num_soil_layers )
+            if ( lm_ldmsk(j,i) == 1 ) then
+              xsum = d_zero
+              !$acc loop seq
+              do ns = 1, nnsg
+                xsum = xsum + lms_sice(ns,j,i,n)
+              end do
+              srf_mrsfl_out(j,i,n) = xsum*rdnnsg
+            else
+              srf_mrsfl_out(j,i,n) = dmissval
+            end if
+          end do
+        end if
+        ! Snow depth (m) and snow area percentage
+        if ( associated(srf_snd_out) ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+            if ( lm_ldmsk(j,i) == 1 ) then
+              xsum = d_zero
+              !$acc loop seq
+              do ns = 1, nnsg
+                xsum = xsum + lms_snd(ns,j,i)
+              end do
+              srf_snd_out(j,i) = xsum*rdnnsg
+            else
+              srf_snd_out(j,i) = dmissval
+            end if
+          end do
+        end if
+        if ( associated(srf_snc_out) ) then
+          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+            if ( lm_ldmsk(j,i) == 1 ) then
+              xsum = d_zero
+              !$acc loop seq
+              do ns = 1, nnsg
+                xsum = xsum + lms_snc(ns,j,i)
+              end do
+              srf_snc_out(j,i) = xsum*rdnnsg*d_100
+            else
+              srf_snc_out(j,i) = dmissval
             end if
           end do
         end if

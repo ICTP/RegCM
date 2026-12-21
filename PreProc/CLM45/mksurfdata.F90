@@ -41,8 +41,8 @@ program mksurfdata
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk4, rk8, rkx
   use mod_dynparam, only : calendar, cmip6_experiment, dattyp, dirglob, &
-    dirter, domname, globidate1, globidate2, i_band, idynamic, initparam, iy, &
-    iysg, jx, jxsg, kzp1, mo_a0, mo_h, mo_ztop, nsg, pthsep, ptop
+    dirter, domname, globidate1, globidate2, i_band, idynamic, initparam, &
+    inpglob, iy, iysg, jx, jxsg, kzp1, mo_a0, mo_h, mo_ztop, nsg, pthsep, ptop
 #ifdef CLM45
   use mod_dynparam, only : enable_more_crop_pft, enable_urban_landunit
 #endif
@@ -71,6 +71,7 @@ program mksurfdata
   use mod_mkpft, only : mkpft
   use mod_mklaisai, only : mklaisai
   use mod_mkfmax, only : mkfmax
+  use mod_mkrecharge, only : mkrecharge
   use mod_mksoilcol, only : mksoilcol
   use mod_mksoitex, only : mksoitex
   use mod_mkgdp, only : mkgdp
@@ -177,6 +178,7 @@ program mksurfdata
   integer(ik4) :: ief_btrvar, ief_crpvar, ief_fdtvar, ief_fetvar
   integer(ik4) :: ief_grsvar, ief_shrvar, iorganicvar, idepthvar
   integer(ik4) :: ih2osoivar, izwtvar, itsoivar, isnwvar, idgrnd
+  integer(ik4) :: irechvar
   integer(ik4) :: iniy, inim, inid, inih
   integer(ik4) :: ilndvar, iscvar, ilatvar, ilonvar, itopovar
   integer(ik4), dimension(npu2d) :: iurb2d
@@ -237,6 +239,7 @@ program mksurfdata
   integer(ik4), pointer, contiguous, dimension(:) :: landpoint => null( )
   logical, pointer, contiguous, dimension(:) :: pft_gt0 => null( )
   logical :: subgrid
+  logical :: lrecharge
   integer(ik4), dimension(8) :: tval
   character (len=32) :: cdata
   character (len=5) :: czone
@@ -781,6 +784,23 @@ program mksurfdata
   call checkncerr(istatus,__FILE__,__LINE__,'Error add ZWT_INI long_name')
   istatus = nf90_put_att(ncid, izwtvar, 'units','m')
   call checkncerr(istatus,__FILE__,__LINE__,'Error add ZWT_INI units')
+  ! Optional climatological recharge: the model then starts the water
+  ! table at equilibrium with the baseflow instead of ZWT_INI.
+  inquire(file=trim(inpglob)//pthsep//'CLM45'//pthsep//'surface'// &
+          pthsep//'mksrf_recharge.nc',exist=lrecharge)
+  if ( lrecharge ) then
+    istatus = nf90_def_var(ncid, 'RECH_INI', regcm_vartype, &
+                           idims(7), irechvar)
+    call checkncerr(istatus,__FILE__,__LINE__,  'Error add var RECH_INI')
+    istatus = nf90_put_att(ncid, irechvar, 'long_name', &
+            'climatological groundwater recharge (P-E)')
+    call checkncerr(istatus,__FILE__,__LINE__, &
+                    'Error add RECH_INI long_name')
+    istatus = nf90_put_att(ncid, irechvar, 'units','mm s-1')
+    call checkncerr(istatus,__FILE__,__LINE__,'Error add RECH_INI units')
+  else
+    write(stdout,*) 'No mksrf_recharge.nc: water table from ZWT_INI only'
+  end if
   ivdims(1) = idims(7)
   ivdims(2) = idims(idgrnd)
   istatus = nf90_def_var(ncid, 'TSOI_INI', regcm_vartype, &
@@ -1382,6 +1402,12 @@ program mksurfdata
   call mypack(var2d,gcvar)
   istatus = nf90_put_var(ncid, izwtvar, gcvar)
   call checkncerr(istatus,__FILE__,__LINE__, 'Error write ZWT_INI')
+  if ( lrecharge ) then
+    call mkrecharge('mksrf_recharge.nc',xmask,var2d)
+    call mypack(var2d,gcvar)
+    istatus = nf90_put_var(ncid, irechvar, gcvar)
+    call checkncerr(istatus,__FILE__,__LINE__, 'Error write RECH_INI')
+  end if
   call mypack(snw2d,gcvar)
   istatus = nf90_put_var(ncid, isnwvar, gcvar)
   call checkncerr(istatus,__FILE__,__LINE__, 'Error write SNW_INI')

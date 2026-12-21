@@ -29,7 +29,7 @@ module mod_clm_biogeophysics1
 
   ! Soil evaporation: 0 => Lee and Pielke 1992 beta factor,
   ! 1 => dry surface layer resistance of Swenson and Lawrence 2014
-  integer(ik4), public :: soil_resis_method = 1
+  integer(ik4), public :: soil_resis_method = 0
 
   contains
   !

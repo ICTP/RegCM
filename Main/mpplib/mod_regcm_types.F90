@@ -504,6 +504,14 @@ module mod_regcm_types
     real(rkx), pointer, contiguous, dimension(:,:,:,:) :: sw_vol => null( )
     real(rkx), pointer, contiguous, dimension(:,:,:,:) :: tsoi => null( )
 #endif
+#ifdef CLM45
+    ! output diagnostics: snow depth (m), snow cover fraction, soil ice
+    ! per layer and in the top 10 cm (kg/m2)
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: snd => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: snc => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:) :: sice10 => null( )
+    real(rkx), pointer, contiguous, dimension(:,:,:,:) :: sice => null( )
+#endif
 #ifdef ECLM
     ! soil water (liquid + ice) per eCLM layer [kg/m2]
     real(rkx), pointer, contiguous, dimension(:,:,:,:) :: h2osoi => null( )

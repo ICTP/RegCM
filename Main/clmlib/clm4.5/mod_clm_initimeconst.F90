@@ -61,7 +61,7 @@ module mod_clm_initimeconst
   use mod_clm_cndecompcascadecentury, only : init_decompcascade
 #endif
 #endif
-  use mod_clm_soilhydrology, only : h2osfcflag
+  use mod_clm_soilhydrology, only : h2osfcflag, origflag
 
   implicit none
 
@@ -77,6 +77,11 @@ module mod_clm_initimeconst
   logical, public :: lwater_ini = .false.
   real(rk8), public, allocatable, dimension(:,:) :: h2osoi_ini
   real(rk8), public, allocatable, dimension(:) :: zwt_ini
+  ! Baseflow decay factor hkdepth (m) of the CLM4.5 hydrology
+  real(rk8), parameter :: hkdepth0 = 1.0_rk8/2.5_rk8
+  ! Smallest climatological recharge (mm/s, 0.01 mm/day) for which the
+  ! water table is set at equilibrium with the baseflow
+  real(rk8), parameter :: rech_min = 0.01_rk8/86400.0_rk8
   ! Initial ground temperature at the nlevgrnd standard layers and snow
   ! water equivalent, monthly climatologies interpolated to the start date
   ! of the surface dataset.
@@ -335,6 +340,8 @@ module mod_clm_initimeconst
     real(rk8), pointer, contiguous :: std(:)     ! read in - topo_std
     real(rk8), pointer, contiguous :: tslope(:)  ! read in - topo_slope
     real(rk8) :: maxslope, slopemax, minslope, d, fd
+    real(rk8) :: rsbmax
+    real(rk8), allocatable, dimension(:) :: rech_ini
     real(rk8) :: dfdd, slope0, slopebeta
 
 #ifdef __PGI
@@ -649,6 +656,27 @@ module mod_clm_initimeconst
       allocate(h2osoi_ini(begg:endg,nlevsoifl), zwt_ini(begg:endg))
       call clm_readvar(ncid,'H2OSOI_INI',h2osoi_ini,gcomm_gridcell)
       call clm_readvar(ncid,'ZWT_INI',zwt_ini,gcomm_gridcell)
+      ! With a climatological recharge R in the surface dataset, put the
+      ! water table where the baseflow rsub_top_max*exp(-zwt/hkdepth)
+      ! balances R, so that a cold start does not drain or fill the
+      ! aquifer for years. Arid points (R < rech_min) keep ZWT_INI.
+#ifndef VICHYDRO
+      if ( clm_check_var(ncid,'RECH_INI') ) then
+        allocate(rech_ini(begg:endg))
+        call clm_readvar(ncid,'RECH_INI',rech_ini,gcomm_gridcell)
+        do g = begg, endg
+          if ( rech_ini(g) < rech_min .or. rech_ini(g) > 1.0_rk8 ) cycle
+          if ( origflag == 1 ) then
+            rsbmax = 5.5e-3_rk8
+          else
+            rsbmax = 10.0_rk8 * sin((rpi/180.0_rk8)*max(tslope(g),0.2_rk8))
+          end if
+          zwt_ini(g) = max(0.0_rk8, &
+                       min(80.0_rk8,hkdepth0*log(rsbmax/rech_ini(g))))
+        end do
+        deallocate(rech_ini)
+      end if
+#endif
     end if
     ltemp_ini = clm_check_var(ncid,'TSOI_INI')
     if ( ltemp_ini ) then
@@ -1126,7 +1154,7 @@ module mod_clm_initimeconst
       smpmin(c) = -1.e8_rk8
 
       ! Decay factor (m)
-      hkdepth(c) = 1._rk8/2.5_rk8
+      hkdepth(c) = hkdepth0
 
       ! Maximum saturated fraction
       wtfact(c) = gti(g)

@@ -14,8 +14,9 @@ module mod_clm_regcm
 #endif
   use mod_kdinterp, only : h_interpolate_nn, h_interpolator, &
     h_interpolator_create
-  use mod_runparams, only : alarm_out_sav, declin, dtsec, dtsrf, eccen, &
-    ibchb, ibchl, ich4, ichbion, ichdustemd, ichem, ichsursrc, iisop, ino, &
+  use mod_runparams, only : alarm_out_sav, alarm_out_srf, declin, dtsec, &
+    dtsrf, eccen, ibchb, ibchl, ich4, ichbion, ichdustemd, ichem, ichsursrc, &
+    iisop, ino, &
     iochb, iochl, isnowdark, lambm0, mvelpp, nbchl, nochl, obliqr, rcmtimer, &
     rhmax, rhmin, syncro_rad, syncro_srf
   use mod_ipcc_scenario, only : ghg_gridded, ghgval, igh_co2, igh_ch4
@@ -1033,9 +1034,18 @@ module mod_clm_regcm
     ! From the input
          a2l_rainf,prcp, &
          a2l_forc_psrf,sfcp)
-    do concurrent (n=1:nnsg, j=jci1:jci2, i=ici1:ici2)
-      snwm(n,j,i) = snwm(n,j,i) * dtsrf
-    end do
+
+    ! Output diagnostics, needed only when the SRF file is written:
+    ! snow depth, snow cover fraction, soil ice (sice10 is the scratch
+    ! field for the profile before it gets the top 10 cm ice).
+    if ( alarm_out_srf%will_act(dtsrf) ) then
+      call land_profile_to_atmosphere(endg-begg+1,clm_l2a%h2osoi_ice, &
+                                      lms%sice,lms%sice10)
+      call glb_l2c_ss2(lndcomm, &
+           clm_l2a%snow_depth,lms%snd, &
+           clm_l2a%frac_sno,lms%snc)
+      call glb_l2c_ss(lndcomm,clm_l2a%ice10cm,lms%sice10)
+    end if
 
     ! If CLM45, the surface emissivity is not used.
     ! The CLM outputs directly to RegCM the radiant Temperature.

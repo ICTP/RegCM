@@ -132,6 +132,8 @@ module mod_ncout
     srf_dew_out, srf_evp_out, srf_evpot_out, srf_fld_out, srf_flw_out, &
     srf_fsw_out, srf_grau_out, srf_hail_out, srf_hfso_out, srf_htindx_out, &
     srf_hus50_out, srf_lena_out, srf_li_out, srf_mrsos_out, srf_mslp_out, &
+    srf_snd_out, srf_snc_out, srf_mrso_out, srf_mrfso_out, srf_mrfsos_out, &
+    srf_mrsfl_out, &
     srf_pcpmax_out, srf_prcv_out, srf_q2m_out, srf_rh2m_out, srf_rhoa_out, &
     srf_scv_out, srf_seaice_out, srf_sena_out, srf_sina_out, srf_smw_out, &
     srf_snow_out, srf_snowmelt_out, srf_srunoff_out, srf_sund_out, &
@@ -197,8 +199,8 @@ module mod_ncout
   integer(ik4), parameter :: nshf3dvars = 1
   integer(ik4), parameter :: nshfvars = nshf2dvars+nshf3dvars
 
-  integer(ik4), parameter :: nsrf2dvars = 45 + nbase
-  integer(ik4), parameter :: nsrf3dvars = 15
+  integer(ik4), parameter :: nsrf2dvars = 50 + nbase
+  integer(ik4), parameter :: nsrf3dvars = 16
   integer(ik4), parameter :: nsrfvars = nsrf2dvars+nsrf3dvars
 
   integer(ik4), parameter :: nsts2dvars = 10 + nbase
@@ -481,6 +483,11 @@ module mod_ncout
   integer(ik4), parameter :: srf_mrsos    = 49
   integer(ik4), parameter :: srf_htindx   = 50
   integer(ik4), parameter :: srf_hfso     = 51
+  integer(ik4), parameter :: srf_snd      = 52
+  integer(ik4), parameter :: srf_snc      = 53
+  integer(ik4), parameter :: srf_mrso     = 54
+  integer(ik4), parameter :: srf_mrfso    = 55
+  integer(ik4), parameter :: srf_mrfsos   = 56
 
   integer(ik4), parameter :: srf_u10m   = 1
   integer(ik4), parameter :: srf_v10m   = 2
@@ -497,6 +504,7 @@ module mod_ncout
   integer(ik4), parameter :: srf_va100  = 13
   integer(ik4), parameter :: srf_ua150  = 14
   integer(ik4), parameter :: srf_va150  = 15
+  integer(ik4), parameter :: srf_mrsfl  = 16
 
   integer(ik4), parameter :: sts_xlon    = 1
   integer(ik4), parameter :: sts_xlat    = 2
@@ -863,6 +871,12 @@ module mod_ncout
       enable_srf_vars(srf_htindx) = .true.
 #ifdef CLM45
       enable_srf_vars(srf_hfso) = .true.
+      enable_srf_vars(srf_snd) = .true.
+      enable_srf_vars(srf_snc) = .true.
+      enable_srf_vars(srf_mrso) = .true.
+      enable_srf_vars(srf_mrfso) = .true.
+      enable_srf_vars(srf_mrfsos) = .true.
+      enable_srf_vars(nsrf2dvars+srf_mrsfl) = .true.
 #endif
       enable_srf_vars(nsrf2dvars+srf_u10m) = .true.
       enable_srf_vars(nsrf2dvars+srf_v10m) = .true.
@@ -2006,8 +2020,44 @@ module mod_ncout
             .true.,'time: point',l_fill=.true.)
           srf_hfso_out => v2dvar_srf(srf_hfso)%rval
         end if
+        if ( enable_srf2d_vars(srf_snd) ) then
+          call setup_var(v2dvar_srf,srf_snd,vsize,'snd','m', &
+            'Snow Depth','surface_snow_thickness', &
+            .true.,'time: point',l_fill=.true.)
+          srf_snd_out => v2dvar_srf(srf_snd)%rval
+        end if
+        if ( enable_srf2d_vars(srf_snc) ) then
+          call setup_var(v2dvar_srf,srf_snc,vsize,'snc','%', &
+            'Snow Area Percentage','surface_snow_area_fraction', &
+            .true.,'time: point',l_fill=.true.)
+          srf_snc_out => v2dvar_srf(srf_snc)%rval
+        end if
+        if ( enable_srf2d_vars(srf_mrso) ) then
+          call setup_var(v2dvar_srf,srf_mrso,vsize,'mrso','kg m-2', &
+            'Total Soil Moisture Content','mass_content_of_water_in_soil', &
+            .true.,'time: point',l_fill=.true.)
+          srf_mrso_out => v2dvar_srf(srf_mrso)%rval
+        end if
+        if ( enable_srf2d_vars(srf_mrfso) ) then
+          call setup_var(v2dvar_srf,srf_mrfso,vsize,'mrfso','kg m-2', &
+            'Soil Frozen Water Content','soil_frozen_water_content', &
+            .true.,'time: point',l_fill=.true.)
+          srf_mrfso_out => v2dvar_srf(srf_mrfso)%rval
+        end if
+        if ( enable_srf2d_vars(srf_mrfsos) ) then
+          call setup_var(v2dvar_srf,srf_mrfsos,vsize,'mrfsos','kg m-2', &
+            'Frozen Water Content in Upper Portion of Soil Column', &
+            'frozen_water_content_of_soil_layer', &
+            .true.,'time: point',l_fill=.true.)
+          srf_mrfsos_out => v2dvar_srf(srf_mrfsos)%rval
+        end if
 #else
         enable_srf2d_vars(srf_hfso) = .false.
+        enable_srf2d_vars(srf_snd) = .false.
+        enable_srf2d_vars(srf_snc) = .false.
+        enable_srf2d_vars(srf_mrso) = .false.
+        enable_srf2d_vars(srf_mrfso) = .false.
+        enable_srf2d_vars(srf_mrfsos) = .false.
 #endif
 
         vsize%k2 = 1
@@ -2135,6 +2185,7 @@ module mod_ncout
         if ( irceideal == 1 ) then
           enable_srf3d_vars(srf_smw) = .false.
           enable_srf3d_vars(srf_tsoi) = .false.
+          enable_srf3d_vars(srf_mrsfl) = .false.
         else
           vsize%k2 = num_soil_layers
           v3dvar_srf(srf_smw)%axis = 'xys'
@@ -2152,8 +2203,17 @@ module mod_ncout
               'soil_temperature',.true.,l_fill=.true.)
             srf_tsoil_out => v3dvar_srf(srf_tsoi)%rval
           end if
+          v3dvar_srf(srf_mrsfl)%axis = 'xys'
+          if ( enable_srf3d_vars(srf_mrsfl) ) then
+            call setup_var(v3dvar_srf,srf_mrsfl,vsize,'mrsfl','kg m-2', &
+              'Frozen Water Content of Soil Layer', &
+              'frozen_water_content_of_soil_layer',.true., &
+              'time: point',l_fill=.true.)
+            srf_mrsfl_out => v3dvar_srf(srf_mrsfl)%rval
+          end if
 #else
           enable_srf3d_vars(srf_tsoi) = .false.
+          enable_srf3d_vars(srf_mrsfl) = .false.
 #endif
         end if
 

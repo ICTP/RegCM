@@ -1124,7 +1124,7 @@ module mod_output
         end if
         if ( associated(srf_snowmelt_out) ) then
           !$acc kernels
-          srf_snowmelt_out(:,:) = srf_snowmelt_out(:,:)*srffac/alarm_out_srf%dt
+          srf_snowmelt_out(:,:) = srf_snowmelt_out(:,:)*srffac
           !$acc end kernels
         end if
         if ( associated(srf_totcf_out) ) then

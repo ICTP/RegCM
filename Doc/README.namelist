@@ -979,7 +979,7 @@
                  !      same broadband albedo per class as the CLM
                  !      tables; 0 => CLM 4.5 tables.
                  !      ialblawr = 1 takes precedence.
- soil_resis_method = 1, ! Soil evaporation: 0 => Lee and Pielke 1992
+ soil_resis_method = 0, ! Soil evaporation: 0 => Lee and Pielke 1992
                         ! beta factor; 1 => dry surface layer
                         ! resistance (Swenson and Lawrence 2014, as
                         ! CLM5); history field SOILRESIS

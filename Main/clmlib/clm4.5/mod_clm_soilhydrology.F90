@@ -41,7 +41,7 @@ module mod_clm_soilhydrology
   integer(ik4), public :: h2osfcflag = 1
 
   !use control soil hydraulic properties
-  integer(ik4) :: origflag = 0
+  integer(ik4), public :: origflag = 0
 
   ! Soil ice impedance factor (Omega): hydraulic conductivity, infiltration
   ! capacity and drainage of partly frozen layers are multiplied by

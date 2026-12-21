@@ -32,7 +32,7 @@ module mod_oasis_interface
   use mod_date, only : lfdomonth, lmidnight
 #ifdef ECLM
   use mod_memutil
-  use mod_runparams, only : iqv, ich4, iisop, ichem, dtsrf
+  use mod_runparams, only : iqv, ich4, iisop, ichem
   use mod_atm_interface, only : mdsub, solvs, solvsd, solvl, solvld
 #endif
 
@@ -1166,12 +1166,12 @@ module mod_oasis_interface
       call oasisxregcm_rcv(cpl_srfroff,im_srfroff,time,l_act)
       call fill_land(lms%srnof,cpl_srfroff,mddom%lndcat,im_srfroff%grd)
     end if
-    if ( l_cpl_im_snwmelt ) then ! snow melt rate, stored as amount
+    if ( l_cpl_im_snwmelt ) then ! snow melt rate [kg/m2/s]
       call oasisxregcm_rcv(cpl_snwmelt,im_snwmelt,time,l_act)
       call fill_land(tmp_lnd,cpl_snwmelt,mddom%lndcat,im_snwmelt%grd)
       do concurrent ( n = 1:nnsg, j = jci1:jci2, i = ici1:ici2 )
         if ( mdsub%ldmsk(n,j,i) == 1 ) then
-          lms%snwm(n,j,i) = tmp_lnd(n,j,i) * dtsrf
+          lms%snwm(n,j,i) = tmp_lnd(n,j,i)
         end if
       end do
     end if
