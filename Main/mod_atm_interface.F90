@@ -1249,10 +1249,10 @@ module mod_atm_interface
         call exchange(mo_atm%v,1,jce1,jce2,ide1,ide2,1,kz)
         do concurrent ( j = jci1:jci2, i = ici1:ici2, k = 1:kz )
           expfie%u(j,i,k) = d_half*(mo_atm%u(j,i,k)+mo_atm%u(j+1,i,k))
-          expfie%v(j,i,k) = d_half*(mo_atm%v(j,i,k)+mo_atm%u(j,i+1,k))
+          expfie%v(j,i,k) = d_half*(mo_atm%v(j,i,k)+mo_atm%v(j,i+1,k))
           expfie%w(j,i,k) = d_half*(mo_atm%w(j,i,k)+mo_atm%w(j,i,k+1))
           expfie%t(j,i,k) = mo_atm%t(j,i,k)
-          expfie%q(j,i,k) = mo_atm%rho(j,i,k)
+          expfie%q(j,i,k) = atms%rhb3d(j,i,k)
         end do
       else
         call exchange(atm1%u,1,jde1,jde2,ide1,ide2,1,kz)
