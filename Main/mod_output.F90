@@ -25,7 +25,7 @@ module mod_output
     jce2, jci1, jci2, jde1, jde2, jx, kz, kzm1, kzp1, myid, ndpmax, nnsg, &
     nsg, ntr, num_soil_layers, plat, plon, prestr, pthsep, ptop, savfrq, &
     truelath, truelatl
-  use mod_runparams, only : alarm_out_atm, alarm_out_che, alarm_out_lak, &
+  use mod_runparams, only : alarm_day, alarm_out_atm, alarm_out_che, alarm_out_lak, &
     alarm_out_nwf, alarm_out_opt, alarm_out_rad, alarm_out_sav, &
     alarm_out_shf, alarm_out_srf, alarm_out_sts, alarm_out_sub, cqc, cqn, &
     cqr, diaghf, diaghfs, do_parallel_save, do_restore_sst, doing_restart, &
@@ -2215,6 +2215,14 @@ module mod_output
         end if
 
         call lock_output_streams_netcdf()
+        if ( iocncpl == 1 .or. iwavcpl == 1 ) then
+          ! At the end of the day the accumulated runoff goes to the river
+          ! model and is reset in RCM_Put, which comes after this save:
+          ! after a restart the accumulation must start from zero.
+          if ( alarm_day%act( ) .and. associated(dtrnof_io) ) then
+            dtrnof_io = d_zero
+          end if
+        end if
         call write_savefile(rcmtimer%idate)
         call unlock_output_streams_netcdf()
 
