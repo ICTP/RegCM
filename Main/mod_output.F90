@@ -25,14 +25,13 @@ module mod_output
     jce2, jci1, jci2, jde1, jde2, jx, kz, kzm1, kzp1, myid, ndpmax, nnsg, &
     nsg, ntr, num_soil_layers, plat, plon, prestr, pthsep, ptop, savfrq, &
     truelath, truelatl
-  use mod_runparams, only : alarm_day, alarm_out_atm, alarm_out_che, alarm_out_lak, &
-    alarm_out_nwf, alarm_out_opt, alarm_out_rad, alarm_out_sav, &
-    alarm_out_shf, alarm_out_srf, alarm_out_sts, alarm_out_sub, cqc, cqn, &
-    cqr, diaghf, diaghfs, do_parallel_save, do_restore_sst, doing_restart, &
-    dsigma, dtsrf, dx, iaerosol, ibltyp, ichdrdepo, ichem, icldfrac, &
-    iclimao3, icosp, &
-    icup, idate2, idcsst, idiag, iindirect, ioasiscpl, iocncpl, ipptls, iqc, &
-    lcuforcing, &
+  use mod_runparams, only : alarm_day, alarm_out_atm, alarm_out_che, &
+    alarm_out_lak, alarm_out_nwf, alarm_out_opt, alarm_out_rad, &
+    alarm_out_sav, alarm_out_shf, alarm_out_srf, alarm_out_sts, &
+    alarm_out_sub, cqc, cqn, cqr, diaghf, diaghfs, do_parallel_save, &
+    do_restore_sst, doing_restart, dsigma, dtsrf, dx, iaerosol, ibltyp, &
+    ichdrdepo, ichem, icldfrac, iclimao3, icosp, icup, idate2, idcsst, &
+    idiag, iindirect, ioasiscpl, iocncpl, ipptls, iqc, lcuforcing, &
     iqg, iqh, iqi, iqlst, iqr, iqs, iqv, irrtm, iseaice, islab_ocean, &
     iwavcpl, lakemod, nqx, nsplit, rcmtimer, rhmax, rhmin, rnrad_for_optfrq, &
     rnrad_for_radfrq, rnsrf_for_day, rnsrf_for_lakfrq, rnsrf_for_srffrq, &

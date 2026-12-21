@@ -590,7 +590,7 @@ module mod_clm_snowhydrology
     real(rk8), parameter :: dm = 100.0_rk8
     ! The Viscosity Coefficient Eta0 [kg-s/m2]
     real(rk8), parameter :: eta0 = 9.e5_rk8
-    real(rk8) :: burden(lbc:ubc) ! pressure of overlying snow [kg/m2]
+    real(rk8) :: burden ! pressure of overlying snow [kg/m2]
     ! Rate of settling of snowpack due to destructive metamorphism.
     real(rk8) :: ddz1
     real(rk8) :: ddz2   ! Rate of compaction of snowpack due to overburden.
@@ -636,18 +636,15 @@ module mod_clm_snowhydrology
     ! Begin calculation - note that the following column loops
     ! are only invoked if snl(c) < 0
 
-    !$acc kernels
-    burden(lbc:ubc) = 0._rk8
-    !$acc end kernels
-
 #ifdef STDPAR
     do concurrent ( fc = 1:num_snowc ) &
       local(c,l,j,jj,wx,void,bi,fi,td,dexpf,ddz1,ddz2,ddz3,pdzdtc, &
-            wsum,fsno_melt,dzmax)
+            wsum,fsno_melt,dzmax,burden)
 #else
     do concurrent ( fc = 1:num_snowc )
 #endif
       c = filter_snowc(fc)
+      burden = 0._rk8
       !$acc loop seq
       do j = -nlevsno+1, 0
         if (j >= snl(c)+1) then
@@ -682,7 +679,7 @@ module mod_clm_snowhydrology
 
             ! Compaction due to overburden
 
-            ddz2 = -(burden(c)+wx/2._rk8)*exp(-0.08_rk8*td - c2*bi)/eta0
+            ddz2 = -(burden+wx/2._rk8)*exp(-0.08_rk8*td - c2*bi)/eta0
 
             ! Compaction occurring during melt
 
@@ -733,7 +730,7 @@ module mod_clm_snowhydrology
 
           ! Pressure of overlying snow
 
-          burden(c) = burden(c) + wx
+          burden = burden + wx
 
         end if
       end do
