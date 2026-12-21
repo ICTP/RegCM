@@ -917,17 +917,10 @@
 ! Coupled model parameters
 !
  &cplparam
- cpldt        = 21600., ! Coupling time step in sec. 
+ cpldt        = 3600.,  ! Coupling time step in sec: the one between ATM
+                        ! and OCN in the namelist.rc of RegESM
  zomax        = 0.02,   ! Maximum surface roughness from wave model coupling
  ustarmax     = 2.0,    ! Maximum friction velocity from wave model coupling
- cpldbglevel  = 1,      ! Debug level
-                        ! 1 => basic output
-                        ! 2 => grid information of each component is written
-                        !      to VTK file
-                        ! 3 => exchange fields are written to netcdf file at
-                        !      each coupling time step 
-                        ! 4 => exchange fields are written to a ASCII file at
-                        !      each coupling time step
  /
 !
 ! Perturbation control for ensembles
