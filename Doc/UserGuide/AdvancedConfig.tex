@@ -1822,6 +1822,12 @@ file.
  &clm_soilhydrology_inparm
  h2osfcflag = 1,
  origflag = 0,
+ baseflow_fraction = 1.0,        ! Cold start with RECH_INI: initial water
+                                 ! table at the baseflow equilibrium with
+                                 ! this fraction of the P-E recharge
+ soil_init_equilibrium = .false., ! Cold start: saturate soil below the
+                                  ! initial water table, cap soil water
+                                  ! above it at the hydrostatic profile
  /
  &clm_hydrology1_inparm
  oldfflag = 0,

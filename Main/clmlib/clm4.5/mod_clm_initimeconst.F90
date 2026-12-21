@@ -61,7 +61,8 @@ module mod_clm_initimeconst
   use mod_clm_cndecompcascadecentury, only : init_decompcascade
 #endif
 #endif
-  use mod_clm_soilhydrology, only : h2osfcflag, origflag
+  use mod_clm_soilhydrology, only : baseflow_fraction, h2osfcflag, &
+    origflag
 
   implicit none
 
@@ -671,8 +672,8 @@ module mod_clm_initimeconst
           else
             rsbmax = 10.0_rk8 * sin((rpi/180.0_rk8)*max(tslope(g),0.2_rk8))
           end if
-          zwt_ini(g) = max(0.0_rk8, &
-                       min(80.0_rk8,hkdepth0*log(rsbmax/rech_ini(g))))
+          zwt_ini(g) = max(0.0_rk8, min(80.0_rk8, &
+              hkdepth0*log(rsbmax/(baseflow_fraction*rech_ini(g)))))
         end do
         deallocate(rech_ini)
       end if

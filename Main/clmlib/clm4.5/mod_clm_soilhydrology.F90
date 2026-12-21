@@ -49,6 +49,15 @@ module mod_clm_soilhydrology
   ! snowmelt infiltrate into partly frozen soil.
   real(rk8), public :: e_ice = 6.0_rk8
 
+  ! Cold start from a surface dataset with RECH_INI: the initial water
+  ! table is the equilibrium of the baseflow with baseflow_fraction times
+  ! the climatological recharge (P-E, which is close to the total runoff).
+  real(rk8), public :: baseflow_fraction = 1.0_rk8
+
+  ! Cold start: saturate the soil layers below the initial water table and
+  ! cap the soil water above it at the hydrostatic equilibrium profile.
+  logical, public :: soil_init_equilibrium = .false.
+
   contains
   !
   ! Read namelist for SoilHydrology
@@ -59,7 +68,8 @@ module mod_clm_soilhydrology
     integer(ik4) :: unitn                ! unit for namelist file
     character(len=32) :: subname = 'SoilHydrology_readnl'  ! subroutine name
 
-    namelist / clm_soilhydrology_inparm / h2osfcflag, origflag, e_ice
+    namelist / clm_soilhydrology_inparm / h2osfcflag, origflag, e_ice, &
+      baseflow_fraction, soil_init_equilibrium
 
     ! ----------------------------------------------------------------------
     ! Read namelist from standard input.
@@ -84,12 +94,22 @@ module mod_clm_soilhydrology
     call bcast(h2osfcflag)
     call bcast(origflag)
     call bcast(e_ice)
+    call bcast(baseflow_fraction)
+    call bcast(soil_init_equilibrium)
     if ( e_ice < 0.0_rk8 ) then
       call fatal(__FILE__,__LINE__, &
           subname // ':: ERROR e_ice must not be negative')
     end if
+    if ( baseflow_fraction <= 0.0_rk8 .or. baseflow_fraction > 1.0_rk8 ) then
+      call fatal(__FILE__,__LINE__, &
+          subname // ':: ERROR baseflow_fraction must be in (0,1]')
+    end if
     if ( myid == iocpu ) then
       write(stdout,*) 'CLM4.5 soil ice impedance factor e_ice = ', e_ice
+      write(stdout,*) 'CLM4.5 baseflow fraction of recharge = ', &
+        baseflow_fraction
+      write(stdout,*) 'CLM4.5 equilibrium initial soil water = ', &
+        soil_init_equilibrium
     end if
   end subroutine SoilHydrology_readnl
   !

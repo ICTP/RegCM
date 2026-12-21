@@ -33,6 +33,7 @@ module mod_clm_mkarbinit
   use mod_clm_varpar, only : nlevsoifl
   use mod_clm_initimeconst, only : lwater_ini, h2osoi_ini, zwt_ini
   use mod_clm_initimeconst, only : ltemp_ini, tsoi_ini, lsnow_ini, snw_ini
+  use mod_clm_soilhydrology, only : soil_init_equilibrium
 
   implicit none
 
@@ -1216,6 +1217,17 @@ module mod_clm_mkarbinit
               else if ( lwater_ini ) then
                 ! Spun up soil water from the surface dataset
                 h2osoi_vol(c,j) = water_at_depth(g,z(c,j))
+                if ( soil_init_equilibrium ) then
+                  ! Consistent with the initial water table: saturated
+                  ! below it, at most the hydrostatic equilibrium above.
+                  if ( z(c,j) >= zwt(c) ) then
+                    h2osoi_vol(c,j) = watsat(c,j)
+                  else
+                    h2osoi_vol(c,j) = min(h2osoi_vol(c,j), watsat(c,j) * &
+                      (1.0_rk8 + 1.e3_rk8*(zwt(c)-z(c,j))/sucsat(c,j)) ** &
+                      (-1.0_rk8/bsw(c,j)))
+                  end if
+                end if
               else
                 ! Surface dataset without initial water: half saturation
                 h2osoi_vol(c,j) = 0.5_rk8*watsat(c,j)
