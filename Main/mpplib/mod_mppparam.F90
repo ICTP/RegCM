@@ -86,6 +86,7 @@ module mod_mppparam
   private
 
   public :: get_cartcomm
+  public :: subgrid_mask_mean
 
   integer(ik4), public :: global_cross_istart, global_cross_iend
   integer(ik4), public :: global_cross_jstart, global_cross_jend
@@ -2763,6 +2764,36 @@ module mod_mppparam
     call global_to_linear_real4_real8_subgrid_subgrid(cl,r4subgrid,vector)
     !$acc end data
   end subroutine global_to_linear_real4_real8_grid_subgrid
+
+  ! Mean of a subgrid field over the subgrid points of the mask of cl in
+  ! each cell, weighted with the subgrid area. A cell without such points
+  ! takes the plain mean of its subgrid.
+  subroutine subgrid_mask_mean(cl,area,f,fm)
+    implicit none
+    type(masked_comm), intent(in) :: cl
+    real(rkx), pointer, contiguous, dimension(:,:,:), intent(in) :: area
+    real(rkx), pointer, contiguous, dimension(:,:,:), intent(in) :: f
+    real(rkx), pointer, contiguous, dimension(:,:), intent(inout) :: fm
+    integer(ik4) :: i, j, n
+    real(rkx) :: sa, sf
+    do i = ici1, ici2
+      do j = jci1, jci2
+        sa = 0.0_rkx
+        sf = 0.0_rkx
+        do n = 1, nnsg
+          if ( cl%sgmask(n,j,i) ) then
+            sa = sa + area(n,j,i)
+            sf = sf + area(n,j,i)*f(n,j,i)
+          end if
+        end do
+        if ( sa > 0.0_rkx ) then
+          fm(j,i) = sf/sa
+        else
+          fm(j,i) = sum(f(1:nnsg,j,i))/real(nnsg,rkx)
+        end if
+      end do
+    end do
+  end subroutine subgrid_mask_mean
 
   subroutine cl_dispose(cl)
     implicit none

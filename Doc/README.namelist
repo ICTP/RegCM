@@ -993,6 +993,15 @@
  soil_init_equilibrium = .false., ! Cold start: saturate soil below the
                                   ! initial water table, cap soil water
                                   ! above it at the hydrostatic profile
+ baseflow_scale = 1.0,  ! Topographic baseflow
+ baseflow_decay = 0.4,  ! baseflow_scale*10*sin(slope)*exp(-zwt/baseflow_decay)
+                        ! mm/s, zwt water table depth (m)
+ fsat_decay = 0.25,     ! Saturated fraction wtfact*exp(-fsat_decay*zwt) (1/m)
+ baseflow_storage_scale = 0.0, ! > 0: decay length varies in space as
+                               ! baseflow_storage_scale*BF_STORAGE/1000 m
+                               ! (BF_STORAGE in mm, surface dataset)
+ baseflow_decay_min = 0.05,    ! bounds of that decay length (m)
+ baseflow_decay_max = 2.0,
  /
  &clm_hydrology1_inparm
  oldfflag = 0,

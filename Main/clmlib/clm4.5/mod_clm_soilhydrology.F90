@@ -58,6 +58,23 @@ module mod_clm_soilhydrology
   ! cap the soil water above it at the hydrostatic equilibrium profile.
   logical, public :: soil_init_equilibrium = .false.
 
+  ! Topographic baseflow rsub_top_max*exp(-zwt/baseflow_decay), with
+  ! rsub_top_max = baseflow_scale*10*sin(slope) mm/s (CLM4.5: 1, 0.4 m).
+  real(rk8), public :: baseflow_scale = 1.0_rk8
+  real(rk8), public :: baseflow_decay = 0.4_rk8
+
+  ! With baseflow_storage_scale > 0 the decay length varies in space as
+  ! baseflow_storage_scale * BF_STORAGE (mm, surface dataset) / 1000 m,
+  ! within [baseflow_decay_min, baseflow_decay_max]. BF_STORAGE = Qb/K is
+  ! the observed baseflow over its recession constant (GSCD); the scale
+  ! stands for 1/specific yield. 0 keeps the constant baseflow_decay.
+  real(rk8), public :: baseflow_storage_scale = 0.0_rk8
+  real(rk8), public :: baseflow_decay_min = 0.05_rk8
+  real(rk8), public :: baseflow_decay_max = 2.0_rk8
+
+  ! Saturated fraction wtfact*exp(-fsat_decay*zwt) (1/m, CLM4.5: 0.25).
+  real(rk8), public :: fsat_decay = 0.25_rk8
+
   contains
   !
   ! Read namelist for SoilHydrology
@@ -69,7 +86,9 @@ module mod_clm_soilhydrology
     character(len=32) :: subname = 'SoilHydrology_readnl'  ! subroutine name
 
     namelist / clm_soilhydrology_inparm / h2osfcflag, origflag, e_ice, &
-      baseflow_fraction, soil_init_equilibrium
+      baseflow_fraction, soil_init_equilibrium, baseflow_scale, &
+      baseflow_decay, fsat_decay, baseflow_storage_scale, &
+      baseflow_decay_min, baseflow_decay_max
 
     ! ----------------------------------------------------------------------
     ! Read namelist from standard input.
@@ -96,6 +115,12 @@ module mod_clm_soilhydrology
     call bcast(e_ice)
     call bcast(baseflow_fraction)
     call bcast(soil_init_equilibrium)
+    call bcast(baseflow_scale)
+    call bcast(baseflow_decay)
+    call bcast(fsat_decay)
+    call bcast(baseflow_storage_scale)
+    call bcast(baseflow_decay_min)
+    call bcast(baseflow_decay_max)
     if ( e_ice < 0.0_rk8 ) then
       call fatal(__FILE__,__LINE__, &
           subname // ':: ERROR e_ice must not be negative')
@@ -104,8 +129,32 @@ module mod_clm_soilhydrology
       call fatal(__FILE__,__LINE__, &
           subname // ':: ERROR baseflow_fraction must be in (0,1]')
     end if
+    if ( baseflow_scale <= 0.0_rk8 .or. baseflow_decay <= 0.0_rk8 ) then
+      call fatal(__FILE__,__LINE__, &
+          subname // ':: ERROR baseflow_scale and baseflow_decay must be > 0')
+    end if
+    if ( baseflow_storage_scale < 0.0_rk8 .or. &
+         baseflow_decay_min <= 0.0_rk8 .or. &
+         baseflow_decay_max < baseflow_decay_min ) then
+      call fatal(__FILE__,__LINE__, subname // &
+        ':: ERROR need baseflow_storage_scale >= 0, '// &
+        '0 < baseflow_decay_min <= baseflow_decay_max')
+    end if
+    if ( fsat_decay < 0.0_rk8 ) then
+      call fatal(__FILE__,__LINE__, &
+          subname // ':: ERROR fsat_decay must not be negative')
+    end if
     if ( myid == iocpu ) then
       write(stdout,*) 'CLM4.5 soil ice impedance factor e_ice = ', e_ice
+      write(stdout,*) 'CLM4.5 baseflow scale, decay depth (m) = ', &
+        baseflow_scale, baseflow_decay
+      if ( baseflow_storage_scale > 0.0_rk8 ) then
+        write(stdout,*) 'CLM4.5 baseflow decay from BF_STORAGE, scale = ', &
+          baseflow_storage_scale
+        write(stdout,*) 'CLM4.5 baseflow decay bounds (m) = ', &
+          baseflow_decay_min, baseflow_decay_max
+      end if
+      write(stdout,*) 'CLM4.5 saturated fraction decay (1/m) = ', fsat_decay
       write(stdout,*) 'CLM4.5 baseflow fraction of recharge = ', &
         baseflow_fraction
       write(stdout,*) 'CLM4.5 equilibrium initial soil water = ', &
@@ -200,8 +249,6 @@ module mod_clm_soilhydrology
     real(rk8) :: xs(lbc:ubc)
     !partial volume of ice lens in layer
     real(rk8) :: vol_ice(lbc:ubc,1:nlevsoi)
-    !decay factor (m-1)
-    real(rk8) :: fff(lbc:ubc)
 #if (defined VICHYDRO)
     !fraction of the saturated area
     real(rk8) :: A(lbc:ubc)
@@ -281,7 +328,6 @@ module mod_clm_soilhydrology
 
     do concurrent ( fc = 1:num_hydrologyc )
       c = filter_hydrologyc(fc)
-      fff(c) = 0.5_rk8
 #if (defined VICHYDRO)
       top_moist(c) = 0.0_rk8
       top_ice(c) = 0.0_rk8
@@ -300,7 +346,7 @@ module mod_clm_soilhydrology
       i_0(c)         = max_infil(c) * (1.0_rk8 - (1.0_rk8 - A(c))**(1.0_rk8/b_infil(c)))
       fsat(c)        = A(c)  !for output
 #else
-      fsat(c) = wtfact(c) * exp(-0.5_rk8*fff(c)*zwt(c))
+      fsat(c) = wtfact(c) * exp(-fsat_decay*zwt(c))
 #endif
 
       ! use perched water table to determine fsat (if present)
@@ -308,11 +354,11 @@ module mod_clm_soilhydrology
 #if (defined VICHYDRO)
         fsat(c) =  A(c)
 #else
-        fsat(c) = wtfact(c) * exp(-0.5_rk8*fff(c)*zwt(c))
+        fsat(c) = wtfact(c) * exp(-fsat_decay*zwt(c))
 #endif
       else
         if ( frost_table(c) > zwt_perched(c)) then
-          fsat(c) = wtfact(c) * exp(-0.5_rk8*fff(c)*zwt_perched(c))
+          fsat(c) = wtfact(c) * exp(-fsat_decay*zwt_perched(c))
           !*( frost_table(c) - zwt_perched(c))/4.0
         end if
       end if
@@ -1820,7 +1866,8 @@ module mod_clm_soilhydrology
           rsub_top_max = dsmax_tmp(c)
 #else
           imped = 10.0_rk8**(-e_ice*(icefracsum/dzsum))
-          rsub_top_max = 10.0_rk8 * sin((rpi/180.0_rk8) * topo_slope(c))
+          rsub_top_max = baseflow_scale * 10.0_rk8 * &
+                  sin((rpi/180.0_rk8) * topo_slope(c))
 #endif
         end if
 #if (defined VICHYDRO)

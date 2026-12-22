@@ -23,11 +23,11 @@ module mod_clm_regcm
   use mod_memutil, only : getmem
   use mod_mppparam, only : bcast, glb_c2l_gs, glb_c2l_ss, glb_l2c_ss, &
     glb_l2c_ss2, glb_l2c_ss4, grid_collect, grid_distribute, iocpu, italk, &
-    lndcomm
+    lndcomm, subgrid_mask_mean
   use mod_ensemble, only : random_pick
   use mod_mpmessage, only : fatal
-  use mod_constants, only : d_zero, ep2, regrav, rgas, rtice, rtwat, &
-    rtwat_rtice_r, rwat, secpd, tzero, vonkar, wlhs, wlhv
+  use mod_constants, only : d_zero, egrav, ep2, lrate, regrav, rgas, &
+    rovcp, rtice, rtwat, rtwat_rtice_r, rwat, secpd, tzero, vonkar, wlhs, wlhv
   use mod_sunorbit, only : orb_decl
   use mod_regcm_types, only : lm_exchange, lm_state
   use mod_clm_initialize, only : initialize1, initialize2
@@ -63,6 +63,15 @@ module mod_clm_regcm
   real(rk8), dimension(:), pointer, contiguous :: ghgch4 => null()
 
   type(h_interpolator) :: hint
+
+  ! Height of each land subgrid point above the area weighted mean height
+  ! of the land subgrid points of its cell (m), for the downscaling of the
+  ! forcing to the subgrid (nsg > 1)
+  real(rk8), dimension(:), pointer, contiguous :: dzsg => null()
+  real(rkx), dimension(:,:), pointer, contiguous :: hsg => null()
+  ! Temperature range (K above tfrz) of the rain-snow ramp used to move
+  ! the precipitation phase with the downscaled temperature
+  real(rk8), parameter :: tramp = 2.0_rk8
 
   contains
 
@@ -110,6 +119,7 @@ module mod_clm_regcm
     call glb_c2l_ss(lndcomm,lm%xlat1,adomain%xlat)
     call glb_c2l_ss(lndcomm,lm%xlon1,adomain%xlon)
     adomain%topo = adomain%topo*regrav
+    call subgrid_height(lm)
     call glb_c2l_ss(lndcomm,lm%itex1,adomain%itex)
     where ( adomain%itex == 14 )
       adomain%itex = 17
@@ -165,6 +175,7 @@ module mod_clm_regcm
     call glb_c2l_ss(lndcomm,lm%xlat1,adomain%xlat)
     call glb_c2l_ss(lndcomm,lm%xlon1,adomain%xlon)
     adomain%topo = adomain%topo*regrav
+    call subgrid_height(lm)
     call glb_c2l_ss(lndcomm,lm%itex1,adomain%itex)
     where ( adomain%itex == 14 )
       adomain%itex = 17
@@ -488,6 +499,7 @@ module mod_clm_regcm
         end if
       end do
     end if
+    if ( associated(dzsg) ) call downscale_forcing(begg,endg)
     clm_a2l%rainf = clm_a2l%forc_rain + clm_a2l%forc_snow
 
     ! Band 1 is the visible, band 2 the near-infrared. CLM splits them at
@@ -713,6 +725,42 @@ module mod_clm_regcm
 
 #include <saturation.inc>
 
+    ! Bring the forcing of the atmospheric cell to the height of each land
+    ! point (BATS does the same for its subgrid): temperature with the
+    ! standard lapse rate, hydrostatic pressure, constant relative humidity,
+    ! longwave with the fourth power of temperature. The precipitation total
+    ! is kept, its snow fraction moves with the ramp of the temperature
+    ! between tfrz and tfrz+tramp. The water vapour is still a mixing ratio.
+    subroutine downscale_forcing(begg,endg)
+      implicit none
+      integer(ik4), intent(in) :: begg, endg
+      integer(ik4) :: i
+      real(rk8) :: t0, t1, pfac, rh, qs1, ptot, fs, dfs
+      real(rkx) :: qs0
+      do concurrent ( i = begg:endg )
+        t0 = clm_a2l%forc_t(i)
+        t1 = t0 - lrate*dzsg(i)
+        pfac = exp(-egrav*dzsg(i)/(rgas*0.5_rk8*(t0+t1)))
+        qs0 = pfwsats(real(t0,rkx),real(clm_a2l%forc_pbot(i),rkx))
+        rh = min(1.0_rk8,clm_a2l%forc_q(i)/qs0)
+        clm_a2l%forc_pbot(i) = clm_a2l%forc_pbot(i)*pfac
+        clm_a2l%forc_psrf(i) = clm_a2l%forc_psrf(i)*pfac
+        clm_a2l%forc_t(i) = t1
+        clm_a2l%forc_th(i) = clm_a2l%forc_th(i)*(t1/t0)*pfac**(-rovcp)
+        qs1 = pfwsats(real(t1,rkx),real(clm_a2l%forc_pbot(i),rkx))
+        clm_a2l%forc_q(i) = rh*qs1
+        clm_a2l%forc_lwrad(i) = clm_a2l%forc_lwrad(i)*(t1/t0)**4
+        ptot = clm_a2l%forc_rain(i) + clm_a2l%forc_snow(i)
+        if ( ptot > 0.0_rk8 ) then
+          dfs = min(1.0_rk8,max(0.0_rk8,(tfrz+tramp-t1)/tramp)) - &
+                min(1.0_rk8,max(0.0_rk8,(tfrz+tramp-t0)/tramp))
+          fs = min(1.0_rk8,max(0.0_rk8,clm_a2l%forc_snow(i)/ptot+dfs))
+          clm_a2l%forc_snow(i) = fs*ptot
+          clm_a2l%forc_rain(i) = ptot - clm_a2l%forc_snow(i)
+        end if
+      end do
+    end subroutine downscale_forcing
+
       !
       ! Gas of the driving GCM on the model grid at the land points
       !
@@ -754,6 +802,25 @@ module mod_clm_regcm
       end function surface_ghg
 
   end subroutine atmosphere_to_land
+
+  ! With a subgrid (nsg > 1) the forcing is downscaled to the height of
+  ! each land subgrid point, taken from the area weighted mean height of
+  ! the land subgrid points of the cell: the land mean of the downscaled
+  ! temperature is the cell value.
+  subroutine subgrid_height(lm)
+    implicit none
+    type(lm_exchange), intent(inout) :: lm
+    integer(ik4) :: begg, endg, i
+    if ( nnsg == 1 ) return
+    call get_proc_bounds(begg,endg)
+    if ( .not. associated(dzsg) ) allocate(dzsg(begg:endg))
+    call getmem(hsg,jci1,jci2,ici1,ici2,'clm:hsg')
+    call subgrid_mask_mean(lndcomm,lm%area1,lm%ht1,hsg)
+    call glb_c2l_gs(lndcomm,hsg,clm_a2l%notused)
+    do i = begg, endg
+      dzsg(i) = adomain%topo(i) - clm_a2l%notused(i)*regrav
+    end do
+  end subroutine subgrid_height
 
   subroutine land_profile_to_atmosphere(npt,input,output,work)
     implicit none

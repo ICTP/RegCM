@@ -1828,6 +1828,15 @@ file.
  soil_init_equilibrium = .false., ! Cold start: saturate soil below the
                                   ! initial water table, cap soil water
                                   ! above it at the hydrostatic profile
+ baseflow_scale = 1.0,  ! Topographic baseflow
+ baseflow_decay = 0.4,  ! baseflow_scale*10*sin(slope)*exp(-zwt/baseflow_decay)
+                        ! mm/s, zwt water table depth (m)
+ fsat_decay = 0.25,     ! Saturated fraction wtfact*exp(-fsat_decay*zwt) (1/m)
+ baseflow_storage_scale = 0.0, ! > 0: decay length varies in space as
+                               ! baseflow_storage_scale*BF_STORAGE/1000 m
+                               ! (BF_STORAGE in mm, surface dataset)
+ baseflow_decay_min = 0.05,    ! bounds of that decay length (m)
+ baseflow_decay_max = 2.0,
  /
  &clm_hydrology1_inparm
  oldfflag = 0,
@@ -1867,6 +1876,29 @@ The surface dataset then belongs to that start date. On snow free columns the
 model adds the difference between the initial ground temperature and the
 climatological top layer value, decaying with depth with an e-folding
 scale of 0.5~m.
+\item If \verb=mksrf_baseflow.nc= is in the \verb=CLM45/surface= data
+directory, \verb=mksurfdata= adds \verb=BF_STORAGE= to the surface
+dataset: the active groundwater storage $S = Q_b/K$ (mm), the baseflow
+$Q_b$ over its recession constant $K$, from the Global Streamflow
+Characteristics Dataset GSCD v2.0 (Beck et al. 2015, licence
+CC BY-NC 4.0). With \verb=baseflow_storage_scale= $>0$ the decay length
+of the baseflow with the water table depth varies in space as
+\verb=baseflow_storage_scale= $\times S/1000$~m, within
+\verb=baseflow_decay_min= and \verb=baseflow_decay_max=, instead of the
+constant \verb=baseflow_decay=. The scale stands for the inverse of the
+specific yield of the aquifer. The initial water table of a cold start
+uses the same decay length.
+\item With a subgrid (\verb=nsg= $>1$) each subgrid point is a CLM
+gridcell with its own elevation, and the forcing of the atmospheric cell is
+brought to the height of each land subgrid point, as BATS does:
+temperature with the standard lapse rate, pressure hydrostatically,
+specific humidity at constant relative humidity and downward longwave with
+the fourth power of temperature. The total precipitation is kept and its
+snow fraction moves with a ramp of the temperature between 0 and
+2$^\circ$C. For both BATS and CLM the height difference is taken from the
+area weighted mean height of the land subgrid points of the cell, so that
+the land mean of the downscaled temperature is the cell value (pressure,
+humidity and longwave to second order).
 \end{enumerate}
 
 In the case of \verb=CLM 4.5= run, the user needs to run, after the

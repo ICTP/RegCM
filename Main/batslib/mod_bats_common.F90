@@ -23,7 +23,7 @@ module mod_bats_common
   use mod_runparams, only : ichem, iemiss
   use mod_runparams, only : rhmax, rhmin
   use mod_runparams, only : rcmtimer
-  use mod_mppparam, only : c2l_gs, c2l_ss, l2c_ss, lndcomm
+  use mod_mppparam, only : c2l_gs, c2l_ss, l2c_ss, lndcomm, subgrid_mask_mean
   use mod_constants, only : d_half, d_one, d_r10, d_r100, d_rfour, d_zero, &
     egrav, ep2, lnd_sfcemiss, lrate, regrav, rgas, rtice, rtwat, &
     rtwat_rtice_r, rwat, tzero, vonkar, wlhs, wlhv, zlnd, zsno
@@ -61,8 +61,30 @@ module mod_bats_common
   real(rkx), public :: rdnnsg
 
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: xqs
+  ! Area weighted mean height of the land subgrid points of each cell
+  real(rkx), pointer, contiguous, dimension(:,:) :: hsg => null()
 
   contains
+
+  !
+  ! Reference height (geopotential) of the land points for the subgrid
+  ! downscaling of the forcing (dzh = hts - ht): with a subgrid, the area
+  ! weighted mean of the land subgrid points of the cell, so that the
+  ! land mean of the downscaled temperature is the cell value.
+  !
+  subroutine cell_height(lm)
+    implicit none
+    type(lm_exchange), intent(inout) :: lm
+    if ( nsg > 1 ) then
+      if ( .not. associated(hsg) ) then
+        call getmem(hsg,jci1,jci2,ici1,ici2,'bats:hsg')
+      end if
+      call subgrid_mask_mean(lndcomm,lm%area1,lm%ht1,hsg)
+      call c2l_gs(lndcomm,hsg,ht)
+    else
+      call c2l_gs(lndcomm,lm%ht,ht)
+    end if
+  end subroutine cell_height
 
   !
   ! provides initial fields to boundary subroutine
@@ -84,7 +106,7 @@ module mod_bats_common
       call getmem(xqs,1,nnsg,jci1,jci2,ici1,ici2,'bats:xqs')
     end if
     if ( rcmtimer%start( ) ) then
-      call c2l_gs(lndcomm,lm%ht,ht)
+      call cell_height(lm)
       call c2l_ss(lndcomm,lm%ht1,hts)
       call c2l_ss(lndcomm,lm%iveg1,lveg)
       call c2l_ss(lndcomm,lm%itex1,ltex)
@@ -126,7 +148,7 @@ module mod_bats_common
         end do
       end if
     else
-      call c2l_gs(lndcomm,lm%ht,ht)
+      call cell_height(lm)
       call c2l_ss(lndcomm,lm%ht1,hts)
       call c2l_ss(lndcomm,lm%iveg1,lveg)
       call c2l_ss(lndcomm,lm%itex1,ltex)
@@ -354,7 +376,9 @@ module mod_bats_common
         rh0 = min(max(qs0(i)/xqs0,rhmin),rhmax)
         solvt = swd0(i) + swf0(i)
         sts(i) = ts0(i)-lrate*regrav*dzh(i)
-        sfcp(i) = p0(i)*(sts(i)/ts0(i))
+        ! Hydrostatic, with the mean temperature of the layer (dzh is a
+        ! geopotential difference)
+        sfcp(i) = p0(i)*exp(-dzh(i)/(rgas*d_half*(ts0(i)+sts(i))))
         xqs0 = pfwsats(sts(i),sfcp(i))
         qs(i) = max(rh0*xqs0,d_zero)
         ! Move to specific humidity

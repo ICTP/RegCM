@@ -61,8 +61,9 @@ module mod_clm_initimeconst
   use mod_clm_cndecompcascadecentury, only : init_decompcascade
 #endif
 #endif
-  use mod_clm_soilhydrology, only : baseflow_fraction, h2osfcflag, &
-    origflag
+  use mod_clm_soilhydrology, only : baseflow_fraction, baseflow_scale, &
+    baseflow_decay, baseflow_storage_scale, baseflow_decay_min, &
+    baseflow_decay_max, h2osfcflag, origflag
 
   implicit none
 
@@ -78,8 +79,6 @@ module mod_clm_initimeconst
   logical, public :: lwater_ini = .false.
   real(rk8), public, allocatable, dimension(:,:) :: h2osoi_ini
   real(rk8), public, allocatable, dimension(:) :: zwt_ini
-  ! Baseflow decay factor hkdepth (m) of the CLM4.5 hydrology
-  real(rk8), parameter :: hkdepth0 = 1.0_rk8/2.5_rk8
   ! Smallest climatological recharge (mm/s, 0.01 mm/day) for which the
   ! water table is set at equilibrium with the baseflow
   real(rk8), parameter :: rech_min = 0.01_rk8/86400.0_rk8
@@ -343,6 +342,7 @@ module mod_clm_initimeconst
     real(rk8) :: maxslope, slopemax, minslope, d, fd
     real(rk8) :: rsbmax
     real(rk8), allocatable, dimension(:) :: rech_ini
+    real(rk8), allocatable, dimension(:) :: bfdecay ! baseflow decay (m)
     real(rk8) :: dfdd, slope0, slopebeta
 
 #ifdef __PGI
@@ -650,6 +650,22 @@ module mod_clm_initimeconst
 
     call clm_readvar(ncid,'PCT_CLAY',clay3d,gcomm_gridcell)
 
+    ! Decay length of the baseflow with the water table depth (m):
+    ! constant, or from the baseflow storage of the surface dataset
+    allocate(bfdecay(begg:endg))
+    bfdecay(:) = baseflow_decay
+    if ( baseflow_storage_scale > 0.0_rk8 ) then
+      if ( .not. clm_check_var(ncid,'BF_STORAGE') ) then
+        call fatal(__FILE__,__LINE__, &
+          'baseflow_storage_scale > 0 needs BF_STORAGE in surface data')
+      end if
+      call clm_readvar(ncid,'BF_STORAGE',bfdecay,gcomm_gridcell)
+      do g = begg, endg
+        bfdecay(g) = min(baseflow_decay_max, max(baseflow_decay_min, &
+                     baseflow_storage_scale*bfdecay(g)*1.0e-3_rk8))
+      end do
+    end if
+
     ! Initial soil water state, if the surface dataset has it
     lwater_ini = clm_check_var(ncid,'H2OSOI_INI') .and. &
                  clm_check_var(ncid,'ZWT_INI')
@@ -670,10 +686,11 @@ module mod_clm_initimeconst
           if ( origflag == 1 ) then
             rsbmax = 5.5e-3_rk8
           else
-            rsbmax = 10.0_rk8 * sin((rpi/180.0_rk8)*max(tslope(g),0.2_rk8))
+            rsbmax = baseflow_scale * 10.0_rk8 * &
+                     sin((rpi/180.0_rk8)*max(tslope(g),0.2_rk8))
           end if
           zwt_ini(g) = max(0.0_rk8, min(80.0_rk8, &
-              hkdepth0*log(rsbmax/(baseflow_fraction*rech_ini(g)))))
+              bfdecay(g)*log(rsbmax/(baseflow_fraction*rech_ini(g)))))
         end do
         deallocate(rech_ini)
       end if
@@ -1155,7 +1172,7 @@ module mod_clm_initimeconst
       smpmin(c) = -1.e8_rk8
 
       ! Decay factor (m)
-      hkdepth(c) = hkdepth0
+      hkdepth(c) = bfdecay(g)
 
       ! Maximum saturated fraction
       wtfact(c) = gti(g)
@@ -1742,6 +1759,7 @@ module mod_clm_initimeconst
 
     deallocate(std)
     deallocate(tslope)
+    deallocate(bfdecay)
 #if (defined VICHYDRO)
     deallocate(b2d, ds2d, dsmax2d,ws2d)
     deallocate(sandcol, claycol, om_fraccol)

@@ -72,6 +72,7 @@ program mksurfdata
   use mod_mklaisai, only : mklaisai
   use mod_mkfmax, only : mkfmax
   use mod_mkrecharge, only : mkrecharge
+  use mod_mkbaseflow, only : mkbaseflow
   use mod_mksoilcol, only : mksoilcol
   use mod_mksoitex, only : mksoitex
   use mod_mkgdp, only : mkgdp
@@ -179,6 +180,7 @@ program mksurfdata
   integer(ik4) :: ief_grsvar, ief_shrvar, iorganicvar, idepthvar
   integer(ik4) :: ih2osoivar, izwtvar, itsoivar, isnwvar, idgrnd
   integer(ik4) :: irechvar
+  integer(ik4) :: ibfsvar
   integer(ik4) :: iniy, inim, inid, inih
   integer(ik4) :: ilndvar, iscvar, ilatvar, ilonvar, itopovar
   integer(ik4), dimension(npu2d) :: iurb2d
@@ -240,6 +242,7 @@ program mksurfdata
   logical, pointer, contiguous, dimension(:) :: pft_gt0 => null( )
   logical :: subgrid
   logical :: lrecharge
+  logical :: lbaseflow
   integer(ik4), dimension(8) :: tval
   character (len=32) :: cdata
   character (len=5) :: czone
@@ -800,6 +803,23 @@ program mksurfdata
     call checkncerr(istatus,__FILE__,__LINE__,'Error add RECH_INI units')
   else
     write(stdout,*) 'No mksrf_recharge.nc: water table from ZWT_INI only'
+  end if
+  ! Optional baseflow storage: the model can then vary the decay length
+  ! of the baseflow with the water table in space.
+  inquire(file=trim(inpglob)//pthsep//'CLM45'//pthsep//'surface'// &
+          pthsep//'mksrf_baseflow.nc',exist=lbaseflow)
+  if ( lbaseflow ) then
+    istatus = nf90_def_var(ncid, 'BF_STORAGE', regcm_vartype, &
+                           idims(7), ibfsvar)
+    call checkncerr(istatus,__FILE__,__LINE__,  'Error add var BF_STORAGE')
+    istatus = nf90_put_att(ncid, ibfsvar, 'long_name', &
+            'active groundwater storage (baseflow/recession constant)')
+    call checkncerr(istatus,__FILE__,__LINE__, &
+                    'Error add BF_STORAGE long_name')
+    istatus = nf90_put_att(ncid, ibfsvar, 'units','mm')
+    call checkncerr(istatus,__FILE__,__LINE__,'Error add BF_STORAGE units')
+  else
+    write(stdout,*) 'No mksrf_baseflow.nc: constant baseflow decay length'
   end if
   ivdims(1) = idims(7)
   ivdims(2) = idims(idgrnd)
@@ -1407,6 +1427,12 @@ program mksurfdata
     call mypack(var2d,gcvar)
     istatus = nf90_put_var(ncid, irechvar, gcvar)
     call checkncerr(istatus,__FILE__,__LINE__, 'Error write RECH_INI')
+  end if
+  if ( lbaseflow ) then
+    call mkbaseflow('mksrf_baseflow.nc',xmask,var2d)
+    call mypack(var2d,gcvar)
+    istatus = nf90_put_var(ncid, ibfsvar, gcvar)
+    call checkncerr(istatus,__FILE__,__LINE__, 'Error write BF_STORAGE')
   end if
   call mypack(snw2d,gcvar)
   istatus = nf90_put_var(ncid, isnwvar, gcvar)
