@@ -92,7 +92,6 @@
  /
  &cplparam
  cpldt        = 10800.,
- cpldbglevel  = 1,
  /
  &clm_inparm
  fpftcon = 'pft-physiology.c130503.nc',

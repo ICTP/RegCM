@@ -647,7 +647,7 @@ module mod_params
     !
     ! cplparam ;
     !
-    cpldt = 21600.0_rkx  ! coupling time step in seconds (seconds)
+    cpldt = 3600.0_rkx   ! coupling time step in seconds (seconds)
     zomax = 0.02_rkx     ! maximum allowed surface roughness from wave comp.
     ustarmax = 2.0_rkx   ! maximum allowed friction velocity from wave comp.
 
