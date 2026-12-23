@@ -343,6 +343,7 @@ module mod_clm_initimeconst
     real(rk8) :: rsbmax
     real(rk8), allocatable, dimension(:) :: rech_ini
     real(rk8), allocatable, dimension(:) :: bfdecay ! baseflow decay (m)
+    logical :: lbfstorage ! decay length from BF_STORAGE
     real(rk8) :: dfdd, slope0, slopebeta
 
 #ifdef __PGI
@@ -654,11 +655,15 @@ module mod_clm_initimeconst
     ! constant, or from the baseflow storage of the surface dataset
     allocate(bfdecay(begg:endg))
     bfdecay(:) = baseflow_decay
-    if ( baseflow_storage_scale > 0.0_rk8 ) then
-      if ( .not. clm_check_var(ncid,'BF_STORAGE') ) then
-        call fatal(__FILE__,__LINE__, &
-          'baseflow_storage_scale > 0 needs BF_STORAGE in surface data')
+    lbfstorage = baseflow_storage_scale > 0.0_rk8
+    if ( lbfstorage ) then
+      lbfstorage = clm_check_var(ncid,'BF_STORAGE')
+      if ( .not. lbfstorage .and. myid == italk ) then
+        write(stdout,*) 'WARNING:: BF_STORAGE not found on surface data set.'
+        write(stdout,*) 'Constant baseflow decay length (m) ', baseflow_decay
       end if
+    end if
+    if ( lbfstorage ) then
       call clm_readvar(ncid,'BF_STORAGE',bfdecay,gcomm_gridcell)
       do g = begg, endg
         bfdecay(g) = min(baseflow_decay_max, max(baseflow_decay_min, &

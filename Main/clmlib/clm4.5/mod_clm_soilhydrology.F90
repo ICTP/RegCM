@@ -67,8 +67,9 @@ module mod_clm_soilhydrology
   ! baseflow_storage_scale * BF_STORAGE (mm, surface dataset) / 1000 m,
   ! within [baseflow_decay_min, baseflow_decay_max]. BF_STORAGE = Qb/K is
   ! the observed baseflow over its recession constant (GSCD); the scale
-  ! stands for 1/specific yield. 0 keeps the constant baseflow_decay.
-  real(rk8), public :: baseflow_storage_scale = 0.0_rk8
+  ! stands for 1/specific yield. 0, or a surface dataset without
+  ! BF_STORAGE, keeps the constant baseflow_decay.
+  real(rk8), public :: baseflow_storage_scale = 10.0_rk8
   real(rk8), public :: baseflow_decay_min = 0.05_rk8
   real(rk8), public :: baseflow_decay_max = 2.0_rk8
 

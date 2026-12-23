@@ -340,6 +340,7 @@ program mksurfdata
       end if
     end if
     pftfile = trim(p1)//pthsep//trim(p2)//pthsep//'mksrf_landuse_'//cy//'.nc'
+    laifile = 'mksrf_lai.nc'
 #else
 #ifdef LUCAS_PFT
     call split_idate(globidate1,y1,mon,day,hour)
@@ -350,11 +351,13 @@ program mksurfdata
       pftfile = 'alternative'//pthsep// &
         'LUCAS_LUC_v09_ESACCI_LUH2_rcp26_2015_2100.nc'
     end if
-#else
-    pftfile = 'mksrf_pft.nc'
-#endif
-#endif
     laifile = 'mksrf_lai.nc'
+#else
+    ! CLM5 present day (2005) PFT cover and matching LAI (Lawrence 2017)
+    pftfile = 'mksrf_clm5_pft.nc'
+    laifile = 'mksrf_clm5_lai.nc'
+#endif
+#endif
 #endif
   else
 #ifdef DYNPFT

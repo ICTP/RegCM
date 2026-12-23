@@ -73,6 +73,9 @@
  ismthlev = 1,                ! Smoothing level (additional 1-2-1 smoother)
  roidem = 0.70710678          ! Interpolation radius in ds unit for topography
  lclm45lake = .false.,        ! If CLM45, lakes are treated by CLM45
+ lhypsometric = .true.,       ! With nsg > 1, the land subgrid heights of
+                              ! each cell are the elevation quantiles of
+                              ! the DEM, ranked as the interpolated heights
  h2ohgt = .false.,            ! Allow water points to have hgt greater than 0
  h2opct = 50.0,               ! Surface min H2O percent to be considered water
  lakedpth    = .false.,       ! If using lakemod (see below), produce from
@@ -990,10 +993,11 @@
  baseflow_decay = 0.4,  ! baseflow_scale*10*sin(slope)*exp(-zwt/baseflow_decay)
                         ! mm/s, zwt water table depth (m)
  fsat_decay = 0.25,     ! Saturated fraction wtfact*exp(-fsat_decay*zwt) (1/m)
- baseflow_storage_scale = 0.0, ! > 0: decay length varies in space as
-                               ! baseflow_storage_scale*BF_STORAGE/1000 m
-                               ! (BF_STORAGE in mm, surface dataset)
- baseflow_decay_min = 0.05,    ! bounds of that decay length (m)
+ baseflow_storage_scale = 10.0, ! > 0: decay length varies in space as
+                                ! baseflow_storage_scale*BF_STORAGE/1000 m
+                                ! (BF_STORAGE in mm, surface dataset);
+                                ! 0 or no BF_STORAGE: baseflow_decay
+ baseflow_decay_min = 0.05,     ! bounds of that decay length (m)
  baseflow_decay_max = 2.0,
  /
  &clm_hydrology1_inparm

@@ -259,6 +259,8 @@ later when the model calculates climatic parameters.
  smthbdy = .false.,           ! Perform extra smoothing in boundaries
  ismthlev = 1,                ! Smoothing level (additional 1-2-1 smoother)
  roidem = 1.5,                ! Interpolation radius in ds unit for topography
+ lhypsometric = .true.,       ! With nsg > 1, land subgrid heights from the
+                              ! elevation quantiles of the DEM
  h2ohgt = .true.,             ! Allow water points to have hgt greater than 0
  h2opct = 50.0,               ! Surface min H2O percent to be considered water
  lakedpth    = .false.,       ! If using lakemod (see below), produce from
@@ -296,6 +298,17 @@ path is limited to $256$ characters.
 \item If the netCDF library is compiled with OpenDAP support, an URL
 can be used as a path in the \verb=dirter= and \verb=inpter= variables.
 Note that the $256$ character limit for paths holds in the whole program.
+\item With a subgrid (\verb=nsg= $>1$) the subgrid heights are interpolated
+from the DEM at the subgrid resolution and smoothed, so the peaks and the
+deep valleys of a mountain cell are lost. With
+\verb=lhypsometric = .true.= (the default) the land subgrid points of each
+cell take instead the means of $nsg^2$ equal-area elevation quantiles of the
+30~arc-second DEM pixels in the cell: the highest of them, as many as the
+land points, given in the order of the interpolated heights, so that the
+highest land point gets the highest quantile. Land use, soil and slope keep
+their place; only the heights change, and with them the forcing brought to
+each land point by the surface model. Water points keep their height.
+Set \verb=lhypsometric = .false.= for the interpolated and smoothed heights.
 \end{enumerate}
 
 \subsection{globdatparam namelist}
@@ -1832,10 +1845,11 @@ file.
  baseflow_decay = 0.4,  ! baseflow_scale*10*sin(slope)*exp(-zwt/baseflow_decay)
                         ! mm/s, zwt water table depth (m)
  fsat_decay = 0.25,     ! Saturated fraction wtfact*exp(-fsat_decay*zwt) (1/m)
- baseflow_storage_scale = 0.0, ! > 0: decay length varies in space as
-                               ! baseflow_storage_scale*BF_STORAGE/1000 m
-                               ! (BF_STORAGE in mm, surface dataset)
- baseflow_decay_min = 0.05,    ! bounds of that decay length (m)
+ baseflow_storage_scale = 10.0, ! > 0: decay length varies in space as
+                                ! baseflow_storage_scale*BF_STORAGE/1000 m
+                                ! (BF_STORAGE in mm, surface dataset);
+                                ! 0 or no BF_STORAGE: baseflow_decay
+ baseflow_decay_min = 0.05,     ! bounds of that decay length (m)
  baseflow_decay_max = 2.0,
  /
  &clm_hydrology1_inparm
@@ -1876,6 +1890,15 @@ The surface dataset then belongs to that start date. On snow free columns the
 model adds the difference between the initial ground temperature and the
 climatological top layer value, decaying with depth with an e-folding
 scale of 0.5~m.
+\item With the present day land cover (no dynamic land use), the plant
+functional type cover and the monthly leaf and stem area index and canopy
+heights of the surface dataset come from \verb=mksrf_clm5_pft.nc= and
+\verb=mksrf_clm5_lai.nc= in the \verb=CLM45/surface= data directory, built
+from the CLM5 2005 raw data (P. Lawrence, 0.25$^\circ$): the natural and
+crop land units are merged into the 17 CLM4.5 types (irrigated crop is
+empty). Their seasonal cycle of the leaf area follows the satellite
+estimates more closely than the older CLM4.5 data, which the dynamic land
+use options still use (\verb=mksrf_lai.nc=).
 \item If \verb=mksrf_baseflow.nc= is in the \verb=CLM45/surface= data
 directory, \verb=mksurfdata= adds \verb=BF_STORAGE= to the surface
 dataset: the active groundwater storage $S = Q_b/K$ (mm), the baseflow
@@ -1886,8 +1909,10 @@ of the baseflow with the water table depth varies in space as
 \verb=baseflow_storage_scale= $\times S/1000$~m, within
 \verb=baseflow_decay_min= and \verb=baseflow_decay_max=, instead of the
 constant \verb=baseflow_decay=. The scale stands for the inverse of the
-specific yield of the aquifer. The initial water table of a cold start
-uses the same decay length.
+specific yield of the aquifer; the default 10 was chosen on European
+river gauges. A surface dataset without \verb=BF_STORAGE= keeps the
+constant \verb=baseflow_decay=, with a warning. The initial water table
+of a cold start uses the same decay length.
 \item With a subgrid (\verb=nsg= $>1$) each subgrid point is a CLM
 gridcell with its own elevation, and the forcing of the atmospheric cell is
 brought to the height of each land subgrid point, as BATS does:

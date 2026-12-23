@@ -70,7 +70,8 @@ program terrain
   use mod_dynparam, only : base_state_pressure, clat, clon, debug_level, &
     dirter, domname, ds, dsmax, dsmin, h2ohgt, h2opct, i_band, idynamic, &
     initparam, inpter, iproj, ismthlev, iy, iysg, jx, jxsg, kz, kzp1, &
-    lakedpth, lclm45lake, logp_lrate, lresamp, mo_a0, mo_h, mo_ztop, nsg, &
+    lakedpth, lclm45lake, lhypsometric, logp_lrate, lresamp, mo_a0, mo_h, &
+    mo_ztop, nsg, &
     nsmthbdy, ntex, plat, plon, pthsep, ptop, roidem, smthbdy, tersrc, &
     texsrc, truelath, truelatl, xcone
   use mod_date, only : assignment(=), operator(+), operator(-), &
@@ -94,7 +95,8 @@ program terrain
   use mod_maputils, only : anyprojparams, corpar, get_coord_bounds, getcoord, &
     mappar, regcm_projection
   use mod_intldtr, only : grdlnma, grdlnmn, grdltma, grdltmn, interp, mxmnll, &
-    nlatin, nlonin, puddlefilter, topostats
+    nlatin, nlonin, puddlefilter, topostats, topoquantiles, &
+    hypsometric_subgrid
   use mod_rdldtr, only : read_ncglob
   use mod_write, only : domain_datafile, setup_outvars, write_domain
   use mod_header, only : header
@@ -116,6 +118,7 @@ program terrain
   real(rkx) :: clong, dsnsg
   integer(ik4) :: ntypec, ntypec_s
   real(rkx), pointer, contiguous, dimension(:,:) :: values
+  real(rkx), allocatable, dimension(:,:) :: hq_s
   real(rkx) :: psig, psig1, zsig, pstar, tsig
   real(rkx) :: ts0, ptrop
   !type(globalfile) :: gfile
@@ -321,6 +324,11 @@ program terrain
                        nlatin,nlonin,values)
     end if
     call topostats(dsnsg,jxsg,iysg,xlat_s,xlon_s,values,slope_s,topostd_s)
+    if ( lhypsometric ) then
+      ! Elevation quantiles of the DEM in each cell for the land points
+      allocate(hq_s(jxsg,iysg))
+      call topoquantiles(ds,nsg,jxsg,iysg,xlat_s,xlon_s,values,hq_s)
+    end if
     call relmem(values)
     write(stdout,*)'Interpolated DEM on SUBGRID'
 
@@ -684,6 +692,11 @@ program terrain
               htgrid_s > 0.0_rkx)
         htgrid_s = 0.0_rkx
       end where
+    end if
+    if ( lhypsometric ) then
+      call hypsometric_subgrid(nsg,jxsg,iysg,mask_s,hq_s,htgrid_s)
+      deallocate(hq_s)
+      write(stdout,*) 'Hypsometric subgrid land heights'
     end if
     if ( idynamic == 3 ) then
       if ( smthbdy ) call smthtr(topou_s,jxsg,iysg,nsmthbdy*nsg)

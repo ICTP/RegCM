@@ -27,6 +27,7 @@ module mod_intldtr
   private
 
   public :: mxmnll, interp, puddlefilter, topostats
+  public :: topoquantiles, hypsometric_subgrid
 
   real(rk8), public :: grdlnmn, grdltmn, grdlnma, grdltma
   real(rk8), public :: xmaxlat, xmaxlon, xminlat, xminlon
@@ -791,6 +792,196 @@ module mod_intldtr
     write(stdout,*) '         MAXLON = ', xmaxlon
 
   end subroutine mxmnll
+
+  ! Equal-area elevation quantiles of the DEM pixels in each coarse cell
+  ! of a subgrid (nsg x nsg points per cell, cell size ds km). The nsg**2
+  ! quantile means, in ascending order, are stored in hq at the subgrid
+  ! points of the cell, row by row.
+  subroutine topoquantiles(ds,nsg,jx,iy,xlat,xlon,imt,hq)
+    implicit none
+    real(rkx), intent(in) :: ds
+    integer(ik4), intent(in) :: nsg, iy, jx
+    real(rkx), intent(in), dimension(jx,iy) :: xlat, xlon
+    real(rkx), intent(in), dimension(nlonin,nlatin) :: imt
+    real(rkx), intent(out), dimension(jx,iy) :: hq
+    real(rkx), parameter :: zmiss = -1000.0_rkx
+    real(rk8), allocatable, dimension(:) :: z
+    real(rk8) :: lnmn, incx, incy, xx, yy, dym, dxm, half, clat, clon
+    integer(ik4) :: ic, jc, ii, jj, k, l, kc, lc, nkx, nly, n, nq, q
+    integer(ik4) :: n1, n2
+
+    lnmn = grdlnmn
+    incy = (grdltma-grdltmn)/real(nlatin-1,rk8)
+    if ( lcrosstime ) then
+      if ( lnmn > grdlnma ) then
+        incx = ((360.0_rk8+grdlnma)-lnmn)/real(nlonin-1,rk8)
+      else
+        incx = (grdlnma-lnmn)/real(nlonin-1,rk8)
+      end if
+    else if ( lnmn > grdlnma ) then
+      incx = (grdlnma+(360.0_rk8-lnmn))/real(nlonin-1,rk8)
+      lnmn = -(360.0_rk8-lnmn)
+    else
+      incx = (grdlnma-lnmn)/real(nlonin-1,rk8)
+    end if
+    dym = earthrad_r8*incy*degrad_r8
+    half = 500.0_rk8*real(ds,rk8)
+    nq = nsg*nsg
+    nly = int(half/dym)
+    allocate(z((2*nly+1)*(2*nly+1)))
+
+    hq(:,:) = 0.0_rkx
+    do ic = 1, iy/nsg
+      do jc = 1, jx/nsg
+        ! Cell centre: mean of its subgrid points
+        clat = 0.0_rk8
+        clon = 0.0_rk8
+        do ii = (ic-1)*nsg+1, ic*nsg
+          do jj = (jc-1)*nsg+1, jc*nsg
+            clat = clat + xlat(jj,ii)
+            if ( lcrosstime ) then
+              clon = clon + mod((xlon(jj,ii)+deg360),deg360)
+            else
+              clon = clon + xlon(jj,ii)
+            end if
+          end do
+        end do
+        clat = clat/real(nq,rk8)
+        clon = clon/real(nq,rk8)
+        yy = (clat-grdltmn)/incy + d_one
+        xx = (clon-lnmn)/incx + d_one
+        lc = nint(yy)
+        kc = nint(xx)
+        dxm = max(earthrad_r8*cos(clat*degrad_r8)*incx*degrad_r8,1.0_rk8)
+        nkx = int(half/dxm)
+        if ( (2*nly+1)*(2*nkx+1) > size(z) ) then
+          deallocate(z)
+          allocate(z((2*nly+1)*(2*nkx+1)))
+        end if
+        n = 0
+        do l = max(lc-nly,1), min(lc+nly,nlatin)
+          do k = max(kc-nkx,1), min(kc+nkx,nlonin)
+            if ( imt(k,l) < zmiss ) cycle
+            n = n + 1
+            z(n) = imt(k,l)
+          end do
+        end do
+        if ( n == 0 ) cycle
+        call heapsort(z,n)
+        q = 0
+        do ii = (ic-1)*nsg+1, ic*nsg
+          do jj = (jc-1)*nsg+1, jc*nsg
+            ! With fewer pixels than quantiles, quantiles share pixels
+            n1 = min((q*n)/nq+1,n)
+            n2 = max(((q+1)*n)/nq,n1)
+            hq(jj,ii) = real(sum(z(n1:n2))/real(n2-n1+1,rk8),rkx)
+            q = q + 1
+          end do
+        end do
+      end do
+    end do
+    deallocate(z)
+  end subroutine topoquantiles
+
+  ! Hypsometric subgrid: in each coarse cell, the land subgrid points
+  ! (mask > 1) take the highest of the elevation quantiles hq (from
+  ! topoquantiles), assigned in the rank order of their own heights, so
+  ! that the highest point gets the highest quantile. Water points keep
+  ! their height, and the lowest quantiles go with them.
+  subroutine hypsometric_subgrid(nsg,jx,iy,mask,hq,ht)
+    implicit none
+    integer(ik4), intent(in) :: nsg, iy, jx
+    real(rkx), intent(in), dimension(jx,iy) :: mask, hq
+    real(rkx), intent(inout), dimension(jx,iy) :: ht
+    integer(ik4), dimension(nsg*nsg) :: jl, il
+    real(rkx), dimension(nsg*nsg) :: q
+    integer(ik4) :: ic, jc, ii, jj, nq, nl, k, m, kmin
+    real(rkx) :: hmin
+
+    nq = nsg*nsg
+    do ic = 1, iy/nsg
+      do jc = 1, jx/nsg
+        nl = 0
+        k = 0
+        do ii = (ic-1)*nsg+1, ic*nsg
+          do jj = (jc-1)*nsg+1, jc*nsg
+            k = k + 1
+            q(k) = hq(jj,ii)
+            if ( mask(jj,ii) > 1.0_rkx ) then
+              nl = nl + 1
+              jl(nl) = jj
+              il(nl) = ii
+            end if
+          end do
+        end do
+        if ( nl == 0 ) cycle
+        ! Land points in ascending order of their height
+        do k = 1, nl-1
+          kmin = k
+          hmin = ht(jl(k),il(k))
+          do m = k+1, nl
+            if ( ht(jl(m),il(m)) < hmin ) then
+              kmin = m
+              hmin = ht(jl(m),il(m))
+            end if
+          end do
+          if ( kmin /= k ) then
+            m = jl(k)
+            jl(k) = jl(kmin)
+            jl(kmin) = m
+            m = il(k)
+            il(k) = il(kmin)
+            il(kmin) = m
+          end if
+        end do
+        do k = 1, nl
+          ht(jl(k),il(k)) = q(nq-nl+k)
+        end do
+      end do
+    end do
+  end subroutine hypsometric_subgrid
+
+  subroutine heapsort(a,n)
+    implicit none
+    integer(ik4), intent(in) :: n
+    real(rk8), dimension(:), intent(inout) :: a
+    integer(ik4) :: i, iend
+    real(rk8) :: t
+
+    do i = n/2, 1, -1
+      call siftdown(a,i,n)
+    end do
+    do iend = n, 2, -1
+      t = a(1)
+      a(1) = a(iend)
+      a(iend) = t
+      call siftdown(a,1,iend-1)
+    end do
+  end subroutine heapsort
+
+  subroutine siftdown(a,istart,iend)
+    implicit none
+    real(rk8), dimension(:), intent(inout) :: a
+    integer(ik4), intent(in) :: istart, iend
+    integer(ik4) :: root, child
+    real(rk8) :: t
+
+    root = istart
+    do while ( 2*root <= iend )
+      child = 2*root
+      if ( child < iend ) then
+        if ( a(child) < a(child+1) ) child = child + 1
+      end if
+      if ( a(root) < a(child) ) then
+        t = a(root)
+        a(root) = a(child)
+        a(child) = t
+        root = child
+      else
+        return
+      end if
+    end do
+  end subroutine siftdown
 
 end module mod_intldtr
 ! vim: tabstop=8 expandtab shiftwidth=2 softtabstop=2

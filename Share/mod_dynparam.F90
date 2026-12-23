@@ -378,6 +378,11 @@ module mod_dynparam
 
   real(rkx), public :: roidem
 
+  ! Subgrid (nsg > 1) land heights from the elevation quantiles of the
+  ! DEM in each cell, in the rank order of the interpolated heights
+
+  logical, public :: lhypsometric
+
   ! Smoothing Control flag
   !     true  -> Perform extra smoothing in boundaries
 
@@ -543,7 +548,7 @@ module mod_dynparam
     namelist /terrainparam/ domname, lresamp, smthbdy, nsmthbdy, &
       lakedpth, h2opct, h2ohgt, ismthlev, dirter, inpter,        &
       tersrc, texsrc, roidem,                                    &
-      lclm45lake
+      lclm45lake, lhypsometric
     namelist /debugparam/ debug_level, dbgfrq
     namelist /boundaryparam/ bdy_use_lehmann, nspgx, nspgd, &
       high_nudge, medium_nudge, low_nudge, bdy_nm, bdy_dm
@@ -784,6 +789,7 @@ module mod_dynparam
     h2ohgt = .false.
     h2opct = 50.0_rkx
     roidem = 0.5_rkx*sqrt(2.0_rkx)
+    lhypsometric = .true.
     ismthlev = 1
     rewind(ipunit)
     read(ipunit, nml=terrainparam, iostat=iresult)

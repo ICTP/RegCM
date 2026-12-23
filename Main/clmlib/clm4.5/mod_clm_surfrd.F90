@@ -652,8 +652,8 @@ module mod_clm_surfrd
 
     do nl = begg, endg
       if ( ldomain%pftm(nl) >= 0 ) then
-        if ( pctspec(nl) - 100._rk8 >  1.0e-4_rk8 ) then
-          ! pctspec not within eps_fact*epsilon of 100
+        if ( pctspec(nl) < 100._rk8 - 1.0e-4_rk8 ) then
+          ! pctspec not within 1.0e-4 of 100
           if ( .not. crop_prog .and. &
                 wtxy(nl,nc3irrig+1) > eps_fact*epsilon(1.0) ) then
             write (stderr,*) 'wtxy(nl,nc3irrig+1) = ', wtxy(nl,nc3irrig+1)
