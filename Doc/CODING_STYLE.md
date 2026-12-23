@@ -91,7 +91,7 @@ The model runs on GPUs with nvfortran (`--enable-openacc` and
 `--enable-openacc-stdpar`). Code in time-stepping routines must run on
 the device.
 
-- Write parallel loops as `do concurrent`, with no guard when that form
+- Write parallel loops as `do concurrent`, with no `#ifdef` guard when that form
   works in every build. Mark the sequential loops inside them with
   `!$acc loop seq`.
 - Use `#ifdef STDPAR` when `do concurrent` works on the GPU but needs a
@@ -100,8 +100,10 @@ the device.
 - Use `#ifdef STDPAR_FIXED` when `do concurrent` crashes, gives wrong
   results or is slow with the current nvfortran. No build defines
   `STDPAR_FIXED`: every build uses the `#else` branch, written as
-  `!$acc parallel loop`. Change the guard to `STDPAR` only after a GPU
-  test of the `do concurrent` form.
+  `!$acc parallel loop`. Change to `STDPAR` only after a successful
+  GPU test of the `do concurrent` form: error-free build, run did not crash,
+  and runtime was faster than previous version, supported by `perf` flamegraph
+  or `nsys` profiles.
 - List the per-iteration scalars in `local(...)` in the first branch
   and in `private(...)` in an OpenACC `#else` branch:
 
