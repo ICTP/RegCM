@@ -330,7 +330,6 @@ module mod_ocn_common
           end if
         end do
       end if
-#if 1
       do concurrent ( n = iocnbeg:iocnend )
         if ( mask(n) == 2 ) then
           emiss(n) = ice_sfcemiss
@@ -338,13 +337,6 @@ module mod_ocn_common
           emiss(n) = ocean_emissivity(um10(n))
         endif
       end do
-#else
-      emiss = ocean_emissivity(um10)
-      ! emiss = ocn_sfcemiss
-      where ( mask == 2 )
-        emiss = ice_sfcemiss
-      end where
-#endif
       call l2c_ss(ocncomm,emiss,lms%emisv)
     end if
   end subroutine ocn_interf
