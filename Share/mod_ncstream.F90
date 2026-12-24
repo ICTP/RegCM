@@ -52,7 +52,7 @@ module mod_ncstream
   use mod_zita, only : md_ak, md_bk, zitasigma
   use mpi_f08, only : mpi_comm_null
 #ifdef PNETCDF
-  use mpi_f08, only : mpi_comm_self, mpi_info_null
+  use mpi_f08, only : mpi_comm_self, mpi_info_null, mpi_offset_kind
   use pnetcdf
 #else
   use netcdf
