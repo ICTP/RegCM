@@ -922,7 +922,9 @@ program scm_coupled
 
       ! Radiation, every dtrad, on the same state; the heating rate is
       ! held between calls
-      if ( irad == 1 .and. mod(istep-1,nrad) == 0 ) call rad_step
+      if ( irad == 1 ) then
+        if ( mod(istep-1,nrad) == 0 ) call rad_step
+      end if
 
       ! Boundary layer, on the same state
       call pbl_call
@@ -1391,7 +1393,9 @@ program scm_coupled
       select case ( iorder(ip) )
         case (1)
           ! Radiation, every dtrad; the heating rate is held between calls
-          if ( irad == 1 .and. mod(istep-1,nrad) == 0 ) call rad_step
+          if ( irad == 1 ) then
+            if ( mod(istep-1,nrad) == 0 ) call rad_step
+          end if
           t = t + dt*hrad
           acct = acct + hrad
         case (2)
