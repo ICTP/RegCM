@@ -60,6 +60,8 @@ module mod_clm_dust
     integer(ik4), pointer, contiguous :: plandunit(:) ! pft's landunit index
     integer(ik4), pointer, contiguous :: pgridcell(:) ! pft's gridcell index
     integer(ik4), pointer, contiguous :: ityplun(:)   ! landunit type
+    integer(ik4), pointer, contiguous :: pfti(:)      ! landunit's first pft index
+    integer(ik4), pointer, contiguous :: pftf(:)      ! landunit's last pft index
     ! one-sided leaf area index, no burying by snow
     real(rk8), pointer, contiguous :: tlai(:)
     ! one-sided stem area index, no burying by snow
@@ -127,6 +129,8 @@ module mod_clm_dust
     ! Assign local pointers to derived type scalar members (landunit-level)
 
     ityplun         => clm3%g%l%itype
+    pfti            => clm3%g%l%pfti
+    pftf            => clm3%g%l%pftf
 
     ! Assign local pointers to derived type scalar members (column-level)
 
@@ -168,23 +172,17 @@ module mod_clm_dust
     tlai_lu(lbl:ubl) = spval
     sumwt(lbl:ubl) = 0._rk8
     !$acc end kernels
-    do concurrent ( p = lbp:ubp )
-      if (ttlai(p) /= spval .and. pactive(p) .and. wtlunit(p) /= 0._rk8) then
-        c = pcolumn(p)
-        l = plandunit(p)
-        if (sumwt(l) == 0._rk8) tlai_lu(l) = 0._rk8
-      end if
-    end do
-
-    do concurrent ( p = lbp:ubp )
-      if (ttlai(p) /= spval .and. pactive(p) .and. wtlunit(p) /= 0._rk8) then
-        c = pcolumn(p)
-        l = plandunit(p)
-        !$acc atomic update
-        tlai_lu(l) = tlai_lu(l) + ttlai(p) * wtlunit(p)
-        !$acc atomic update
-        sumwt(l) = sumwt(l) + wtlunit(p)
-      end if
+    ! Add the pfts of a landunit in a fixed order: the rounding of the sum
+    ! depends on the order
+    do concurrent ( l = lbl:ubl )
+      !$acc loop seq
+      do p = pfti(l), pftf(l)
+        if (ttlai(p) /= spval .and. pactive(p) .and. wtlunit(p) /= 0._rk8) then
+          if (sumwt(l) == 0._rk8) tlai_lu(l) = 0._rk8
+          tlai_lu(l) = tlai_lu(l) + ttlai(p) * wtlunit(p)
+          sumwt(l) = sumwt(l) + wtlunit(p)
+        end if
+      end do
     end do
 
     found = .false.
