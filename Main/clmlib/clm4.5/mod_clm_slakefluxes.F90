@@ -692,7 +692,12 @@ module mod_clm_slakefluxes
       end if
     end do ITERATION   ! end of stability iteration
 
+#ifdef STDPAR
+    do concurrent ( fp = 1:num_lakep ) &
+        local(e_ref2m,de2mdT,qsat_ref2m,dqsat2mdT)
+#else
     do concurrent ( fp = 1:num_lakep )
+#endif
       p = filter_lakep(fp)
       c = pcolumn(p)
       g = pgridcell(p)
