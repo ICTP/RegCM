@@ -378,7 +378,12 @@ module mod_clm_biogeophysics1
       t_h2osfc_bef(c) = t_h2osfc(c)
     end do
 
+#ifdef STDPAR
+    do concurrent ( fc = 1:num_nolakec ) &
+        local(eg,degdT,qsatg,qsatgdT)
+#else
     do concurrent ( fc = 1:num_nolakec )
+#endif
       c = filter_nolakec(fc)
       l = clandunit(c)
 
