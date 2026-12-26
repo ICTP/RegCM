@@ -68,7 +68,6 @@ module mod_clm_surfacealbedo
                            num_nourbanp, filter_nourbanp, &
                            nextsw_cday, declinp1)
     use mod_clm_type, only : clm3, pftcon
-    use mod_clm_varctl, only : subgridflag
     implicit none
     integer(ik4), intent(in) :: lbg, ubg  ! gridcell bounds
     integer(ik4), intent(in) :: lbc, ubc  ! column bounds
@@ -705,30 +704,12 @@ module mod_clm_surfacealbedo
           !  (NEEDED FOR ENERGY CONSERVATION)
           !$acc loop seq
           do i = -nlevsno+1, 1, 1
-            if ( subgridflag == 0 ) then
-              if ( ib == 1 ) then
-                flx_absdv(c,i) = flx_absd_snw(c,i,ib)*frac_sno(c) + &
-                        ((1.0_rk8-frac_sno(c))*(1.0_rk8-albsod(c,ib)) * &
-                        (flx_absd_snw(c,i,ib)/(1.0_rk8-albsnd(c,ib))))
-                flx_absiv(c,i) = flx_absi_snw(c,i,ib)*frac_sno(c) + &
-                        ((1.0_rk8-frac_sno(c))*(1.0_rk8-albsoi(c,ib)) * &
-                        (flx_absi_snw(c,i,ib)/(1.0_rk8-albsni(c,ib))))
-              else if ( ib == 2 ) then
-                flx_absdn(c,i) = flx_absd_snw(c,i,ib)*frac_sno(c) + &
-                        ((1.0_rk8-frac_sno(c))*(1.0_rk8-albsod(c,ib)) * &
-                        (flx_absd_snw(c,i,ib)/(1.0_rk8-albsnd(c,ib))))
-                flx_absin(c,i) = flx_absi_snw(c,i,ib)*frac_sno(c) + &
-                        ((1.0_rk8-frac_sno(c))*(1.0_rk8-albsoi(c,ib)) * &
-                        (flx_absi_snw(c,i,ib)/(1.0_rk8-albsni(c,ib))))
-              end if
-            else
-              if ( ib == 1 ) then
-                flx_absdv(c,i) = flx_absd_snw(c,i,ib)*(1.0_rk8-albsnd(c,ib))
-                flx_absiv(c,i) = flx_absi_snw(c,i,ib)*(1.0_rk8-albsni(c,ib))
-              else if ( ib == 2 ) then
-                flx_absdn(c,i) = flx_absd_snw(c,i,ib)*(1.0_rk8-albsnd(c,ib))
-                flx_absin(c,i) = flx_absi_snw(c,i,ib)*(1.0_rk8-albsni(c,ib))
-              end if
+            if ( ib == 1 ) then
+              flx_absdv(c,i) = flx_absd_snw(c,i,ib)*(1.0_rk8-albsnd(c,ib))
+              flx_absiv(c,i) = flx_absi_snw(c,i,ib)*(1.0_rk8-albsni(c,ib))
+            else if ( ib == 2 ) then
+              flx_absdn(c,i) = flx_absd_snw(c,i,ib)*(1.0_rk8-albsnd(c,ib))
+              flx_absin(c,i) = flx_absi_snw(c,i,ib)*(1.0_rk8-albsni(c,ib))
             end if
           end do
         end if

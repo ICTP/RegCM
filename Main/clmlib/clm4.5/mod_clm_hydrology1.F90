@@ -77,7 +77,6 @@ module mod_clm_hydrology1
     use mod_clm_atmlnd, only : clm_a2l
     use mod_clm_varcon, only : tfrz, istice, istwet, istsoil, isturb, &
            istcrop, icol_sunwall, icol_shadewall, zlnd, rpi
-    use mod_clm_varctl, only : subgridflag
     use mod_clm_varpar, only : nlevsno
     use mod_clm_h2osfc, only : FracH2oSfc
     use mod_clm_fracwet, only : FracWet
@@ -575,7 +574,7 @@ module mod_clm_hydrology1
           !====================================================================
 
           ! for subgrid fluxes
-          if ( subgridflag == 1 .and. ltype(l) /= isturb ) then
+          if ( ltype(l) /= isturb ) then
             if ( frac_sno(c) > 0._rk8 )then
               snow_depth(c)=snow_depth(c) + newsnow(c)/(bifall * frac_sno(c))
             else
@@ -615,7 +614,7 @@ module mod_clm_hydrology1
             int_snow(c) = min(1.e8_rk8,temp_intsnow)
 
             ! update snow_depth and h2osno to be consistent with frac_sno, z_avg
-            if ( subgridflag == 1 .and. ltype(l) /= isturb ) then
+            if ( ltype(l) /= isturb ) then
               snow_depth(c) = z_avg/frac_sno(c)
             else
               snow_depth(c) = newsnow(c)/bifall
@@ -650,11 +649,7 @@ module mod_clm_hydrology1
 
       ! set frac_sno_eff variable
       if ( ltype(l) == istsoil .or. ltype(l) == istcrop ) then
-        if ( subgridflag == 1 ) then
-          frac_sno_eff(c) = frac_sno(c)
-        else
-          frac_sno_eff(c) = 1._rk8
-        end if
+        frac_sno_eff(c) = frac_sno(c)
       else
         frac_sno_eff(c) = 1._rk8
       end if

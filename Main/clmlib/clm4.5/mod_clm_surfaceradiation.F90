@@ -39,7 +39,7 @@ module mod_clm_surfaceradiation
     use mod_clm_varpar     , only : numrad
     use mod_clm_varcon     , only : spval, istsoil, degpsec, isecspday
     use mod_clm_varcon     , only : istcrop
-    use mod_clm_varctl     , only : subgridflag, nextdate
+    use mod_clm_varctl     , only : nextdate
     use mod_clm_varpar     , only : nlevsno
 #if (defined SNICAR_FRC)
     use mod_clm_snicar     , only : DO_SNO_OC
@@ -532,12 +532,6 @@ module mod_clm_surfaceradiation
             sabg_snow(p) = sabg(p)
             sabg_soil(p) = sabg(p)
           end if
-          ! if no subgrid fluxes, make sure to set both components
-          ! equal to weighted average
-          if (subgridflag == 0) then
-            sabg_snow(p) = sabg(p)
-            sabg_soil(p) = sabg(p)
-          end if
 
 #if (defined SNICAR_FRC)
           ! Solar radiation absorbed by ground surface without BC
@@ -621,25 +615,6 @@ module mod_clm_surfaceradiation
               sabg_lyr(p,:) = 0._rk8
               sabg_lyr(p,snl(c)+1) = sabg_snow(p)*0.75_rk8
               sabg_lyr(p,snl(c)+2) = sabg_snow(p)*0.25_rk8
-            end if
-          end if
-
-          ! If shallow snow depth, all solar radiation absorbed in top or
-          ! top two snow layers to prevent unrealistic timestep soil warming
-          if (subgridflag == 0) then
-            if (snow_depth(c) < 0.10_rk8) then
-              if (snl(c) == 0) then
-                sabg_lyr(p,-4:0) = 0._rk8
-                sabg_lyr(p,1) = sabg(p)
-              else if (snl(c) == -1) then
-                sabg_lyr(p,-4:-1) = 0._rk8
-                sabg_lyr(p,0) = sabg(p)
-                sabg_lyr(p,1) = 0._rk8
-              else
-                sabg_lyr(p,:) = 0._rk8
-                sabg_lyr(p,snl(c)+1) = sabg(p)*0.75_rk8
-                sabg_lyr(p,snl(c)+2) = sabg(p)*0.25_rk8
-              end if
             end if
           end if
         end if

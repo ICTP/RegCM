@@ -30,7 +30,7 @@ module mod_clm_control
           fpftcon, nrevsn,  create_crop_landunit,             &
           allocate_all_vegpfts, co2_type, wrtdia, co2_ppmv,   &
           pertlim, username, fsnowaging, fsnowoptics,         &
-          subgridflag, use_c13, use_c14, irrigate,            &
+          use_c13, use_c14, irrigate,                         &
           spinup_state, override_bgc_restart_mismatch_dump,   &
           source, ialblawr, ialbictp, tcrit, q10_maintenance, &
           luse_cru
@@ -189,7 +189,7 @@ module mod_clm_control
     namelist /clm_inparm/  &
          wrtdia, pertlim, &
          create_crop_landunit, co2_ppmv, &
-         albice, more_vertlayers, subgridflag, irrigate
+         albice, more_vertlayers, irrigate
 
     ! Urban options
 
@@ -477,7 +477,6 @@ module mod_clm_control
 
     call bcast(urban_hac,len(urban_hac))
     call bcast(urban_traffic)
-    call bcast(subgridflag)
     call bcast(wrtdia)
     call bcast(co2_ppmv)
     call bcast(albice)
