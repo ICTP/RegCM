@@ -3369,12 +3369,7 @@ module mod_clm_urban
     end if
 
     ! Compute fluxes - Follows CLM approach for bare soils (Oleson et al 2004)
-    !TODO: This loop fails to run on CC100 "Blackwell" system (compiled for CC100 with SDK 25.7)
-#if 1
     do concurrent ( fl = 1:num_urbanl )
-#else
-    do fl = 1, num_urbanl
-#endif
       l = filter_urbanl(fl)
       g = lgridcell(l)
 

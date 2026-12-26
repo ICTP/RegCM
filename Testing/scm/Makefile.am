@@ -27,7 +27,8 @@ CLDLIBPTH = $(REGCM_ROOT)/Main/cloudlib
 RADLIBPTH = $(REGCM_ROOT)/Main/radlib
 
 CPPFLAGS += -I$(MPPLIBPTH) -I$(CUMLIBPTH) -I$(PBLLIBPTH) -I$(OCNLIBPTH) \
-            -I$(MICLIBPTH) -I$(CLDLIBPTH) -I$(RADLIBPTH)
+            -I$(MICLIBPTH) -I$(CLDLIBPTH) -I$(RADLIBPTH) \
+            -I$(RADLIBPTH)/RRTMG
 
 check_PROGRAMS = scm_tiedtke scm_holtslag scm_coupled scm_ocean
 scm_tiedtke_SOURCES = scm_tiedtke.F90

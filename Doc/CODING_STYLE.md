@@ -91,12 +91,37 @@ The model runs on GPUs with nvfortran (`--enable-openacc` and
 `--enable-openacc-stdpar`). Code in time-stepping routines must run on
 the device.
 
-- Write parallel loops as `do concurrent`. Mark the sequential loops
-  inside them with `!$acc loop seq`.
-- In `do concurrent` loops under `#ifdef STDPAR`, list the per-iteration
-  scalars in a `local(...)` clause.
-- Loops written as `!$acc parallel loop` live in the `#else` branch of
-  `#ifdef STDPAR_FIXED`. Copy the pattern of the surrounding code.
+- Write parallel loops as `do concurrent`, with no `#ifdef` guard when that form
+  works in every build. Mark the sequential loops inside them with
+  `!$acc loop seq`.
+- Use `#ifdef STDPAR` when `do concurrent` works on the GPU but needs a
+  clause, such as `local(...)` or `reduce(...)`, that other builds must
+  not see. `--enable-openacc-stdpar` defines `STDPAR`.
+- Use `#ifdef STDPAR_FIXED` when `do concurrent` crashes, gives wrong
+  results or is slow with the current nvfortran. No build defines
+  `STDPAR_FIXED`: every build uses the `#else` branch, written as
+  `!$acc parallel loop`. Change to `STDPAR` only after a successful
+  GPU test of the `do concurrent` form: error-free build, run did not crash,
+  and runtime was faster than previous version, supported by `perf` flamegraph
+  or `nsys` profiles.
+- List the per-iteration scalars in `local(...)` in the first branch
+  and in `private(...)` in an OpenACC `#else` branch:
+
+```fortran
+#ifdef STDPAR_FIXED
+    do concurrent ( j = jci1:jci2, i = ici1:ici2 ) local(qi,qf)
+#else
+    !$acc parallel loop collapse(2) gang vector private(qi,qf)
+    do i = ici1, ici2
+    do j = jci1, jci2
+#endif
+      ...
+#ifndef STDPAR_FIXED
+    end do
+#endif
+    end do
+```
+
 - A procedure called inside a device loop is `pure` and has
   `!$acc routine seq` after its first line.
 - Avoid array syntax on array sections inside device loops: it creates

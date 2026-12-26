@@ -1050,6 +1050,22 @@ module mod_mppparam
 #endif
       ccio = iocpu
 
+      ! The row and the column of a single process contain only itself
+      call mpi_comm_dup(cartesian_communicator, &
+                        cartesian_row_communicator,mpierr)
+#ifdef DEBUG
+      if ( mpierr /= mpi_success ) then
+        call fatal(__FILE__,__LINE__,'mpi_comm_dup error.')
+      end if
+#endif
+      call mpi_comm_dup(cartesian_communicator, &
+                        cartesian_column_communicator,mpierr)
+#ifdef DEBUG
+      if ( mpierr /= mpi_success ) then
+        call fatal(__FILE__,__LINE__,'mpi_comm_dup error.')
+      end if
+#endif
+
     else
 
       if ( ma%bandflag ) dim_period(1) = .true.
