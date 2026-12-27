@@ -1831,6 +1831,9 @@ file.
                         ! beta factor; 1 => dry surface layer
                         ! resistance (Swenson and Lawrence 2014, as
                         ! CLM5); history field SOILRESIS
+ snow_tk_method = 1,    ! Snow thermal conductivity: 0 => Jordan 1991
+                        ! (CLM4.5); 1 => Sturm et al. 1997 (as CTSM
+                        ! Sturm1997)
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,
@@ -1851,6 +1854,10 @@ file.
                                 ! 0 or no BF_STORAGE: baseflow_decay
  baseflow_decay_min = 0.05,     ! bounds of that decay length (m)
  baseflow_decay_max = 2.0,
+ frost_expel_down = .true.,     ! liquid above the free pore space of a
+                                ! partly frozen layer goes first to the
+                                ! layers below, then up; .false.: only up
+                                ! (CLM4.5)
  /
  &clm_hydrology1_inparm
  oldfflag = 0,
@@ -1913,6 +1920,19 @@ specific yield of the aquifer; the default 10 was chosen on European
 river gauges. A surface dataset without \verb=BF_STORAGE= keeps the
 constant \verb=baseflow_decay=, with a warning. The initial water table
 of a cold start uses the same decay length.
+\item The thermal conductivity of the snow layers follows Sturm et al.
+(1997), the option \verb=Sturm1997= of CTSM (\verb=snow_tk_method = 1=):
+for the density of seasonal snow it is lower than the Jordan (1991)
+formula of CLM 4.5 (\verb=snow_tk_method = 0=), so the snowpack insulates
+the soil more.
+\item When soil water freezes, the ice takes more room than the
+liquid. In a layer that holds ice, the liquid above the free pore space
+(the porosity less the ice volume) is first moved down, into the room
+left in the layer below, as when a freezing front expels
+water ahead of it (\verb=frost_expel_down = .true.=). What does not fit
+is moved up one layer, and from the top layer to the surface water,
+where it runs off. With \verb=frost_expel_down = .false.= all of it is
+moved up, as in CLM 4.5.
 \item With a subgrid (\verb=nsg= $>1$) each subgrid point is a CLM
 gridcell with its own elevation, and the forcing of the atmospheric cell is
 brought to the height of each land subgrid point, as BATS does:
