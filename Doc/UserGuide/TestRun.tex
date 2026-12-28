@@ -361,10 +361,7 @@ The key \verb=Mode= in the section \verb=IO= selects one of three modes:
 output. It works with every build of the model.
 \item \verb=parallel=: the MPI processes write the output together with MPI
 parallel I/O. On each node one process collects the data and writes it. Build
-the model with \verb=--enable-pnetcdf=. The script also accepts a build which
-uses a netCDF library with parallel HDF5, but prints a warning: in a test with
-HDF5 1.14.3 and Intel MPI 2021.12 this build stopped responding at the first
-output file. Test it with a short simulation first.
+the model with \verb=--enable-pnetcdf=.
 \item \verb=async=: the first MPI process writes the output in a separate
 thread while the model continues. Build the model with
 \verb=--enable-async-netcdf=. The script accepts this mode only on partitions

@@ -76,7 +76,7 @@ check_network() {
 
 # Sets MPI_KIND (intel, openmpi, other), MPI_LIBS and IO_BUILD.
 check_stack() {
-  local mode=$1 bin=$2 libs missing mpi prefix nc d flags=""
+  local mode=$1 bin=$2 libs missing mpi prefix
   [ -x "$bin" ] || { stop "no executable $bin"; return 1; }
   command -v mpirun >/dev/null || { stop "RegCM_Env provides no mpirun"; return 1; }
 
@@ -118,26 +118,8 @@ check_stack() {
       [ $IO_BUILD = pnetcdf ] && return 0
       [ $IO_BUILD = async ] &&
         { stop "RegCM5 does not support async and parallel output together"; return 1; }
-      nc=$(echo "$libs" | awk '$1 ~ /^libnetcdf\.so/ {print $3}')
-      nc=$(dirname "$nc")/../bin/nc-config
-      [ -x "$nc" ] || nc=nc-config
-      [ "$($nc --has-parallel4 2>/dev/null)" = yes ] ||
-        { stop "parallel output needs PnetCDF or a netCDF library with parallel HDF5"; return 1; }
-      # Without NETCDF4_HDF5 every rank would create the same file.
-      for d in "$(dirname "$bin")" "$(dirname "$(readlink -f "$bin")")"; do
-        [ -f "$d/../Makefile" ] || continue
-        flags=$(grep -m1 '^AM_CPPFLAGS *=' "$d/../Makefile"); break
-      done
-      case $flags in
-        *-DNETCDF4_HDF5*|*-DPNETCDF_IN_NETCDF*) ;;
-        "") say "WARNING: build options unknown. Do not use parallel output if the" \
-                "model was built with --enable-cdf5 and without --enable-pnetcdf" ;;
-        *) stop "this build writes no parallel output: configure with --enable-pnetcdf"
-           return 1 ;;
-      esac
-      say "WARNING: PnetCDF not available, output goes through netCDF-4 and parallel HDF5." \
-          "This build stopped responding at the first output file in a test with HDF5 1.14.3" \
-          "and Intel MPI 2021.12. Prefer a build with --enable-pnetcdf" ;;
+      stop "I/O mode parallel needs a model built with --enable-pnetcdf"
+      return 1 ;;
   esac
   return 0
 }
@@ -201,12 +183,12 @@ set_io_hints() {
   fi
 
   export ROMIO_PRINT_HINTS=1
-  if [ $IO_BUILD = pnetcdf ] && [ $MPI_KIND != openmpi ]; then
+  if [ $MPI_KIND != openmpi ]; then
     export PNETCDF_HINTS="romio_cb_read=enable;romio_cb_write=enable;cb_nodes=$AGGREGATORS;cb_config_list=*:$per_node"
     say "PNETCDF_HINTS=$PNETCDF_HINTS"
   else
-    # ROMIO itself reads hints only from a file. Only PnetCDF reads a variable,
-    # and the ROMIO of Open MPI ignores the hints which PnetCDF passes to it.
+    # The ROMIO of Open MPI ignores the hints which PnetCDF passes to it, but
+    # reads this file.
     export ROMIO_HINTS=$dir/romio_hints.$SLURM_JOB_ID
     printf '%s\n' "romio_cb_read enable" "romio_cb_write enable" \
       "cb_nodes $AGGREGATORS" "cb_config_list *:$per_node" > "$ROMIO_HINTS"
