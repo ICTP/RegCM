@@ -244,6 +244,16 @@ and the GPU flags are not set. Only one of them is used: if more are given,
 the one lower in the list above wins, whatever their order on the command
 line.
 
+\verb=configure= reads the compute capability of the GPU with
+\verb=nvidia-smi= and compiles for it: \verb=cc80= for an A100 (8.0),
+\verb=cc121= for a GB10 (12.1). If it finds no GPU, it uses
+\verb=ccnative=: the compiler then selects the target when \verb=make= runs.
+If the model is compiled on a machine without the GPU of the target machine,
+for example on the login node of a cluster, give the target explicitly:
+\begin{Verbatim}
+$> ./configure --enable-openacc-stdpar PGI_GPU_ARCH=cc80
+\end{Verbatim}
+
 \item Async NetCDF option
 \begin{Verbatim}
   --enable-async-netcdf
