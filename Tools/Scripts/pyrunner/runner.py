@@ -2,6 +2,7 @@
 
 import sys
 import os
+import re
 import argparse
 import string
 import subprocess
@@ -118,7 +119,9 @@ def model_resources(config,mode):
 
     limit = "".join(query("scontrol","show","partition",partition))
     limit = limit.partition("MaxNodes=")[2].split(" ")[0]
-    if limit.isdigit( ) and nodes > int(limit) and "qos" not in options:
+    has_qos = "qos" in options or re.search(r"(^|,)\s*(--qos|-q)",
+            str(sl.get("Extra","")))
+    if limit.isdigit( ) and nodes > int(limit) and not has_qos:
         allowed = ",".join(query("sacctmgr","-nP","show","assoc",
             "user=" + os.getenv("USER",""), "account=" + sl["Account"],
             "format=qos")).split(",")
@@ -184,23 +187,47 @@ def launch(slurm,command,io,name,d1,d2):
         f.write(slurm.script(convert = False))
     return job_id
 
+def read_date(value,dates,key,option):
+    "Date of a command line option, or of the namelist if it is not given"
+    if value is None:
+        value = str(dates[key])
+        option = key + " in the namelist"
+    try:
+        if len(value) == 10:
+            return datetime.strptime(value,"%Y%m%d%H")
+    except ValueError:
+        pass
+    stop(option + " " + value + " is not a date in YYYYMMDDHH format.")
+
 def parse_step(t1,step):
     from dateutil.relativedelta import relativedelta
     global outnwf
-    numbers_list = [char for char in step if char.isdigit()]
-    alphabets_list = [char for char in step if char.isalpha()]
-    units = ''.join(alphabets_list)
-    values = ''.join(numbers_list)
-    if "y" in units:
+    match = re.match(r"([1-9]\d*)\s*([ymd])",str(step))
+    if not match:
+        stop("Step " + str(step) + " is not a number of years, months or " +
+             "days, for example 1y, 6m or 10d.")
+    value = int(match.group(1))
+    if match.group(2) == "y":
         outnwf = 0
-        return t1 + relativedelta(years = int(values))
-    if "m" in units:
+        return t1 + relativedelta(years = value)
+    if match.group(2) == "m":
         outnwf = 0
-        return t1 + relativedelta(months = int(values))
-    if "d" in units:
-        outnwf = 1
-        return t1 + relativedelta(days = int(values))
-    return None
+        return t1 + relativedelta(months = value)
+    outnwf = 1
+    return t1 + relativedelta(days = value)
+
+def output_dates(outnwf,d1,d2):
+    """Dates of the output files the model opens from d1 to d2: one each
+    outnwf days, or if it is 0 one at the start and one at each new month"""
+    from dateutil.relativedelta import relativedelta
+    dates = [ ]
+    while d1 < d2:
+        dates.append(d1.strftime("%Y%m%d%H"))
+        if outnwf:
+            d1 = d1 + timedelta(days = abs(outnwf))
+        else:
+            d1 = d1.replace(day = 1, hour = 0) + relativedelta(months = 1)
+    return dates
 
 def runner(args):
     "Run the regcm model using a namelist from start_date to end_date"
@@ -235,36 +262,10 @@ def runner(args):
     domain = namelist["terrainparam"]["domname"]
     gcmdata = namelist["globdatparam"]["dattyp"].strip( )
 
-    try:
-        mdate0 = args.init
-        try:
-            date0 = datetime.strptime(mdate0,"%Y%m%d%H")
-        except:
-            print("Init not conforming: requested format is YYYYMMDDHH")
-            sys.exit(1)
-    except:
-        mdate0 = str(namelist["restartparam"]["mdate0"])
-        date0 = datetime.strptime(mdate0,"%Y%m%d%H")
-    try:
-        mdate1 = args.start
-        try:
-            date1 = datetime.strptime(mdate1,"%Y%m%d%H")
-        except:
-            print("Start not conforming: requested format is YYYYMMDDHH")
-            sys.exit(1)
-    except:
-        mdate1 = str(namelist["restartparam"]["mdate1"])
-        date1 = datetime.strptime(mdate1,"%Y%m%d%H")
-    try:
-        mdate2 = args.end
-        try:
-            date2 = datetime.strptime(mdate2,"%Y%m%d%H")
-        except:
-            print("End not conforming: requested format is YYYYMMDDHH")
-            sys.exit(1)
-    except:
-        mdate2 = str(namelist["restartparam"]["mdate2"])
-        date2 = datetime.strptime(mdate2,"%Y%m%d%H")
+    dates = namelist["restartparam"]
+    date0 = read_date(args.init,dates,"mdate0","--init")
+    date1 = read_date(args.start,dates,"mdate1","--start")
+    date2 = read_date(args.end,dates,"mdate2","--end")
 
     oneday = timedelta(days = 1).total_seconds()
     period = timedelta(days = (date2-date1).days).total_seconds( )
@@ -533,7 +534,6 @@ def postrun(c,n,d1,d2,io,mjid,jid):
     import string
     import glob
     from simple_slurm import Slurm
-    from dateutil.rrule import rrule, MONTHLY, DAILY
     global extension, only_preproc, only_model , keep_files
     global no_postrpc
     global submit
@@ -605,20 +605,8 @@ def postrun(c,n,d1,d2,io,mjid,jid):
            " -r " + repr(c["CORDEX"]["regcm_release"]) +
            " --regcm-version-id " + repr(c["CORDEX"]["regcm_version_id"]))
     fbase = os.path.join(opath,n["terrainparam"]["domname"])
-    dd1 = datetime.strptime(d1,"%Y%m%d%H")
-    dd2 = datetime.strptime(d2,"%Y%m%d%H")
-    if "outnwf" in n["outparam"]:
-        dayfrq = int(n["outparam"]["outnwf"])
-        if dayfrq > 0:
-            dates = [dt for dt in rrule(DAILY, dtstart=dd1, until=dd2)]
-            if dayfrq > 1:
-                dates = dates[::dayfrq]
-        else:
-            dates = [dt for dt in rrule(MONTHLY, dtstart=dd1, until=dd2)]
-    else:
-        dates = [dt for dt in rrule(MONTHLY, dtstart=dd1, until=dd2)]
-
-    dd1 = list(x.strftime("%Y%m%d%H") for x in dates[:-1])
+    dd1 = output_dates(n["outparam"]["outnwf"],
+            datetime.strptime(d1,"%Y%m%d%H"),datetime.strptime(d2,"%Y%m%d%H"))
     atmfiles = list(fbase+"_ATM."+x+'.nc' for x in dd1)
     radfiles = list(fbase+"_RAD."+x+'.nc' for x in dd1)
     srffiles = list(fbase+"_SRF."+x+'.nc' for x in dd1)
