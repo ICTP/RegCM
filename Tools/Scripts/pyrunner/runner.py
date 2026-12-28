@@ -209,6 +209,7 @@ def runner(args):
     global extension , keep_files , submit
     global only_model, only_preproc, only_postproc
     global no_preproc, no_postproc
+    global static_done, dynpft
 
     only_preproc = args.only_preproc
     no_preproc = args.no_preproc
@@ -342,6 +343,8 @@ def runner(args):
 
     namelist["restartparam"]["mdate0"] = int(mdate0)
 
+    # With DYNPFT each step rewrites the surface files, which the model of the
+    # step before reads during its run: its ICBC job waits for that model.
     while temp2 < date2:
         mdate1 = datetime.strftime(temp1,"%Y%m%d%H")
         mdate2 = datetime.strftime(temp2,"%Y%m%d%H")
@@ -353,7 +356,8 @@ def runner(args):
         namelist["restartparam"]["mdate2"] = int(mdate2)
         namelist["globdatparam"]["gdate1"] = int(mdate1)
         namelist["globdatparam"]["gdate2"] = int(mdate2)
-        icbc_jobid = icbcrun(config,namelist,mdate1,mdate2,iodir,icbc_jobid)
+        icbc_jobid = icbcrun(config,namelist,mdate1,mdate2,iodir,
+                model_jobid if dynpft and model_jobid else icbc_jobid)
         model_jobid = regcmrun(config,namelist,mdate1,mdate2,iodir,
                 icbc_jobid,model_jobid)
         post_jobid = postrun(config,namelist,mdate1,mdate2,iodir,
@@ -371,7 +375,8 @@ def runner(args):
     namelist["restartparam"]["mdate2"] = int(mdate2)
     namelist["globdatparam"]["gdate1"] = int(mdate1)
     namelist["globdatparam"]["gdate2"] = int(mdate2)
-    icbc_jobid = icbcrun(config,namelist,mdate1,mdate2,iodir,icbc_jobid)
+    icbc_jobid = icbcrun(config,namelist,mdate1,mdate2,iodir,
+            model_jobid if dynpft and model_jobid else icbc_jobid)
     model_jobid = regcmrun(config,namelist,mdate1,mdate2,iodir,
             icbc_jobid,model_jobid)
     post_jobid = postrun(config,namelist,mdate1,mdate2,iodir,
@@ -465,7 +470,8 @@ def regcmrun(c,n,d1,d2,io,jid,mjid):
                 account = account, ntasks_per_node = ntasks_per_node,
                 time = time, mail_type = mail_type, mail_user = mail_user,
                 output = output, error = error,
-                nodes = nodes, dependency = dict(afterok = mjid, after = jid))
+                nodes = nodes,
+                dependency = dict(afterok = str(mjid) + ":" + str(jid)))
         else:
             slurm = Slurm(
                 partition = partition, job_name = job_name,
