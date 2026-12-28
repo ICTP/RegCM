@@ -19,6 +19,12 @@ input:
   # CLM4.5 surface data of the domain (mksurfdata output), for the lake,
   # urban and glacier fractions (sftlaf, sfturf, sftgif); optional
   # clm_surface: /path/to/MED-12_CLM45_surface.nc
+  # Only these years (first, last) of the files in the directory are
+  # written, each output file holding only its part of the archive chunk
+  # (for processing the output of a running simulation year by year). The
+  # last file of the year before is needed for the 00:00 record of
+  # 1 January.
+  # years: [1989, 1989]
 
 output:
   # Root of the CORDEX directory tree (DRS)

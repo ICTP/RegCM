@@ -24,9 +24,13 @@ module mod_mkwattab
   ! is moved to the domain elevation with the standard lapse rate, the
   ! snow scaled by exp(dz/hsnow) (at most fsnwmax), with dz the domain
   ! minus the source elevation, so that the snow of the mountains of a
-  ! source cell is not spread on the valleys and plains in it.
+  ! source cell is not spread on the valleys and plains in it. Land
+  ! points that the nearest valid search of bestaround does not reach
+  ! (small islands and coasts far from the CESM2 land) take the values of
+  ! the nearest valid source point, at any distance.
   !
   use mod_realkinds, only : rkx
+  use mod_stdio, only : stdout
   use mod_intkinds, only : ik4
   use mod_constants, only : d_one, d_zero, lrate
   use mod_dynparam, only : ds, i_band, inpglob, iysg, jxsg, nsg, pthsep, &
@@ -62,6 +66,7 @@ module mod_mkwattab
     real(rkx), dimension(:,:,:,:), allocatable :: v4
     real(rkx), dimension(:,:,:), allocatable :: v3
     real(rkx), dimension(:,:), allocatable :: zsrc
+    integer(ik4), dimension(:,:), allocatable :: jfar, ifar
     integer(ik4) :: n, j, i, nlev, ngrd, m1, m2
     real(rkx) :: x, w2
     type(globalfile) :: gfile
@@ -83,21 +88,44 @@ module mod_mkwattab
                              pthsep//'surface'//pthsep//watfile
     call gfopen(gfile,inpfile,xlat,xlon,ds/nsg,roidem,i_band)
 
-    allocate(v4(jxsg,iysg,nlev,nmon))
-    call gfread(gfile,h2oname,v4,h_missing_value)
-    call bestaround(v4,h_missing_value)
-    h2osoi = (d_one-w2)*v4(:,:,:,m1) + w2*v4(:,:,:,m2)
-    deallocate(v4)
-
+    allocate(jfar(jxsg,iysg),ifar(jxsg,iysg))
     allocate(v4(jxsg,iysg,ngrd,nmon))
     call gfread(gfile,tsoname,v4,h_missing_value)
     call bestaround(v4,h_missing_value)
+    call nearest_any_distance(mask,v4(:,:,1,1) /= h_missing_value,jfar,ifar)
+    do i = 1, iysg
+      do j = 1, jxsg
+        if ( jfar(j,i) > 0 ) then
+          v4(j,i,:,:) = v4(jfar(j,i),ifar(j,i),:,:)
+        end if
+      end do
+    end do
     tsoi = (d_one-w2)*v4(:,:,:,m1) + w2*v4(:,:,:,m2)
+    deallocate(v4)
+
+    allocate(v4(jxsg,iysg,nlev,nmon))
+    call gfread(gfile,h2oname,v4,h_missing_value)
+    call bestaround(v4,h_missing_value)
+    do i = 1, iysg
+      do j = 1, jxsg
+        if ( jfar(j,i) > 0 ) then
+          v4(j,i,:,:) = v4(jfar(j,i),ifar(j,i),:,:)
+        end if
+      end do
+    end do
+    h2osoi = (d_one-w2)*v4(:,:,:,m1) + w2*v4(:,:,:,m2)
     deallocate(v4)
 
     allocate(v3(jxsg,iysg,nmon))
     call gfread(gfile,snwname,v3,d_zero)
     call bestaround(v3,h_missing_value)
+    do i = 1, iysg
+      do j = 1, jxsg
+        if ( jfar(j,i) > 0 ) then
+          v3(j,i,:) = v3(jfar(j,i),ifar(j,i),:)
+        end if
+      end do
+    end do
     snw = (d_one-w2)*v3(:,:,m1) + w2*v3(:,:,m2)
     deallocate(v3)
 
@@ -107,6 +135,15 @@ module mod_mkwattab
     call gfread(gfile,zwtname,zwt,h_missing_value)
     call bestaround(zwt,h_missing_value)
     call gfclose(gfile)
+    do i = 1, iysg
+      do j = 1, jxsg
+        if ( jfar(j,i) > 0 ) then
+          zsrc(j,i) = zsrc(jfar(j,i),ifar(j,i))
+          zwt(j,i) = zwt(jfar(j,i),ifar(j,i))
+        end if
+      end do
+    end do
+    deallocate(jfar,ifar)
 
     do i = 1, iysg
       do j = 1, jxsg
@@ -130,6 +167,51 @@ module mod_mkwattab
     end do
     deallocate(zsrc)
   end subroutine mkwattab
+  !
+  ! For the land points (mask >= 0.5) without a valid value, the indices of
+  ! the nearest valid point, searched ring by ring with no distance limit.
+  ! Zero everywhere else.
+  !
+  subroutine nearest_any_distance(mask,valid,jfar,ifar)
+    implicit none
+    real(rkx), dimension(:,:), intent(in) :: mask
+    logical, dimension(:,:), intent(in) :: valid
+    integer(ik4), dimension(:,:), intent(out) :: jfar, ifar
+    integer(ik4) :: nj, ni, i, j, ii, jj, il, d2, best, nfill
+    nj = size(valid,1)
+    ni = size(valid,2)
+    jfar = 0
+    ifar = 0
+    nfill = 0
+    if ( .not. any(valid) ) return
+    do i = 1, ni
+      do j = 1, nj
+        if ( valid(j,i) .or. mask(j,i) < 0.5_rkx ) cycle
+        best = huge(best)
+        do il = 1, max(nj,ni)
+          ! Points of this ring are at least il away
+          if ( il*il >= best ) exit
+          do ii = max(i-il,1), min(i+il,ni)
+            do jj = max(j-il,1), min(j+il,nj)
+              if ( max(abs(ii-i),abs(jj-j)) /= il ) cycle
+              if ( .not. valid(jj,ii) ) cycle
+              d2 = (ii-i)**2 + (jj-j)**2
+              if ( d2 < best ) then
+                best = d2
+                jfar(j,i) = jj
+                ifar(j,i) = ii
+              end if
+            end do
+          end do
+        end do
+        nfill = nfill + 1
+      end do
+    end do
+    if ( nfill > 0 ) then
+      write(stdout,*) 'Soil climatology: ', nfill, &
+        ' land points filled from a distant source point'
+    end if
+  end subroutine nearest_any_distance
 
 end module mod_mkwattab
 ! vim: tabstop=8 expandtab shiftwidth=2 softtabstop=2

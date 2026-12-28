@@ -176,6 +176,7 @@ def plan_jobs(config, files, catalog):
     CORDEX names it writes.
     """
     prefix = cvmod.table_prefix(config['project'])
+    years_only = config['input'].get('years')
     by_stream = {}
     for f in files:
         by_stream.setdefault(f.stream, []).append(f)
@@ -242,6 +243,18 @@ def plan_jobs(config, files, catalog):
                                  else [])
             chunks[years].append(f.path)
         for (start, end), paths in sorted(chunks.items()):
+            if years_only is not None:
+                # Only the selected years of the chunk: one file per
+                # selected part (the rest of the chunk in other runs)
+                start = max(start, years_only[0])
+                end = min(end, years_only[1])
+                if start > end:
+                    continue
+                # their files and the one before (first record)
+                inside = [i for i, f in enumerate(stream_files)
+                          if start <= f.year <= end]
+                paths = [stream_files[i].path for i in
+                         range(max(inside[0] - 1, 0), inside[-1] + 1)]
             jobs.append({'key': key, 'freq': freq, 'start': start,
                          'end': end, 'paths': paths,
                          'names': bundle['names'], 'how': how})

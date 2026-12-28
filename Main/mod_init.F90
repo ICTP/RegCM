@@ -26,10 +26,11 @@ module mod_init
     mo_ztop, myid, ndpmax, nicross, njcross, nnsg, ntr, num_soil_layers, &
     pthsep, ptop
   use mod_stdio, only : stdout
-  use mod_date, only : season_index, assignment(=), operator(+), operator(-), &
-    operator(/=), operator(<), operator(<=), operator(==), operator(>), &
-    operator(>=)
-  use mod_runparams, only : cqc, cqn, cqr, declin, do_parallel_save, &
+  use mod_date, only : season_index, yeardayfrac, assignment(=), &
+    operator(+), operator(-), operator(/=), operator(<), operator(<=), &
+    operator(==), operator(>), operator(>=)
+  use mod_runparams, only : calday, cqc, cqn, cqr, declin, &
+    do_parallel_save, &
     do_restore_sst, dt, dt2, dtcb, dtsq, dtsrf, ffilt, hsigma, iaerosol, &
     ibltyp, ichdrdepo, ichecold, ichem, icldfrac, iclimao3, icup, idcsst, &
     idif, ifrest, ifupr, iindirect, ioasiscpl, iocncpl, ipptls, iqc, iqi, &
@@ -337,8 +338,11 @@ module mod_init
         lms%um10(n,j,i) = 1.0_rkx
       end do
       !
-      ! Some output fields rely on atms structure.
+      ! Some output fields rely on atms structure. The tropopause
+      ! pressure in mkslice needs the day of the year, which zenitm
+      ! sets only later.
       !
+      calday = real(yeardayfrac(rcmtimer%idate),rkx)
       call mkslice
       !
       ! Init ozone

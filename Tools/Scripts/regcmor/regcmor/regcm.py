@@ -30,6 +30,8 @@ TIME_UNITS = 'days since 1950-01-01 00:00:00'
 _NAME = re.compile(r'^(?P<prefix>.+)_(?P<stream>[A-Z0-9]+)\.'
                    r'(?P<date>\d{10})\.nc$')
 _INTERVAL = re.compile(r'time:\s*(mean|maximum|minimum|sum)')
+# Restart files of the run, written next to the output: not output
+_NOT_OUTPUT = ('SAV',)
 
 CALENDARS = {
     'gregorian': 'standard',
@@ -56,7 +58,8 @@ def find_files(directory, prefix, stream=None):
     found = []
     for path in glob.glob(os.path.join(directory, pattern)):
         match = _NAME.match(os.path.basename(path))
-        if match is None or match['prefix'] != prefix:
+        if (match is None or match['prefix'] != prefix
+                or match['stream'] in _NOT_OUTPUT):
             continue
         date = match['date']
         found.append(InputFile(path, match['stream'],

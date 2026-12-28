@@ -64,7 +64,9 @@ the variables that cannot be made and why.
   (PCT_GLACIER), placed on the output grid by matching coordinates.
 * **Files**: one CMOR job (own process) per group, frequency and archive
   chunk (sub-daily one year, day five years from years ending in 1 or 6,
-  mon ten years from years ending in 1). After CMOR the files get the
+  mon ten years from years ending in 1); with `input.years` only the
+  selected years are written, each file holding its part of the chunk
+  (year by year processing of a running simulation). After CMOR the files get the
   CF-1.11 units_metadata attributes and are repacked with h5repack as
   cmip7repack does (consolidated metadata, single chunk time).
 

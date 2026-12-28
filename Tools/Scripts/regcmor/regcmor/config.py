@@ -41,6 +41,7 @@ DEFAULTS = {
         'directory': '.',
         'prefix': None,
         'clm_surface': None,
+        'years': None,
     },
     'output': {
         'directory': 'CORDEX',
@@ -122,6 +123,14 @@ def check_config(config):
             'Missing dataset entries: ' + ', '.join(missing))
     if not config['input'].get('prefix'):
         config['input']['prefix'] = dataset['domain_id']
+    years = config['input'].get('years')
+    if years is not None:
+        if isinstance(years, int):
+            years = [years, years]
+        if (not isinstance(years, (list, tuple)) or len(years) != 2
+                or years[0] > years[1]):
+            raise ConfigError('input.years: [first, last] or one year')
+        config['input']['years'] = [int(years[0]), int(years[1])]
     variables = config['variables']
     if variables != 'all' and (not isinstance(variables, dict)
                                or not variables):
