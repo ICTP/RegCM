@@ -204,6 +204,7 @@ module mod_output
     logical :: lstartup
     logical :: lasync_batch
     integer(ik4) :: i, j, k, n, kk, itr
+    integer(ik4) :: jsg1, jsg2, isg1, isg2
     real(rkx) :: srffac, radfac, lakfac, subfac, optfac, stsfac
     real(rkx) :: wmass, rtot, wv, wl, wi
     logical, save :: diag_hf_started = .false.
@@ -1271,6 +1272,11 @@ module mod_output
     if ( sub_stream > 0 ) then
       if ( ldosub ) then
         subfac = d_one / rnsrf_for_subfrq
+        ! The SUB arrays are on the subgrid points, not on the grid cells
+        jsg1 = lbound(sub_ps_out,1)
+        jsg2 = ubound(sub_ps_out,1)
+        isg1 = lbound(sub_ps_out,2)
+        isg2 = ubound(sub_ps_out,2)
         !$acc kernels
         sub_ps_out(:,:) = sub_ps_out(:,:)*subfac
         !$acc end kernels
@@ -1281,7 +1287,7 @@ module mod_output
           !$acc end kernels
         end if
         if ( associated(sub_scv_out) ) then
-          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+          do concurrent ( j = jsg1:jsg2, i = isg1:isg2 )
             if ( sub_scv_out(j,i) < dmissval ) then
               sub_scv_out(j,i) = sub_scv_out(j,i)*subfac
             end if
@@ -1293,14 +1299,14 @@ module mod_output
           !$acc end kernels
         end if
         if ( associated(sub_srunoff_out) ) then
-          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+          do concurrent ( j = jsg1:jsg2, i = isg1:isg2 )
             if ( sub_srunoff_out(j,i) < dmissval ) then
               sub_srunoff_out(j,i) = sub_srunoff_out(j,i)*subfac
             end if
           end do
         end if
         if ( associated(sub_trunoff_out) ) then
-          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+          do concurrent ( j = jsg1:jsg2, i = isg1:isg2 )
             if ( sub_trunoff_out(j,i) < dmissval ) then
               sub_trunoff_out(j,i) = sub_trunoff_out(j,i)*subfac
             end if
@@ -1317,6 +1323,7 @@ module mod_output
           write(stdout,*) 'SUB variables written at ', rcmtimer%str( )
 
         !$acc kernels
+        sub_ps_out(:,:) = d_zero
         if ( associated(sub_evp_out) ) sub_evp_out(:,:) = d_zero
         if ( associated(sub_scv_out) ) sub_scv_out(:,:) = d_zero
         if ( associated(sub_sena_out) ) sub_sena_out(:,:) = d_zero
