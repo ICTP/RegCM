@@ -368,7 +368,9 @@ def run_job(workdir, config, catalog, job):
         var = cmor.variable(name, group.units[name] or entry['units'],
                             axes, missing_value=MISSING, **kwargs)
         _compress(cmor, var, config)
-        cmor.set_chunking(var, chunking)
+        if hasattr(cmor, 'set_chunking'):
+            # not in CMOR 3.13: there the h5repack step sets the chunks
+            cmor.set_chunking(var, chunking)
         variables[name] = var
     written = 0
     # The files as one series: periods may span two files
