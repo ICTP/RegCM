@@ -16,7 +16,7 @@
 module mod_savefile
 
   use mod_nchelper, only : regcm_vartype
-  use mod_intkinds, only : ik4
+  use mod_intkinds, only : ik4, ik8
   use mod_realkinds, only : rk16, rk4, rk8, rkx
   use mod_date, only : c10wcal, rcm_time_and_date, tochar, tochar10, &
     assignment(=), operator(+), operator(-), operator(/=), operator(<), &
@@ -69,6 +69,10 @@ module mod_savefile
 #ifdef PNETCDF
   integer(ik4) :: npvars
   integer(ik4), dimension(maxvars) :: ireq , istat
+  ! PnetCDF and MPI-IO do not reliably support requests above INT_MAX bytes.
+  integer(ik8), parameter :: maxreqbytes = 2147483647_ik8
+  ! Bytes posted by nonblocking puts and not yet completed by a wait_all.
+  integer(ik8) :: pendbytes = 0_ik8
 #endif
 
   integer(ik4), parameter :: idjcross = 1
@@ -1149,6 +1153,7 @@ module mod_savefile
     npvars = ivcc
     ireq(:) = 0
     istat(:) = 0
+    pendbytes = 0_ik8
 #endif
     call saveready(ffout,idate,ncid)
 
@@ -1413,6 +1418,73 @@ module mod_savefile
 #endif
   end subroutine savedefvar
 
+#ifdef PNETCDF
+  ! Size in bytes of the whole variable as defined in the file, and length
+  ! of its last dimension. Every rank gets the same values, so that all of
+  ! them issue the same sequence of collective calls.
+  subroutine savevarsize(ncid,varid,nbyte,nb,nlast)
+    use mpi_f08, only : mpi_offset_kind
+    use pnetcdf
+    implicit none
+    integer(ik4), intent(in) :: ncid, varid, nbyte
+    integer(ik8), intent(out) :: nb, nlast
+    integer(ik4), dimension(maxdims) :: vdimids
+    integer(ik4) :: nd, i
+    integer(kind=mpi_offset_kind) :: dlen
+    ncstatus = nf90mpi_inquire_variable(ncid,varid,ndims=nd,dimids=vdimids)
+    call check_ok(__FILE__,__LINE__,'Cannot inquire savefile variable')
+    nb = nbyte
+    nlast = 1
+    do i = 1, nd
+      ncstatus = nf90mpi_inquire_dimension(ncid,vdimids(i),len=dlen)
+      call check_ok(__FILE__,__LINE__,'Cannot inquire savefile dimension')
+      nb = nb * dlen
+      nlast = dlen
+    end do
+  end subroutine savevarsize
+
+  ! PnetCDF merges all the pending puts into one request at wait_all, and
+  ! the limit applies to the merged request. Complete what is pending
+  ! before a new variable would pass the limit. The sizes are global, so
+  ! every rank calls the collective wait_all at the same point. Slots
+  ! 1:iivar-1 hold the requests posted before the variable iivar.
+  subroutine savequeue(ncid,varid,iivar,nbyte)
+    use pnetcdf
+    implicit none
+    integer(ik4), intent(in) :: ncid, varid, iivar, nbyte
+    integer(ik8) :: nb, nlast
+    call savevarsize(ncid,varid,nbyte,nb,nlast)
+    if ( pendbytes > 0_ik8 .and. pendbytes + nb > maxreqbytes ) then
+      ncstatus = nf90mpi_wait_all(ncid,iivar-1,ireq,istat)
+      call check_ok(__FILE__,__LINE__,'Error wait nonblock for savefile')
+      ireq(1:iivar-1) = nf90_req_null
+      pendbytes = 0_ik8
+    end if
+    pendbytes = pendbytes + nb
+  end subroutine savequeue
+
+  ! Part of the levels l:l+nslab-1 of the last dimension that this rank
+  ! owns. The last dimension may be decomposed: a rank without levels in
+  ! this range takes part in the collective call with a zero count.
+  subroutine saveslab(l,nslab,istart,icount,sstart,scount)
+    use mpi_f08, only : mpi_offset_kind
+    implicit none
+    integer(ik8), intent(in) :: l, nslab
+    integer(kind=mpi_offset_kind), dimension(:), intent(in) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(:), intent(out) :: sstart, scount
+    integer(ik4) :: n
+    n = size(istart)
+    sstart = istart
+    scount = icount
+    sstart(n) = max(istart(n),l)
+    scount(n) = min(istart(n)+icount(n),l+nslab) - sstart(n)
+    if ( scount(n) <= 0 ) then
+      sstart(n) = istart(n)
+      scount(n) = 0
+    end if
+  end subroutine saveslab
+#endif
+
   subroutine myputvar2dd(ncid,str,var,ivar,iivar)
 #ifdef PNETCDF
     use mpi_f08, only : mpi_offset_kind
@@ -1437,6 +1509,7 @@ module mod_savefile
     icount(1) = ubound(var,1)-istart(1)+1
     icount(2) = ubound(var,2)-istart(2)+1
 #ifdef PNETCDF
+    call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
     ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar),istart,icount)
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var,istart,icount)
@@ -1498,6 +1571,7 @@ module mod_savefile
     integer(ik4), intent(inout) :: iivar
     iivar = iivar + 1
 #ifdef PNETCDF
+    call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
     ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar))
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var)
@@ -1539,6 +1613,8 @@ module mod_savefile
     integer(ik4), intent(inout) :: iivar
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(3) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(3) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
 #else
     integer(ik4), dimension(3) :: istart, icount
 #endif
@@ -1550,8 +1626,25 @@ module mod_savefile
     icount(2) = ubound(var,2)-istart(2)+1
     icount(3) = ubound(var,3)-istart(3)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var, &
-              ireq(iivar),istart,icount)
+    call savevarsize(ncid,ivar(iivar),storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: write it in slabs with blocking puts. The
+      ! null request makes the final wait_all skip this variable.
+      ireq(iivar) = nf90_req_null
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(3)
+        l2 = l1 + scount(3) - 1
+        ncstatus = nf90mpi_put_var_all(ncid,ivar(iivar), &
+                                       var(:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot write var '//trim(str))
+      end do
+    else
+      call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
+      ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar), &
+                                  istart,icount)
+    end if
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var,istart,icount)
 #endif
@@ -1573,6 +1666,8 @@ module mod_savefile
     integer(ik4), intent(inout) :: iivar
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(3) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(3) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
 #else
     integer(ik4), dimension(3) :: istart, icount
 #endif
@@ -1584,8 +1679,25 @@ module mod_savefile
     icount(2) = ubound(var,2)-istart(2)+1
     icount(3) = ubound(var,3)-istart(3)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var, &
-              ireq(iivar),istart,icount)
+    call savevarsize(ncid,ivar(iivar),storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: write it in slabs with blocking puts. The
+      ! null request makes the final wait_all skip this variable.
+      ireq(iivar) = nf90_req_null
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(3)
+        l2 = l1 + scount(3) - 1
+        ncstatus = nf90mpi_put_var_all(ncid,ivar(iivar), &
+                                       var(:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot write var '//trim(str))
+      end do
+    else
+      call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
+      ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar), &
+                                  istart,icount)
+    end if
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var,istart,icount)
 #endif
@@ -1605,6 +1717,9 @@ module mod_savefile
     real(rk4), pointer, contiguous, dimension(:,:,:), intent(inout) :: var
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(3) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(3) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
+    integer(ik4) :: ivar
 #else
     integer(ik4), dimension(3) :: istart, icount
 #endif
@@ -1615,7 +1730,22 @@ module mod_savefile
     icount(2) = ubound(var,2)-istart(2)+1
     icount(3) = ubound(var,3)-istart(3)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_get_var_all(ncid,get_varid(ncid,str),var,istart,icount)
+    ivar = get_varid(ncid,str)
+    call savevarsize(ncid,ivar,storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: read it in slabs.
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(3)
+        l2 = l1 + scount(3) - 1
+        ncstatus = nf90mpi_get_var_all(ncid,ivar, &
+                                       var(:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot read var '//trim(str))
+      end do
+    else
+      ncstatus = nf90mpi_get_var_all(ncid,ivar,var,istart,icount)
+    end if
 #else
     ncstatus = nf90_get_var(ncid,get_varid(ncid,str),var,istart,icount)
 #endif
@@ -1635,6 +1765,9 @@ module mod_savefile
     real(rk8), pointer, contiguous, dimension(:,:,:), intent(inout) :: var
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(3) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(3) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
+    integer(ik4) :: ivar
 #else
     integer(ik4), dimension(3) :: istart, icount
 #endif
@@ -1645,7 +1778,22 @@ module mod_savefile
     icount(2) = ubound(var,2)-istart(2)+1
     icount(3) = ubound(var,3)-istart(3)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_get_var_all(ncid,get_varid(ncid,str),var,istart,icount)
+    ivar = get_varid(ncid,str)
+    call savevarsize(ncid,ivar,storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: read it in slabs.
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(3)
+        l2 = l1 + scount(3) - 1
+        ncstatus = nf90mpi_get_var_all(ncid,ivar, &
+                                       var(:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot read var '//trim(str))
+      end do
+    else
+      ncstatus = nf90mpi_get_var_all(ncid,ivar,var,istart,icount)
+    end if
 #else
     ncstatus = nf90_get_var(ncid,get_varid(ncid,str),var,istart,icount)
 #endif
@@ -1667,6 +1815,8 @@ module mod_savefile
     integer(ik4), intent(inout) :: iivar
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(4) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(4) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
 #else
     integer(ik4), dimension(4) :: istart, icount
 #endif
@@ -1680,7 +1830,25 @@ module mod_savefile
     icount(3) = ubound(var,3)-istart(3)+1
     icount(4) = ubound(var,4)-istart(4)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar),istart,icount)
+    call savevarsize(ncid,ivar(iivar),storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: write it in slabs with blocking puts. The
+      ! null request makes the final wait_all skip this variable.
+      ireq(iivar) = nf90_req_null
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(4)
+        l2 = l1 + scount(4) - 1
+        ncstatus = nf90mpi_put_var_all(ncid,ivar(iivar), &
+                                       var(:,:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot write var '//trim(str))
+      end do
+    else
+      call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
+      ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar), &
+                                  istart,icount)
+    end if
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var,istart,icount)
 #endif
@@ -1702,6 +1870,8 @@ module mod_savefile
     integer(ik4), intent(inout) :: iivar
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(4) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(4) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
 #else
     integer(ik4), dimension(4) :: istart, icount
 #endif
@@ -1715,7 +1885,25 @@ module mod_savefile
     icount(3) = ubound(var,3)-istart(3)+1
     icount(4) = ubound(var,4)-istart(4)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar),istart,icount)
+    call savevarsize(ncid,ivar(iivar),storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: write it in slabs with blocking puts. The
+      ! null request makes the final wait_all skip this variable.
+      ireq(iivar) = nf90_req_null
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(4)
+        l2 = l1 + scount(4) - 1
+        ncstatus = nf90mpi_put_var_all(ncid,ivar(iivar), &
+                                       var(:,:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot write var '//trim(str))
+      end do
+    else
+      call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
+      ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar), &
+                                  istart,icount)
+    end if
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var,istart,icount)
 #endif
@@ -1735,6 +1923,9 @@ module mod_savefile
     real(rk8), pointer, contiguous, dimension(:,:,:,:), intent(inout) :: var
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(4) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(4) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
+    integer(ik4) :: ivar
 #else
     integer(ik4), dimension(4) :: istart, icount
 #endif
@@ -1747,7 +1938,22 @@ module mod_savefile
     icount(3) = ubound(var,3)-istart(3)+1
     icount(4) = ubound(var,4)-istart(4)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_get_var_all(ncid,get_varid(ncid,str),var,istart,icount)
+    ivar = get_varid(ncid,str)
+    call savevarsize(ncid,ivar,storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: read it in slabs.
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(4)
+        l2 = l1 + scount(4) - 1
+        ncstatus = nf90mpi_get_var_all(ncid,ivar, &
+                                       var(:,:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot read var '//trim(str))
+      end do
+    else
+      ncstatus = nf90mpi_get_var_all(ncid,ivar,var,istart,icount)
+    end if
 #else
     ncstatus = nf90_get_var(ncid,get_varid(ncid,str),var,istart,icount)
 #endif
@@ -1767,6 +1973,9 @@ module mod_savefile
     real(rk4), pointer, contiguous, dimension(:,:,:,:), intent(inout) :: var
 #ifdef PNETCDF
     integer(kind=mpi_offset_kind), dimension(4) :: istart, icount
+    integer(kind=mpi_offset_kind), dimension(4) :: sstart, scount
+    integer(ik8) :: nb, nlast, nslab, l, l1, l2
+    integer(ik4) :: ivar
 #else
     integer(ik4), dimension(4) :: istart, icount
 #endif
@@ -1779,7 +1988,22 @@ module mod_savefile
     icount(3) = ubound(var,3)-istart(3)+1
     icount(4) = ubound(var,4)-istart(4)+1
 #ifdef PNETCDF
-    ncstatus = nf90mpi_get_var_all(ncid,get_varid(ncid,str),var,istart,icount)
+    ivar = get_varid(ncid,str)
+    call savevarsize(ncid,ivar,storage_size(var)/8,nb,nlast)
+    if ( nb > maxreqbytes ) then
+      ! Too big for one request: read it in slabs.
+      nslab = max(1_ik8,maxreqbytes/(nb/nlast))
+      do l = 1, nlast, nslab
+        call saveslab(l,nslab,istart,icount,sstart,scount)
+        l1 = sstart(4)
+        l2 = l1 + scount(4) - 1
+        ncstatus = nf90mpi_get_var_all(ncid,ivar, &
+                                       var(:,:,:,l1:l2),sstart,scount)
+        call check_ok(__FILE__,__LINE__,'Cannot read var '//trim(str))
+      end do
+    else
+      ncstatus = nf90mpi_get_var_all(ncid,ivar,var,istart,icount)
+    end if
 #else
     ncstatus = nf90_get_var(ncid,get_varid(ncid,str),var,istart,icount)
 #endif
@@ -1800,6 +2024,7 @@ module mod_savefile
     integer(ik4), intent(inout) :: iivar
     iivar = iivar + 1
 #ifdef PNETCDF
+    call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
     ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar))
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var)
@@ -1850,6 +2075,7 @@ module mod_savefile
     icount(1) = ubound(var,1)-istart(1)+1
     icount(2) = ubound(var,2)-istart(2)+1
 #ifdef PNETCDF
+    call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
     ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar),istart,icount)
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var,istart,icount)
@@ -1911,6 +2137,7 @@ module mod_savefile
     icount(2) = ubound(var,2)-istart(2)+1
     icount(3) = ubound(var,3)-istart(3)+1
 #ifdef PNETCDF
+    call savequeue(ncid,ivar(iivar),iivar,storage_size(var)/8)
     ncstatus = nf90mpi_iput_var(ncid,ivar(iivar),var,ireq(iivar),istart,icount)
 #else
     ncstatus = nf90_put_var(ncid,ivar(iivar),var,istart,icount)
