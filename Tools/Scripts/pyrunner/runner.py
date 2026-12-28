@@ -426,6 +426,7 @@ def icbcrun(c,n,d1,d2,io,jid):
     slurm.add_cmd("module purge")
     slurm.add_cmd("source " + c["RegCM_Env"])
     slurm.add_cmd("export OMP_NUM_THREADS=" + str(c["SLURM"]["ICBCOMP"]))
+    slurm.add_cmd("set -e")
     if not static_done:
         thebin = "terrain" + extension
         slurm.add_cmd(os.path.join(c["RegCM_Path"], thebin) + " " + tempfile)
