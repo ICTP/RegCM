@@ -229,20 +229,36 @@ def output_dates(outnwf,d1,d2):
             d1 = d1.replace(day = 1, hour = 0) + relativedelta(months = 1)
     return dates
 
+def omit(cordex,lists,names,reason):
+    "Remove variables which the model does not write from the CORDEX lists"
+    for key in lists:
+        listed = [x.strip( ) for x in cordex[key].split(",")]
+        found = [x for x in names if x in listed]
+        if found:
+            print("The model writes " + ", ".join(found) + " only with " +
+                  reason + ": removed from " + key + ".")
+            cordex[key] = ",".join(x for x in listed if x not in names)
+
 def check_post(config,namelist,date0,date1,date2):
-    """Remove prc from the CORDEX variables if the model does not write it, and
-    warn if the CORDEX monthly means will not cover whole months"""
+    """Remove the CORDEX variables which the model does not write, and warn if
+    the CORDEX monthly means will not cover whole months"""
+    cordex = config["CORDEX"]
+    srf = ("core_srfvars","tier1_srfvars","tier2_srfvars")
+    atm = ("tier1_atmvars",)
     physics = namelist["physicsparam"]
     schemes = [str(physics.get(x,"emanuel")).strip( ).lower( )
             for x in ("cumulus_land","cumulus_ocean")]
     if any(x in ("none","frictionless","shallow") for x in schemes):
-        for key in ("core_srfvars","tier1_srfvars","tier2_srfvars"):
-            names = config["CORDEX"][key].split(",")
-            keep = [x for x in names if x.strip( ) != "prc"]
-            if len(keep) < len(names):
-                print("The model writes prc only with a convection scheme " +
-                      "over land and ocean: removed from " + key + ".")
-                config["CORDEX"][key] = ",".join(keep)
+        omit(cordex,srf,["prc"],"a convection scheme over land and ocean")
+    outparam = namelist["outparam"]
+    if not outparam.get("ifcordex",False):
+        omit(cordex,atm,["mrsol","tsl"],"ifcordex = .true.")
+        omit(cordex,srf,["cape","cin","li"],"ifcordex = .true.")
+        if outparam.get("ifshf",False):
+            omit(cordex,srf,["prw"],"ifcordex = .true. or ifshf = .false.")
+    if "CLM45" not in extension:
+        omit(cordex,atm,["tsl"],"CLM45")
+        omit(cordex,srf,["hfso"],"CLM45")
     # Each output file replaces the monthly means of the file before if both
     # have days of the same month.
     dates = [ ]
@@ -645,24 +661,14 @@ def postrun(c,n,d1,d2,io,mjid,jid):
     slurm.add_cmd("set -e")
     slurm.add_cmd("{")
     # Produce cordex variables
-    for ff in srffiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["core_srfvars"])
-    for ff in stsfiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["core_stsvars"])
-    for ff in srffiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["tier1_srfvars"])
-    for ff in radfiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["tier1_radvars"])
-    for ff in stsfiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["tier1_stsvars"])
-    for ff in atmfiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["tier1_atmvars"])
-    for ff in srffiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["tier2_srfvars"])
-    for ff in radfiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["tier2_radvars"])
-    for ff in stsfiles:
-        slurm.add_cmd(command + " " + ff + " " + c["CORDEX"]["tier2_stsvars"])
+    for files, key in ((srffiles,"core_srfvars"),(stsfiles,"core_stsvars"),
+            (srffiles,"tier1_srfvars"),(radfiles,"tier1_radvars"),
+            (stsfiles,"tier1_stsvars"),(atmfiles,"tier1_atmvars"),
+            (srffiles,"tier2_srfvars"),(radfiles,"tier2_radvars"),
+            (stsfiles,"tier2_stsvars")):
+        if c["CORDEX"][key]:
+            for ff in files:
+                slurm.add_cmd(command + " " + ff + " " + c["CORDEX"][key])
     slurm.add_cmd("}")
     if not keep_files:
         slurm.add_cmd("rm -f "+(" ".join(str(x) for x in srffiles)))

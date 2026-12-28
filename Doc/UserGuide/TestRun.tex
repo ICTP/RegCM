@@ -335,8 +335,8 @@ libraries used to build the model.
 \verb=CLM45=.
 \item \verb=IO=: how the model writes its output, see below.
 \item \verb=SLURM=: length of a step, account, partitions, nodes, MPI tasks
-on each node and time limit in hours. The step \verb=Step= is a number of
-years, months or days, for example \verb=1y=, \verb=6m= or \verb=10d=. \verb=ModelQOS= is optional and selects
+on each node and time limit in hours. \verb=Step= is a number of years,
+months or days, for example \verb=1y=, \verb=6m= or \verb=10d=. \verb=ModelQOS= is optional and selects
 the Slurm quality of service of the model job. \verb=Extra= is an optional
 list of other \verb=sbatch= options, separated by commas, for all jobs.
 \item \verb=CORDEX=: metadata and variables of the CORDEX files.
@@ -365,24 +365,32 @@ The last job of each step converts the output of the step with
 the option \verb=--keep-files= to keep them, for example for a nested
 simulation.
 
-The lists in the section \verb=CORDEX= select the variables. The job stops if
-the model has not written one of them:
+The lists in the section \verb=CORDEX= select the variables. The model writes
+some variables of the default lists only under these conditions:
 
 \begin{itemize}
-\item \verb=mrsol= and \verb=tsl= need \verb=ifcordex = .true.= in the
-namelist.
-\item The model writes \verb=prc= only if \verb=cumulus_land= and
-\verb=cumulus_ocean= both select a convection scheme other than
-\verb=shallow=. In the other cases the script removes \verb=prc= from the
-lists and prints a message.
+\item \verb=mrsol= and \verb=tsl= in the ATM files, and \verb=cape=,
+\verb=cin= and \verb=li= in the SRF files, need \verb|ifcordex = .true.| in
+the namelist.
+\item \verb=tsl= and \verb=hfso= need a model built with CLM45.
+\item \verb=prw= needs \verb|ifcordex = .true.| or \verb|ifshf = .false.|: with
+SHF output the model writes it in the SHF files, which the script does not
+convert.
+\item \verb=prc= needs a convection scheme other than \verb=shallow= in both
+\verb=cumulus_land= and \verb=cumulus_ocean=.
 \end{itemize}
+
+The script checks these conditions, removes from the lists the variables which
+the model does not write, and prints a message. The job stops if another
+variable in the lists is not in the model output, for example because the
+namelist switches it off.
 
 The conversion replaces the monthly means of a month each time it reads an
 output file with days of that month. If a month is divided between two or more
 files, its monthly means cover only the last file. The script prints a warning
 in this case. To obtain correct monthly means, start the simulation on the
 first day of a month, use steps of whole months or years, and set
-\verb=outnwf = 0.= in the namelist. The hourly and daily files do not have
+\verb|outnwf = 0.| in the namelist. The hourly and daily files do not have
 this limit.
 
 After the last step, assemble the CORDEX files which do not cover a complete
