@@ -229,6 +229,35 @@ def output_dates(outnwf,d1,d2):
             d1 = d1.replace(day = 1, hour = 0) + relativedelta(months = 1)
     return dates
 
+def check_post(config,namelist,date0,date1,date2):
+    """Remove prc from the CORDEX variables if the model does not write it, and
+    warn if the CORDEX monthly means will not cover whole months"""
+    physics = namelist["physicsparam"]
+    schemes = [str(physics.get(x,"emanuel")).strip( ).lower( )
+            for x in ("cumulus_land","cumulus_ocean")]
+    if any(x in ("none","frictionless","shallow") for x in schemes):
+        for key in ("core_srfvars","tier1_srfvars","tier2_srfvars"):
+            names = config["CORDEX"][key].split(",")
+            keep = [x for x in names if x.strip( ) != "prc"]
+            if len(keep) < len(names):
+                print("The model writes prc only with a convection scheme " +
+                      "over land and ocean: removed from " + key + ".")
+                config["CORDEX"][key] = ",".join(keep)
+    # Each output file replaces the monthly means of the file before if both
+    # have days of the same month.
+    dates = [ ]
+    d1 = date1
+    while d1 < date2:
+        d2 = min(parse_step(d1,config["SLURM"]["Step"]),date2)
+        dates += output_dates(namelist["outparam"]["outnwf"],d1,d2)
+        d1 = d2
+    if date0 == date1:
+        dates = dates[1:]
+    if any(not x.endswith("0100") for x in dates):
+        print("Warning. Some months are divided between output files: their " +
+              "CORDEX monthly means cover only the last file. Use steps of " +
+              "whole months from the first day of a month, and outnwf = 0.")
+
 def runner(args):
     "Run the regcm model using a namelist from start_date to end_date"
     import f90nml
@@ -335,6 +364,8 @@ def runner(args):
     temp2 = parse_step(date1, config["SLURM"]["Step"])
     if "outnwf" not in namelist["outparam"]:
         namelist["outparam"]["outnwf"] = outnwf
+    if not (only_preproc or only_model or no_postproc):
+        check_post(config,namelist,date0,date1,date2)
     icbc_jobid = 0
     model_jobid = 0
     post_jobid = 0
