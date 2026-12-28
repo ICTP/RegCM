@@ -112,8 +112,8 @@ AC_ARG_ENABLE(skl,
 )
 
 USE_OPENACC="0"
-# TODO: make this configurable
-PGI_GPU_ARCH="ccnative"
+AC_ARG_VAR([PGI_GPU_ARCH],
+  [GPU target of nvfortran, e.g. cc80 (default: detected with nvidia-smi or ccnative)])
 
 AC_ARG_ENABLE(openacc,
   AS_HELP_STRING([--enable-openacc],
@@ -561,6 +561,21 @@ fi
 
 if test "x$USE_OPENACC" != x0; then
   if test "$fc_vendor" = nvhpc; then
+    # Compute capability of the visible GPUs: 8.0 (A100) is cc80, 12.1 (GB10)
+    # is cc121. If nvidia-smi fails or finds no GPU, the target is ccnative,
+    # unless PGI_GPU_ARCH is given to configure.
+    AC_MSG_CHECKING([for the GPU target])
+    if test -z "$PGI_GPU_ARCH"; then
+      PGI_GPU_ARCH=`nvidia-smi --query-gpu=compute_cap --format=csv,noheader \
+        2>/dev/null | sed -n 's/^\([[0-9]]*\)\.\([[0-9]]\)$/cc\1\2/p' | \
+        sort -u | paste -s -d , -`
+    fi
+    if test -z "$PGI_GPU_ARCH"; then
+      PGI_GPU_ARCH="ccnative"
+      AC_MSG_RESULT([$PGI_GPU_ARCH (no GPU detected)])
+    else
+      AC_MSG_RESULT([$PGI_GPU_ARCH])
+    fi
     case $USE_OPENACC in
       1) ACCFLAGS="-acc=gpu -cuda -gpu=$PGI_GPU_ARCH,lineinfo -Minfo=accel" ;;
       2) ACCFLAGS="-acc=gpu -cuda -gpu=$PGI_GPU_ARCH,autocompare -Minfo=accel"
