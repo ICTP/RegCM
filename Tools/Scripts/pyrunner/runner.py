@@ -4,6 +4,7 @@ import sys
 import os
 import argparse
 import string
+import subprocess
 from datetime import timedelta, datetime
 
 submit=True
@@ -11,6 +12,7 @@ outnwf = 0
 static_done = False
 dynpft = False
 extension = ""
+scripts = os.path.dirname(os.path.realpath(__file__))
 only_model = False
 only_preproc = False
 no_preproc = False
@@ -56,6 +58,131 @@ parser.add_argument("-nosub","--no-submit",
         help = "Do not submit the job. Just creates them :)",
         action = "store_true")
 args = parser.parse_args()
+
+def query(*command):
+    "Output lines of a system command, empty if it is not available"
+    try:
+        out = subprocess.run(command, stdout = subprocess.PIPE,
+                stderr = subprocess.DEVNULL, universal_newlines = True,
+                timeout = 30)
+    except (OSError, subprocess.TimeoutExpired):
+        return [ ]
+    return out.stdout.splitlines( )
+
+def stop(message):
+    print("Error. " + message)
+    sys.exit(1)
+
+def io_mode(config):
+    "I/O mode of the configuration, None if there is no IO section"
+    if not config.get("IO"):
+        return None
+    mode = str(config["IO"].get("Mode","serial")).lower( )
+    if mode not in ("serial","parallel","async"):
+        stop("IO Mode must be serial, parallel or async, not " + mode)
+    return mode
+
+def model_resources(config,mode):
+    """Slurm options of the model job which depend on the partition and on the
+    Slurm configuration. Stops if the partition cannot run the job."""
+    sl = config["SLURM"]
+    partition = sl["ModelPartition"]
+    nodes = int(sl["ModelNodes"])
+    ntasks = int(sl["ModelNtasks"])
+    options = { }
+    if sl.get("ModelQOS"):
+        options["qos"] = sl["ModelQOS"]
+
+    slurm = " ".join(x for x in query("scontrol","show","config")
+            if x.startswith(("SelectType ","TaskPlugin ","TopologyPlugin ")))
+    if "select/cons" in slurm:
+        options["exclusive"] = True
+        options["mem"] = "0"
+    if "task/affinity" in slurm:
+        options["mem_bind"] = "local"
+        options["distribution"] = "block:block"
+    if "topology/tree" in slurm:
+        options["switches"] = "1@00:05:00"
+
+    info = query("sinfo","-h","-p",partition,"-o","%X|%Y|%m|%G")
+    if not info:
+        print("Partition " + partition + " not found: resources not checked.")
+        return options
+    sockets, cores, memory, gres = info[0].split("|",3)
+    cores = int(sockets.strip("+")) * int(cores.strip("+"))
+    memory = int(memory.strip("+")) / 1024
+    gpus = 0
+    for item in gres.split(","):
+        if item.startswith("gpu"):
+            gpus = int(item.split("(")[0].split(":")[-1])
+
+    limit = "".join(query("scontrol","show","partition",partition))
+    limit = limit.partition("MaxNodes=")[2].split(" ")[0]
+    if limit.isdigit( ) and nodes > int(limit) and "qos" not in options:
+        allowed = ",".join(query("sacctmgr","-nP","show","assoc",
+            "user=" + os.getenv("USER",""), "account=" + sl["Account"],
+            "format=qos")).split(",")
+        fits = [ ]
+        for line in query("sacctmgr","-nP","show","qos",
+                          "format=name,mintres,maxtres"):
+            name, low, high = (line + "||").split("|")[:3]
+            low = dict(x.split("=") for x in low.split(",") if x).get("node")
+            high = dict(x.split("=") for x in high.split(",") if x).get("node")
+            if name in allowed and low and int(low) <= nodes \
+                    and nodes <= int(high or nodes):
+                fits.append(name)
+        stop("Partition " + partition + " allows " + limit + " nodes, " +
+             str(nodes) + " requested. Set ModelQOS in the SLURM section." +
+             (" Possible: " + ", ".join(fits) if fits else ""))
+    threads = int(sl["ModelOMP"])
+    if ntasks * threads > cores:
+        stop(str(ntasks) + " tasks with " + str(threads) +
+             " threads on a node, but " + partition + " has " +
+             str(cores) + " cores.")
+    if gpus:
+        if ntasks > gpus:
+            stop(str(ntasks) + " tasks on a node, but " + partition + " has " +
+                 str(gpus) + " GPUs. Use one task for each GPU.")
+        options["gres"] = "gpu:" + str(gpus)
+    if mode == "async":
+        if not gpus:
+            stop("IO Mode async is for partitions with GPUs. " +
+                 "Use parallel on " + partition + ".")
+        # Cores for the writer thread next to the model.
+        options["cpus_per_task"] = cores // ntasks
+        if ntasks * float(config["IO"].get("AsyncMemoryGB",16)) > memory / 2:
+            stop("The async output queues need more than half of the memory " +
+                 "of a node. Reduce AsyncMemoryGB.")
+    return options
+
+def check_model(config,mode):
+    "Check the model executable and its libraries before any job is created"
+    binary = os.path.join(config["RegCM_Path"],"regcmMPI" + extension)
+    script = ("module purge; source " + config["RegCM_Env"] + "; source " +
+        os.path.join(scripts,"job_setup.sh") + "; CHECK_ON_LOGIN=yes; " +
+        "check_stack " + (mode or "namelist") + " " + binary)
+    try:
+        out = subprocess.run(["bash","-lc",script], timeout = 120,
+                stdout = subprocess.PIPE, stderr = subprocess.STDOUT,
+                universal_newlines = True)
+    except subprocess.TimeoutExpired:
+        print("Software check took too long: left to the model job.")
+        return
+    print("\n".join(x for x in out.stdout.splitlines( )
+        if x.startswith("[job_setup]") or out.returncode))
+    if out.returncode:
+        stop("The model cannot run with this configuration.")
+
+def launch(slurm,command,io,name,d1,d2):
+    """Add the last command, submit the job if requested and keep a copy of the
+    script. Returns the job id, 0 if the job is not submitted."""
+    slurm.set_shell("/bin/bash")
+    slurm.add_cmd(command)
+    job_id = slurm.sbatch(verbose = True) if submit else 0
+    tag = str(job_id) if submit else d1 + "." + d2
+    with open(os.path.join(io,"jobs",name + "." + tag + ".job"),"w") as f:
+        f.write(slurm.script(convert = False))
+    return job_id
 
 def parse_step(t1,step):
     from dateutil.relativedelta import relativedelta
@@ -182,6 +309,15 @@ def runner(args):
     namelist["physicsparam"]["radclimpath"] = os.path.join(
            config["RegCM_Data"],"MERRA2","OPPMONTH")
 
+    mode = io_mode(config)
+    if mode:
+        if mode != "serial":
+            namelist["outparam"]["do_parallel_netcdf_in"] = True
+        namelist["outparam"]["do_parallel_netcdf_out"] = (mode == "parallel")
+    if not (only_preproc or only_postproc):
+        config["ModelOptions"] = model_resources(config,mode)
+        check_model(config,mode)
+
     os.makedirs(icbcpath, exist_ok = True)
     os.makedirs(outpath, exist_ok = True)
     os.makedirs(os.path.join(iodir,"namelists"), exist_ok = True)
@@ -295,15 +431,9 @@ def icbcrun(c,n,d1,d2,io,jid):
     thebin = "sst" + extension
     slurm.add_cmd(os.path.join(c["RegCM_Path"], thebin) + " " + tempfile)
     thebin = "icbc" + extension
-    if submit:
-        job_id = slurm.sbatch(os.path.join(c["RegCM_Path"], thebin) +
-                    " " + tempfile, verbose = True, shell = "/bin/bash")
-    else:
-        job_id = 0
     static_done = True
-    with open(os.path.join(io,"jobs","ICBC." + str(job_id) + ".job"),"w") as f:
-        f.write(str(slurm))
-    return job_id
+    return launch(slurm,os.path.join(c["RegCM_Path"], thebin) + " " + tempfile,
+            io,"ICBC",d1,d2)
 
 def regcmrun(c,n,d1,d2,io,jid,mjid):
     import string
@@ -357,6 +487,7 @@ def regcmrun(c,n,d1,d2,io,jid,mjid):
                 account = account, ntasks_per_node = ntasks_per_node,
                 time = time, mail_type = mail_type, mail_user = mail_user,
                 output = output, error = error, nodes = nodes)
+    slurm.add_arguments(**c["ModelOptions"])
     if "Extra" in c["SLURM"]:
         for item in c["SLURM"]["Extra"].split(','):
             slurm.add_cmd("#SBATCH "+item)
@@ -364,15 +495,32 @@ def regcmrun(c,n,d1,d2,io,jid,mjid):
     slurm.add_cmd("source " + c["RegCM_Env"])
     slurm.add_cmd("export OMP_NUM_THREADS=" + str(c["SLURM"]["ModelOMP"]))
     modelbin = ("regcm" + "MPI" + extension)
-    if submit:
-        job_id = slurm.sbatch("mpirun " + 
-                os.path.join(c["RegCM_Path"], modelbin) +
-                " " + tempfile, verbose = True, shell = "/bin/bash")
-    else:
-        job_id = 0
-    with open(os.path.join(io,"jobs","MODEL." + str(job_id) + ".job"),"w") as f:
-        f.write(str(slurm))
-    return job_id
+    binary = os.path.join(c["RegCM_Path"], modelbin)
+    mode = io_mode(c)
+    outdir = n["outparam"]["dirout"]
+    slurm.add_cmd("source " + os.path.join(scripts,"job_setup.sh"))
+    slurm.add_cmd("check_node")
+    slurm.add_cmd("check_network")
+    slurm.add_cmd("check_stack " + (mode or "namelist") + " " + binary +
+            " || exit 1")
+    if mode == "parallel":
+        for key, name in (("StripeSize","STRIPE_SIZE"),
+                ("StripePool","STRIPE_POOL"),("Aggregators","AGGREGATORS")):
+            if c["IO"].get(key):
+                slurm.add_cmd(name + "=" + str(c["IO"][key]))
+        slurm.add_cmd("check_filesystem " + outdir + " || exit 1")
+        slurm.add_cmd("stripe_dir " + outdir)
+        slurm.add_cmd("set_io_hints " + os.path.join(io,"jobs"))
+    elif mode == "async":
+        slurm.add_cmd("export RCM_ASYNC_OUTPUT_GB=" +
+                str(c["IO"].get("AsyncMemoryGB",16)))
+    slurm.add_cmd("set_binding")
+    slurm.add_cmd('mpirun "${MPIRUN_ARGS[@]}" $RANK_WRAPPER ' + binary + " " +
+            tempfile)
+    slurm.add_cmd("status=$?")
+    if mode == "parallel":
+        slurm.add_cmd("report_layout " + outdir)
+    return launch(slurm,"exit $status",io,"MODEL",d1,d2)
 
 def postrun(c,n,d1,d2,io,mjid,jid):
     import string
@@ -495,13 +643,7 @@ def postrun(c,n,d1,d2,io,mjid,jid):
         slurm.add_cmd("rm -f "+(" ".join(str(x) for x in atmfiles)))
         slurm.add_cmd("rm -f "+(" ".join(str(x) for x in radfiles)))
         slurm.add_cmd("rm -f "+(" ".join(str(x) for x in stsfiles)))
-    if submit:
-        job_id = slurm.sbatch("echo Done.", verbose = True, shell = "/bin/bash")
-    else:
-        job_id = 0
-    with open(os.path.join(io,"jobs","POST." + str(job_id) + ".job"),"w") as f:
-        f.write(str(slurm))
-    return job_id
+    return launch(slurm,"echo Done.",io,"POST",d1,d2)
 
 if __name__ == "__main__":
     runner(args)

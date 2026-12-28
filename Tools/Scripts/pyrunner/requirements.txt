@@ -1,0 +1,4 @@
+f90nml
+PyYAML
+python-dateutil
+simple_slurm
