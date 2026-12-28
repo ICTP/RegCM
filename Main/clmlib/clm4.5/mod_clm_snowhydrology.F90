@@ -557,7 +557,6 @@ module mod_clm_snowhydrology
     use mod_clm_type, only : clm3
     use mod_clm_varcon     , only : denice, denh2o, tfrz
     use mod_clm_varcon     , only : rpi, istsoil, istcrop
-    use mod_clm_varctl     , only : subgridflag
     implicit none
     integer(ik4), intent(in) :: lbc, ubc  ! column bounds
     ! number of column snow points in column filter
@@ -684,9 +683,8 @@ module mod_clm_snowhydrology
             ! Compaction occurring during melt
 
             if (imelt(c,j) == 1) then
-              if ( subgridflag==1 .and. &
-                 (ltype(clandunit(c)) == istsoil .or. &
-                  ltype(clandunit(c)) == istcrop)) then
+              if ( ltype(clandunit(c)) == istsoil .or. &
+                   ltype(clandunit(c)) == istcrop ) then
                 ! first term is delta mass over mass
                 ddz3 = max(0._rk8,min(1._rk8,(swe_old(c,j) - wx)/wx))
 

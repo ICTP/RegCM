@@ -979,6 +979,9 @@
                         ! beta factor; 1 => dry surface layer
                         ! resistance (Swenson and Lawrence 2014, as
                         ! CLM5); history field SOILRESIS
+ snow_tk_method = 1,    ! Snow thermal conductivity: 0 => Jordan 1991
+                        ! (CLM4.5); 1 => Sturm et al. 1997 (as CTSM
+                        ! Sturm1997)
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,
@@ -999,6 +1002,10 @@
                                 ! 0 or no BF_STORAGE: baseflow_decay
  baseflow_decay_min = 0.05,     ! bounds of that decay length (m)
  baseflow_decay_max = 2.0,
+ frost_expel_down = .true.,     ! liquid above the free pore space of a
+                                ! partly frozen layer goes first to the
+                                ! layers below, then up; .false.: only up
+                                ! (CLM4.5)
  /
  &clm_hydrology1_inparm
  oldfflag = 0,

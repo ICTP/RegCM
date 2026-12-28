@@ -49,6 +49,12 @@ module mod_clm_soilhydrology
   ! snowmelt infiltrate into partly frozen soil.
   real(rk8), public :: e_ice = 6.0_rk8
 
+  ! Liquid above the effective porosity of a partly frozen layer:
+  ! .false. moved up (bucket, CLM4.5/CTSM); .true. first expelled down
+  ! into the layers below where there is room (ahead of the freezing
+  ! front), the rest moved up as before.
+  logical, public :: frost_expel_down = .true.
+
   ! Cold start from a surface dataset with RECH_INI: the initial water
   ! table is the equilibrium of the baseflow with baseflow_fraction times
   ! the climatological recharge (P-E, which is close to the total runoff).
@@ -89,7 +95,7 @@ module mod_clm_soilhydrology
     namelist / clm_soilhydrology_inparm / h2osfcflag, origflag, e_ice, &
       baseflow_fraction, soil_init_equilibrium, baseflow_scale, &
       baseflow_decay, fsat_decay, baseflow_storage_scale, &
-      baseflow_decay_min, baseflow_decay_max
+      baseflow_decay_min, baseflow_decay_max, frost_expel_down
 
     ! ----------------------------------------------------------------------
     ! Read namelist from standard input.
@@ -114,6 +120,7 @@ module mod_clm_soilhydrology
     call bcast(h2osfcflag)
     call bcast(origflag)
     call bcast(e_ice)
+    call bcast(frost_expel_down)
     call bcast(baseflow_fraction)
     call bcast(soil_init_equilibrium)
     call bcast(baseflow_scale)
@@ -147,6 +154,8 @@ module mod_clm_soilhydrology
     end if
     if ( myid == iocpu ) then
       write(stdout,*) 'CLM4.5 soil ice impedance factor e_ice = ', e_ice
+      write(stdout,*) 'CLM4.5 frost excess expelled down = ', &
+        frost_expel_down
       write(stdout,*) 'CLM4.5 baseflow scale, decay depth (m) = ', &
         baseflow_scale, baseflow_decay
       if ( baseflow_storage_scale > 0.0_rk8 ) then
@@ -1977,6 +1986,23 @@ module mod_clm_soilhydrology
     ! excessive water above saturation added to the above unsaturated
     ! layer like a bucket if column fully saturated, excess water goes
     ! to runoff
+
+    if ( frost_expel_down ) then
+      do concurrent ( fc = 1:num_hydrologyc )
+        c = filter_hydrologyc(fc)
+        !$acc loop seq
+        do j = 1, nlevsoi-1
+          if ( h2osoi_ice(c,j) > 0.0_rk8 ) then
+            xsi(c) = max(h2osoi_liq(c,j) - &
+                         eff_porosity(c,j)*dzmm(c,j),0.0_rk8)
+            xsi(c) = min(xsi(c),max(0.0_rk8, &
+                     eff_porosity(c,j+1)*dzmm(c,j+1)-h2osoi_liq(c,j+1)))
+            h2osoi_liq(c,j)   = h2osoi_liq(c,j) - xsi(c)
+            h2osoi_liq(c,j+1) = h2osoi_liq(c,j+1) + xsi(c)
+          end if
+        end do
+      end do
+    end if
 
     do concurrent ( fc = 1:num_hydrologyc )
       c = filter_hydrologyc(fc)

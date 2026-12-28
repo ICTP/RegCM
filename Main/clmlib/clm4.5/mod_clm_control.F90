@@ -30,7 +30,7 @@ module mod_clm_control
           fpftcon, nrevsn,  create_crop_landunit,             &
           allocate_all_vegpfts, co2_type, wrtdia, co2_ppmv,   &
           pertlim, username, fsnowaging, fsnowoptics,         &
-          subgridflag, use_c13, use_c14, irrigate,            &
+          use_c13, use_c14, irrigate,                         &
           spinup_state, override_bgc_restart_mismatch_dump,   &
           source, ialblawr, ialbictp, tcrit, q10_maintenance, &
           luse_cru
@@ -40,6 +40,7 @@ module mod_clm_control
   use mod_clm_varcon, only : secspday
   use mod_clm_canopyfluxes, only : perchroot, perchroot_alt
   use mod_clm_biogeophysics1, only : soil_resis_method
+  use mod_clm_soiltemperature, only : snow_tk_method
 #if (defined LCH4) && (defined CN)
   use mod_clm_varctl, only : anoxia
 #ifndef CENTURY_DECOMP
@@ -177,6 +178,8 @@ module mod_clm_control
     namelist /clm_inparm / perchroot, perchroot_alt
 
     namelist /clm_inparm / soil_resis_method
+
+    namelist /clm_inparm / snow_tk_method
 #ifdef LCH4
     namelist /clm_inparm / anoxia, anoxia_wtsat
 #endif
@@ -189,7 +192,7 @@ module mod_clm_control
     namelist /clm_inparm/  &
          wrtdia, pertlim, &
          create_crop_landunit, co2_ppmv, &
-         albice, more_vertlayers, subgridflag, irrigate
+         albice, more_vertlayers, irrigate
 
     ! Urban options
 
@@ -464,6 +467,7 @@ module mod_clm_control
     call bcast(perchroot)
     call bcast(perchroot_alt)
     call bcast(soil_resis_method)
+    call bcast(snow_tk_method)
 #ifdef LCH4
     call bcast(anoxia)
     call bcast(anoxia_wtsat)
@@ -477,7 +481,6 @@ module mod_clm_control
 
     call bcast(urban_hac,len(urban_hac))
     call bcast(urban_traffic)
-    call bcast(subgridflag)
     call bcast(wrtdia)
     call bcast(co2_ppmv)
     call bcast(albice)
@@ -716,6 +719,8 @@ module mod_clm_control
                    &time-integrated active layer only) = ',perchroot
     write(stdout,*) '   soil evaporation resistance method &
                    &(0 Lee-Pielke beta, 1 SL14) = ',soil_resis_method
+    write(stdout,*) '   snow thermal conductivity &
+                   &(0 Jordan 1991, 1 Sturm 1997) = ',snow_tk_method
 #ifdef LCH4
     write(stdout,*) &
       ' anoxia (applied to soil decomposition)             = ',anoxia

@@ -91,21 +91,33 @@ The model runs on GPUs with nvfortran (`--enable-openacc` and
 `--enable-openacc-stdpar`). Code in time-stepping routines must run on
 the device.
 
-- Write parallel loops as `do concurrent`, with no `#ifdef` guard when that form
-  works in every build. Mark the sequential loops inside them with
-  `!$acc loop seq`.
-- Use `#ifdef STDPAR` when `do concurrent` works on the GPU but needs a
-  clause, such as `local(...)` or `reduce(...)`, that other builds must
-  not see. `--enable-openacc-stdpar` defines `STDPAR`.
-- Use `#ifdef STDPAR_FIXED` when `do concurrent` crashes, gives wrong
-  results or is slow with the current nvfortran. No build defines
-  `STDPAR_FIXED`: every build uses the `#else` branch, written as
-  `!$acc parallel loop`. Change to `STDPAR` only after a successful
-  GPU test of the `do concurrent` form: error-free build, run did not crash,
-  and runtime was faster than previous version, supported by `perf` flamegraph
-  or `nsys` profiles.
-- List the per-iteration scalars in `local(...)` in the first branch
-  and in `private(...)` in an OpenACC `#else` branch:
+The goal is standard parallelism: every parallel loop is a
+`do concurrent`. `!$acc parallel loop` remains only in the `#else`
+branch of `#ifdef STDPAR_FIXED` blocks, until each one is moved.
+
+- Write parallel loops as `do concurrent`, with no `#ifdef` guard.
+  Mark the sequential loops inside them with `!$acc loop seq`. Do not
+  write new `!$acc parallel loop` code.
+- When a loop needs `local(...)` or `reduce(...)`, put the clause under
+  `#ifdef STDPAR` (defined by `--enable-openacc-stdpar`) and the same
+  `do concurrent` without the clause in the `#else` branch:
+
+```fortran
+#ifdef STDPAR
+    do concurrent ( j = jci1:jci2, i = ici1:ici2 ) local(qi,qf)
+#else
+    do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+#endif
+```
+
+  Keep this guard until gfortran, ifx and nvfortran have each supported
+  the clause for at least two releases. Then remove the guard and keep
+  the clause for every build.
+- `#ifdef STDPAR_FIXED` marks loops whose `do concurrent` form crashes,
+  does not compile, or gives wrong results with the current nvfortran.
+  No build defines `STDPAR_FIXED`: every build uses the `#else` branch,
+  written as `!$acc parallel loop`, with the per-iteration scalars in
+  `private(...)` (in `local(...)` in the first branch):
 
 ```fortran
 #ifdef STDPAR_FIXED
@@ -122,6 +134,13 @@ the device.
     end do
 ```
 
+- Move a `STDPAR_FIXED` loop only after a GPU test of its
+  `do concurrent` form: it builds without errors, the run completes,
+  and the results pass the GPU check in the last item of this section.
+  To move it, delete the `#ifdef STDPAR_FIXED`, `#else`, `#endif`
+  lines and the `!$acc` branch, and keep the `do concurrent` (with the
+  `#ifdef STDPAR` form above if it needs a clause). Without a GPU to
+  test on, leave `STDPAR_FIXED` loops unchanged.
 - A procedure called inside a device loop is `pure` and has
   `!$acc routine seq` after its first line.
 - Avoid array syntax on array sections inside device loops: it creates

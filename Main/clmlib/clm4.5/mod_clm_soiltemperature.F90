@@ -33,6 +33,10 @@ module mod_clm_soiltemperature
   ! Calculation of the phase change within snow and soil layers
   private :: PhaseChange_beta
 
+  ! Snow thermal conductivity: 0 => Jordan (1991), 1 => Sturm et al.
+  ! (1997), the CTSM option Sturm1997
+  integer(ik4), public :: snow_tk_method = 1
+
   contains
   !
   ! Snow and soil temperatures including phase change
@@ -1139,7 +1143,17 @@ module mod_clm_soiltemperature
       ! Only examine levels from snl(c)+1 -> 0 where snl(c) < 1
       if (snl(c)+1 < 1 .AND. (j >= snl(c)+1) .AND. (j <= 0)) then
         bw = (h2osoi_ice(c,j)+h2osoi_liq(c,j))/(frac_sno(c)*dz(c,j))
-        thk(c,j) = tkair + (7.75e-5_rk8 *bw + 1.105e-6_rk8*bw*bw)*(tkice-tkair)
+        if ( snow_tk_method == 1 ) then
+          if ( bw <= 156.0_rk8 ) then
+            thk(c,j) = 0.023_rk8 + 0.234_rk8*(bw/1000.0_rk8)
+          else
+            thk(c,j) = 0.138_rk8 - 1.01_rk8*(bw/1000.0_rk8) + &
+                       3.233_rk8*(bw/1000.0_rk8)**2
+          end if
+        else
+          thk(c,j) = tkair + (7.75e-5_rk8*bw + &
+                     1.105e-6_rk8*bw*bw)*(tkice-tkair)
+        end if
       end if
     end do
 

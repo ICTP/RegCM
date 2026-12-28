@@ -110,8 +110,6 @@ module mod_clm_varctl
   ! MODIS MCD43D climatology (same broadband albedo as the default).
   ! ialblawr = 1 takes precedence.
   integer(ik4), public :: ialbictp = 1
-  !use subgrid fluxes
-  integer(ik4), public :: subgridflag = 1
   ! true => write global average diagnostics to std out
   logical, public :: wrtdia = .false.
   ! atmospheric CO2 molar ratio (by volume) (umol/mol)
