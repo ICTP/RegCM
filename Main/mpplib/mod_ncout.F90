@@ -778,7 +778,7 @@ module mod_ncout
   subroutine init_output_streams(lparallel)
     implicit none
     logical, intent(in) :: lparallel
-    integer(ik4) :: nstream, i, itr, vcount, kkz, n4dd
+    integer(ik4) :: nstream, i, itr, vcount, kkz, n4dd, nshift
     type(varspan) :: vsize
     logical, dimension(natm2dvars) :: enable_atm2d_vars
     logical, dimension(natm3dvars) :: enable_atm3d_vars
@@ -3465,6 +3465,10 @@ module mod_ncout
         ! CROSS grid, i.e. for processor 0 this is (2,2) => (1,1) so we must
         ! subtract 1 line/column to rebase on pixel (2,2) of the internal model
         ! cross points grid to point (1,1).
+        ! The subgrid has nsg lines/columns in each grid cell, and vsize is
+        ! already in subgrid points for the SUB stream.
+        nshift = 1
+        if ( nstream == sub_stream ) nshift = nsg
         if ( ma%bandflag ) then
           outstream(nstream)%opar%global_jstart = vsize%j1
           outstream(nstream)%opar%global_jend   = vsize%j2
@@ -3472,24 +3476,14 @@ module mod_ncout
             outstream(nstream)%opar%global_istart = vsize%i1
             outstream(nstream)%opar%global_iend   = vsize%i2
           else
-            outstream(nstream)%opar%global_istart = vsize%i1 - 1
-            outstream(nstream)%opar%global_iend   = vsize%i2 - 1
+            outstream(nstream)%opar%global_istart = vsize%i1 - nshift
+            outstream(nstream)%opar%global_iend   = vsize%i2 - nshift
           end if
         else
-          outstream(nstream)%opar%global_jstart = vsize%j1 - 1
-          outstream(nstream)%opar%global_jend   = vsize%j2 - 1
-          outstream(nstream)%opar%global_istart = vsize%i1 - 1
-          outstream(nstream)%opar%global_iend   = vsize%i2 - 1
-        end if
-        if ( nstream == sub_stream ) then
-          outstream(nstream)%opar%global_jstart = &
-            (outstream(nstream)%opar%global_jstart-1)*nsg+1
-          outstream(nstream)%opar%global_jend =   &
-            outstream(nstream)%opar%global_jend*nsg
-          outstream(nstream)%opar%global_istart = &
-            (outstream(nstream)%opar%global_istart-1)*nsg+1
-          outstream(nstream)%opar%global_iend =   &
-            outstream(nstream)%opar%global_iend*nsg
+          outstream(nstream)%opar%global_jstart = vsize%j1 - nshift
+          outstream(nstream)%opar%global_jend   = vsize%j2 - nshift
+          outstream(nstream)%opar%global_istart = vsize%i1 - nshift
+          outstream(nstream)%opar%global_iend   = vsize%i2 - nshift
         end if
       end if
 
@@ -4262,8 +4256,9 @@ module mod_ncout
         ! Define them in this file and attach 'bounds' attributes to xlon/xlat.
         ! lgridded is forced .false. so buffer sizing uses the full (4,jx,iy)
         ! shape, not the per-rank tile.
+        ! The data are on rank 0 only, but every rank must define the variables.
         if ( outstream(i)%l_sub ) then
-          if ( l_sub_bnds_setup .and. associated(sub_xlon_bnds_out) ) then
+          if ( l_sub_bnds_setup ) then
             v3d_sub_xlon_bnds%rval => sub_xlon_bnds_out
             v3d_sub_xlat_bnds%rval => sub_xlat_bnds_out
             call outstream_addvar(outstream(i)%ncout(j),v3d_sub_xlon_bnds)
@@ -4274,7 +4269,7 @@ module mod_ncout
               v2dvar_sub(sub_xlat),ncattribute_string('bounds','xlat_bnds'))
           end if
         else
-          if ( l_bnds_setup .and. associated(xlon_bnds_out) ) then
+          if ( l_bnds_setup ) then
             v3d_xlon_bnds%rval => xlon_bnds_out
             v3d_xlat_bnds%rval => xlat_bnds_out
             call outstream_addvar(outstream(i)%ncout(j),v3d_xlon_bnds)
@@ -4298,14 +4293,14 @@ module mod_ncout
         call outstream_enable(outstream(i)%ncout(j),hsigma)
 
         if ( outstream(i)%l_sub ) then
-          if ( l_sub_bnds_setup .and. associated(sub_xlon_bnds_out) ) then
+          if ( l_sub_bnds_setup ) then
             call outstream_writevar_rank0(outstream(i)%ncout(j), &
               v3d_sub_xlon_bnds, myid)
             call outstream_writevar_rank0(outstream(i)%ncout(j), &
               v3d_sub_xlat_bnds, myid)
           end if
         else
-          if ( l_bnds_setup .and. associated(xlon_bnds_out) ) then
+          if ( l_bnds_setup ) then
             call outstream_writevar_rank0(outstream(i)%ncout(j), &
               v3d_xlon_bnds, myid)
             call outstream_writevar_rank0(outstream(i)%ncout(j), &
