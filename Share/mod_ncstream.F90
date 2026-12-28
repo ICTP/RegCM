@@ -3776,13 +3776,13 @@ module mod_ncstream
     !
     ! Used for CF cell-bound coordinate variables (e.g. xlat_bnds, xlon_bnds)
     ! whose full-domain data lives in model main only on rank 0.
-    ! In serial or non-parallel mode this is identical to a regular
-    ! outstream_writevar call.  In parallel mode it switches to independent
-    ! I/O (PnetCDF: nf90mpi_begin/end_indep_data;
-    ! NetCDF4-parallel: nf90_var_par_access nf90_independent) so that only rank
-    ! 0 issues the actual put, writing the complete (nv,jx,iy) array from
-    ! istart=(1,1,1).  All other ranks enter and leave independent mode without
-    ! issuing a put.  Collective mode is restored afterwards.
+    ! It switches to independent I/O (PnetCDF: nf90mpi_begin/end_indep_data,
+    ! also for a file opened by rank 0 alone; NetCDF4-parallel:
+    ! nf90_var_par_access nf90_independent) so that only rank 0 issues the
+    ! actual put, writing the complete (nv,jx,iy) array from istart=(1,1,1).
+    ! In parallel mode all the ranks with the file open must call it: the
+    ! others enter and leave independent mode without issuing a put.
+    ! Collective mode is restored afterwards.
     ! The variable's lgridded flag must be .false. (set by the caller before
     ! outstream_addvar) so that buffer sizing uses the full global dimensions.
     subroutine outstream_writevar_rank0(ncout, var, myrank)
@@ -3809,12 +3809,10 @@ module mod_ncstream
       buffer => ncout%obp%xb
 
 #ifdef PNETCDF
-      if ( stream%l_parallel ) then
-        ncstat = nf90mpi_begin_indep_data(stream%id)
-        if ( ncstat /= nf90_noerr ) &
-          call die('nc_stream','Cannot enter independent I/O mode for '// &
-            trim(var%vname)//' in '//trim(stream%filename), 1)
-      end if
+      ncstat = nf90mpi_begin_indep_data(stream%id)
+      if ( ncstat /= nf90_noerr ) &
+        call die('nc_stream','Cannot enter independent I/O mode for '// &
+          trim(var%vname)//' in '//trim(stream%filename), 1)
 #else
       if ( stream%l_parallel ) then
         call async_netcdf_lock()
@@ -3897,12 +3895,10 @@ module mod_ncstream
 
       ! ---- Restore collective I/O mode on all ranks ----
 #ifdef PNETCDF
-      if ( stream%l_parallel ) then
-        ncstat = nf90mpi_end_indep_data(stream%id)
-        if ( ncstat /= nf90_noerr ) &
-          call die('nc_stream','Cannot restore collective I/O mode after '// &
-            trim(var%vname)//' in '//trim(stream%filename), 1)
-      end if
+      ncstat = nf90mpi_end_indep_data(stream%id)
+      if ( ncstat /= nf90_noerr ) &
+        call die('nc_stream','Cannot restore collective I/O mode after '// &
+          trim(var%vname)//' in '//trim(stream%filename), 1)
 #else
       if ( stream%l_parallel ) then
         call async_netcdf_lock()

@@ -297,12 +297,13 @@
     TK_TYPE, pointer, contiguous, dimension(:,:,:), intent(inout) :: m2
     integer(ik4), intent(in) :: j1, j2, i1, i2
     integer(ik4) :: i, j, ii, jj, n1, n2
+    ! m1 holds only the cells j1:j2,i1:i2 and its indexes start from 1
     do i = i1, i2
       do j = j1, j2
         do n2 = 1, nsg
-          ii = (i-1) * nsg + n2
+          ii = (i-i1) * nsg + n2
           do n1 = 1, nsg
-            jj = (j-1) * nsg + n1
+            jj = (j-j1) * nsg + n1
             m2((n2-1)*nsg+n1,j,i) = m1(jj,ii)
           end do
         end do

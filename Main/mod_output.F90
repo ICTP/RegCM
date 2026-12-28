@@ -21,8 +21,9 @@ module mod_output
     d_zero, dmissval, ep1, ep2, regrav, rovg, rtice, rtwat, rtwat_rtice_r, &
     rwat, secph, smissval, tzero, wlhs, wlhv
   use mod_dynparam, only : atmfrq, clat, clon, debug_level, dirout, domname, &
-    ice1, ice2, ici1, ici2, ide1, ide2, idynamic, ifsave, iproj, iy, jce1, &
-    jce2, jci1, jci2, jde1, jde2, jx, kz, kzm1, kzp1, myid, ndpmax, nnsg, &
+    ice1, ice2, ici1, ici2, ide1, ide2, idynamic, ifsave, iproj, iy, iysg, &
+    jce1, jce2, jci1, jci2, jde1, jde2, jx, jxsg, kz, kzm1, kzp1, myid, &
+    ndpmax, nnsg, &
     nsg, ntr, num_soil_layers, plat, plon, prestr, pthsep, ptop, savfrq, &
     truelath, truelatl
   use mod_runparams, only : alarm_day, alarm_out_atm, alarm_out_che, &
@@ -161,6 +162,8 @@ module mod_output
   real(rkx), dimension(:,:), pointer, contiguous :: temp500
   real(rkx), dimension(:,:,:), pointer, contiguous :: tli, qli, tvli
   type(regcm_projection), save :: pj
+  ! The subgrid has its own projection: nsg points per cell and direction
+  type(regcm_projection), save :: pjsg
 
   contains
 
@@ -191,7 +194,10 @@ module mod_output
       call getmem(z,jci1,jci2,ici1,ici2,1,kz,'output:z')
     end if
     if ( uvrotate ) then
-      call alpharot_compute(pj)
+      call alpharot_compute(pj,dx,jx,iy)
+      if ( nsg > 1 ) then
+        call alpharot_compute(pjsg,dx/real(nsg,rkx),jxsg,iysg)
+      end if
     end if
   end subroutine init_output
 
@@ -204,6 +210,7 @@ module mod_output
     logical :: lstartup
     logical :: lasync_batch
     integer(ik4) :: i, j, k, n, kk, itr
+    integer(ik4) :: jsg1, jsg2, isg1, isg2
     real(rkx) :: srffac, radfac, lakfac, subfac, optfac, stsfac
     real(rkx) :: wmass, rtot, wv, wl, wi
     logical, save :: diag_hf_started = .false.
@@ -1271,6 +1278,11 @@ module mod_output
     if ( sub_stream > 0 ) then
       if ( ldosub ) then
         subfac = d_one / rnsrf_for_subfrq
+        ! The SUB arrays are on the subgrid points, not on the grid cells
+        jsg1 = lbound(sub_ps_out,1)
+        jsg2 = ubound(sub_ps_out,1)
+        isg1 = lbound(sub_ps_out,2)
+        isg2 = ubound(sub_ps_out,2)
         !$acc kernels
         sub_ps_out(:,:) = sub_ps_out(:,:)*subfac
         !$acc end kernels
@@ -1281,7 +1293,7 @@ module mod_output
           !$acc end kernels
         end if
         if ( associated(sub_scv_out) ) then
-          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+          do concurrent ( j = jsg1:jsg2, i = isg1:isg2 )
             if ( sub_scv_out(j,i) < dmissval ) then
               sub_scv_out(j,i) = sub_scv_out(j,i)*subfac
             end if
@@ -1293,14 +1305,14 @@ module mod_output
           !$acc end kernels
         end if
         if ( associated(sub_srunoff_out) ) then
-          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+          do concurrent ( j = jsg1:jsg2, i = isg1:isg2 )
             if ( sub_srunoff_out(j,i) < dmissval ) then
               sub_srunoff_out(j,i) = sub_srunoff_out(j,i)*subfac
             end if
           end do
         end if
         if ( associated(sub_trunoff_out) ) then
-          do concurrent ( j = jci1:jci2, i = ici1:ici2 )
+          do concurrent ( j = jsg1:jsg2, i = isg1:isg2 )
             if ( sub_trunoff_out(j,i) < dmissval ) then
               sub_trunoff_out(j,i) = sub_trunoff_out(j,i)*subfac
             end if
@@ -1309,7 +1321,7 @@ module mod_output
 
         if ( associated(sub_u10m_out) .and. associated(sub_v10m_out) ) then
           if ( uvrotate ) then
-            call uvrot(pj,sub_u10m_out,sub_v10m_out)
+            call uvrot(pjsg,sub_u10m_out,sub_v10m_out)
           end if
         end if
         call write_record_output_stream(sub_stream,alarm_out_sub%idate)
@@ -1317,6 +1329,7 @@ module mod_output
           write(stdout,*) 'SUB variables written at ', rcmtimer%str( )
 
         !$acc kernels
+        sub_ps_out(:,:) = d_zero
         if ( associated(sub_evp_out) ) sub_evp_out(:,:) = d_zero
         if ( associated(sub_scv_out) ) sub_scv_out(:,:) = d_zero
         if ( associated(sub_sena_out) ) sub_sena_out(:,:) = d_zero
@@ -2329,9 +2342,13 @@ module mod_output
     call pj%wind_antirotate(u,v)
   end subroutine uvrot3d
 
-  subroutine alpharot_compute(pj)
+  ! Rotation coefficients of a grid of nlon x nlat points spaced ds,
+  ! centred as the model grid: the model grid or its subgrid
+  subroutine alpharot_compute(pj,ds,nlon,nlat)
     implicit none
     type(regcm_projection), intent(inout) :: pj
+    real(rkx), intent(in) :: ds
+    integer(ik4), intent(in) :: nlon, nlat
     type(anyprojparams) :: pjpara
     if ( debug_level > 3 ) then
       if ( myid == italk ) then
@@ -2339,15 +2356,15 @@ module mod_output
       end if
     end if
     pjpara%pcode = iproj
-    pjpara%ds = dx
+    pjpara%ds = ds
     pjpara%clat = clat
     pjpara%clon = clon
     pjpara%plat = plat
     pjpara%plon = plon
     pjpara%trlat1 = truelatl
     pjpara%trlat2 = truelath
-    pjpara%nlon = jx
-    pjpara%nlat = iy
+    pjpara%nlon = nlon
+    pjpara%nlat = nlat
     pjpara%rotparam = .true.
     pjpara%staggerx = .false.
     pjpara%staggery = .false.
