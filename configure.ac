@@ -114,6 +114,8 @@ AC_ARG_ENABLE(skl,
 USE_OPENACC="0"
 AC_ARG_VAR([PGI_GPU_ARCH],
   [GPU target of nvfortran, e.g. cc80 (default: detected with nvidia-smi or ccnative)])
+AC_ARG_VAR([PGI_GPU_MEM],
+  [memory mode of --enable-openacc-stdpar, managed or unified (default: detected with nvaccelinfo or managed)])
 
 AC_ARG_ENABLE(openacc,
   AS_HELP_STRING([--enable-openacc],
@@ -576,6 +578,21 @@ if test "x$USE_OPENACC" != x0; then
     else
       AC_MSG_RESULT([$PGI_GPU_ARCH])
     fi
+    # Unified memory depends on the GPU, the driver and the kernel. nvaccelinfo
+    # reports No if it is not supported, or for example ATS (GB10) if it is.
+    # Use managed memory if one GPU does not support it or no GPU is found,
+    # unless PGI_GPU_MEM is given to configure.
+    if test "x$USE_OPENACC" = x4; then
+      AC_MSG_CHECKING([for the GPU memory mode])
+      if test -z "$PGI_GPU_MEM"; then
+        gpumem=`nvaccelinfo 2>/dev/null | sed -n 's/^Unified Memory: *//p'`
+        case "$gpumem" in
+          ""|*No*) PGI_GPU_MEM="managed" ;;
+          *) PGI_GPU_MEM="unified" ;;
+        esac
+      fi
+      AC_MSG_RESULT([$PGI_GPU_MEM])
+    fi
     case $USE_OPENACC in
       1) ACCFLAGS="-acc=gpu -cuda -gpu=$PGI_GPU_ARCH,lineinfo -Minfo=accel" ;;
       2) ACCFLAGS="-acc=gpu -cuda -gpu=$PGI_GPU_ARCH,autocompare -Minfo=accel"
@@ -584,7 +601,7 @@ if test "x$USE_OPENACC" != x0; then
       3) ACCFLAGS="-acc=gpu -cuda \
                    -gpu=$PGI_GPU_ARCH,lineinfo,mem:managed -Minfo=accel" ;;
       4) ACCFLAGS="-stdpar=gpu -cuda \
-                   -gpu=$PGI_GPU_ARCH,lineinfo,mem:unified -Minfo=accel" ;;
+                   -gpu=$PGI_GPU_ARCH,lineinfo,mem:$PGI_GPU_MEM -Minfo=accel" ;;
     esac
     FCFLAGS="$FCFLAGS $ACCFLAGS"
     NOOPTFC="$NOOPTFC $ACCFLAGS"
