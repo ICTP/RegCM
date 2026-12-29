@@ -4,11 +4,20 @@ Pycordex_Path: /leonardo/home/userexternal/ggiulian/RegCM/Tools/Scripts/pycordex
 RegCM_Env: /leonardo/home/userexternal/ggiulian/modules
 Pycordex_Env: /leonardo/home/userexternal/ggiulian/modules_gfortran
 RegCM_Conf: CLM45
+IO:
+    Mode: serial             # serial, parallel or async, see the User Guide
+    # Optional, for parallel:
+    # StripeSize: 1M
+    # StripePool: ddn_ssd    # default: pool of the output directory
+    # Aggregators: 16        # default: one for each node
+    # Optional, for async:
+    # AsyncMemoryGB: 16      # output waiting to be written
 SLURM:
     Step: 6m
     Account: ICT25_ESP
     ModelPartition: dcgp_usr_prod
     ModelNodes: 8
+    # ModelQOS: dcgp_qos_bprod   # optional, model job only
     ModelNtasks: 108
     ModelOMP: 1
     ICBCPartition: dcgp_usr_prod

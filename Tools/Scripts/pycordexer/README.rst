@@ -85,7 +85,8 @@ Unless the --no-monthly flag is submitted, every daily variable that is also
 in the CORDEX-CMIP6 monthly table is saved as monthly means too. The mean of
 each month is computed from the daily values, and the cell_methods attribute
 is taken from the monthly table. A warning is printed if the RegCM file does
-not cover the whole month.
+not cover the whole month. If a month is divided between RegCM files, its monthly
+means cover only the last file processed.
 
 Archive-size files
 ~~~~~~~~~~~~~~~~~~
