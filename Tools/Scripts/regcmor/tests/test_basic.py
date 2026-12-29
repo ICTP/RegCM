@@ -85,3 +85,18 @@ def test_month_bounds():
     key = 1980 * 12 + 1           # February 1980
     lo, hi = recipes.period_bounds(key, 'mon', 'standard')
     assert hi - lo == 29.0
+
+
+def test_remove_partial_keeps_finished_files(tmp_path):
+    stem = 'zg70_MED-12_ERA5_evaluation_r1i1p1f1_ICTP_RegCM5-0_v2-r1'
+    finished = [f'{stem}_day_19790801-19791231.nc',
+                f'{stem}_6hr_197908010000-197912311800.nc',
+                f'{stem}_mon_197908-197912.nc']
+    partial = [f'{stem}_day_19820101-19821231aB3xYz12345.nc',
+               f'{stem}_day7Qp2Lk4242.nc']
+    for fname in finished + partial:
+        (tmp_path / fname).touch()
+    removed = writer.remove_partial(str(tmp_path), ['zg70'], 'day')
+    assert sorted(removed) == sorted(partial)
+    assert sorted(p.name for p in tmp_path.iterdir()) == sorted(finished)
+    assert writer.remove_partial(str(tmp_path), ['zg70'], '6hr') == []
