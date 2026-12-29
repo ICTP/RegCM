@@ -301,14 +301,14 @@ Note that the $256$ character limit for paths holds in the whole program.
 \item With a subgrid (\verb=nsg= $>1$) the subgrid heights are interpolated
 from the DEM at the subgrid resolution and smoothed, so the peaks and the
 deep valleys of a mountain cell are lost. With
-\verb=lhypsometric = .true.= (the default) the land subgrid points of each
+\verb|lhypsometric = .true.| (the default) the land subgrid points of each
 cell take instead the means of $nsg^2$ equal-area elevation quantiles of the
 30~arc-second DEM pixels in the cell: the highest of them, as many as the
 land points, given in the order of the interpolated heights, so that the
 highest land point gets the highest quantile. Land use, soil and slope keep
 their place; only the heights change, and with them the forcing brought to
 each land point by the surface model. Water points keep their height.
-Set \verb=lhypsometric = .false.= for the interpolated and smoothed heights.
+Set \verb|lhypsometric = .false.| for the interpolated and smoothed heights.
 \end{enumerate}
 
 \subsection{globdatparam namelist}
@@ -922,10 +922,10 @@ conditions and the base state vertical profile curve shape.
 \begin{enumerate}
 \item The upper radiative boundary layer option has a high computational cost.
 \item The MOLOCH core has two choices of vertical levels. With
-\verb=mo_lcap = .true.= (default) the levels end at a fixed height
+\verb|mo_lcap = .true.| (default) the levels end at a fixed height
 \verb=mo_ztop= (a rigid lid, about 10--15 hPa for 30 km), and the RRTM
 radiation can add climatological layers above it (\verb=rrtm_extend=).
-With \verb=mo_lcap = .false.= the model uses the original MOLOCH levels:
+With \verb|mo_lcap = .false.| the model uses the original MOLOCH levels:
 equal steps in a reference pressure, stretched near the ground by a fixed
 factor 0.5, up to zero pressure at the top, so that the whole atmospheric
 column is in the model and \verb=mo_ztop= is not used. The top full level
@@ -1263,12 +1263,12 @@ and shallow updrafts with their mass detrainment. A larger
 0.001 keeps it close to the observed cover, 0.02 overclouds the trades
 several times.
 \item In the Kain-Fritsch scheme the entrainment is \verb=kf_entrate=
-divided by the updraft radius. By default (\verb=kf_radlcl = .true.=)
+divided by the updraft radius. By default (\verb|kf_radlcl = .true.|)
 the radius is the height of the LCL, at least the top of the updraft
 source layer, within \verb=kf_rad_min= and \verb=kf_rad_max=; with
-\verb=kf_radlcl = .false.= it grows between the same limits with the
+\verb|kf_radlcl = .false.| it grows between the same limits with the
 large scale ascent at the LCL (Kain 2004).
-By default (\verb=kf_cldrad = .true.=) the convective cloud passed to the
+By default (\verb|kf_cldrad = .true.|) the convective cloud passed to the
 radiation follows the multiscale Kain-Fritsch scheme of WRF, its
 in-cloud water is \verb=kf_cldwfac= times the condensate of the
 undiluted updraft, and
@@ -1276,7 +1276,7 @@ undiluted updraft, and
 are not used for this scheme. \verb=kf_cldwfac= is not tuned: with 1
 the ice water path of the convective regions is several times the
 MODIS one, smaller values weaken the shortwave cloud effect.
-\item With \verb=lmfcapebl = .true.= (the default) the Tiedtke deep
+\item With \verb|lmfcapebl = .true.| (the default) the Tiedtke deep
 convection closure removes from CAPE the part produced by the boundary layer heating, as in the
 ECMWF IFS \citep{Bechtold_14}. It acts only on convection starting in the
 lowest 50 hPa and is meant to delay the peak of convection over land toward
@@ -1663,7 +1663,7 @@ The steps to prepare the chemistry boundary conditions data are the following:
         \begin{Verbatim}
         $> ./bin/interp_emissions -e $DATA/RCP_EMGLOB_PROCESSED test_001.in
         \end{Verbatim}
-  \item With \verb=ismoke=1=, the biomass burning emissions are read from the
+  \item With \verb|ismoke=1|, the biomass burning emissions are read from the
     file \verb=*_CHEMISS_BB.nc=, with the same variables (e.g.
     \verb=BC_flux=, \verb=OC_flux=, \verb=SO2_flux=), produced from the
     GFAS data in \verb=BIOBURN_EMISSIONS/gfasv1.2= by
@@ -1676,7 +1676,7 @@ The steps to prepare the chemistry boundary conditions data are the following:
     \verb=physicsparam= parameter namelist as above in \ref{physicsparam}
   \item In function of the value of the \verb=chemsimtype= parameter, the
     relevant boundary conditions will be produced on the RegCM domain by
-    running the following (the namelist must set \verb=ichem=1= in
+    running the following (the namelist must set \verb|ichem=1| in
     \verb=physicsparam= and the source in \verb=chemtyp=, e.g.
     \verb=MZCLM= for the climatologies):
         \begin{Verbatim}
@@ -1685,7 +1685,7 @@ The steps to prepare the chemistry boundary conditions data are the following:
         \end{Verbatim}
     That will result in 6 hourly chemical boundary conditions in your input
     directory (\verb=*_CHBC*.nc= and/or \verb=*_AEBC*.nc=).
-    With \verb=chemtyp='CAMSR'= the boundary conditions are taken from the
+    With \verb|chemtyp='CAMSR'| the boundary conditions are taken from the
     CAMS global reanalysis (EAC4), 6 hourly on pressure levels, read from
     \verb=inpglob/CAMS/<year>/<NAME>_<year>_<month>.nc=. The files are
     downloaded from the Copernicus Atmosphere Data Store with
@@ -1878,12 +1878,12 @@ program. See at \ref{clm45data} how to obtain needed datasets.
 documentation.
 \item The bare soil albedo is taken from tables indexed by the 20 soil
 colour classes of the surface dataset. The default
-(\verb=ialbictp = 1= in \verb=clm_inparm=) keeps the CLM 4.5
+(\verb|ialbictp = 1| in \verb=clm_inparm=) keeps the CLM 4.5
 broadband albedo of each class but splits it between the visible and
 near infrared bands with the ratio observed over bare soil in the MODIS
 MCD43D v6.1 black-sky albedo climatology 2013-2022 (Roccetti et al.
-2024). \verb=ialbictp = 0= uses the original CLM 4.5 tables, and
-\verb=ialblawr = 1= the Lawrence and Chase (2007) values, which take
+2024). \verb|ialbictp = 0| uses the original CLM 4.5 tables, and
+\verb|ialblawr = 1| the Lawrence and Chase (2007) values, which take
 precedence over \verb=ialbictp=.
 \item A cold start takes the soil water, the ground temperature and the
 snow water equivalent from \verb=mksrf_soilclim.nc= in the
@@ -1923,17 +1923,17 @@ river gauges. A surface dataset without \verb=BF_STORAGE= keeps the
 constant \verb=baseflow_decay=, with a warning. The initial water table
 of a cold start uses the same decay length.
 \item The thermal conductivity of the snow layers follows Sturm et al.
-(1997), the option \verb=Sturm1997= of CTSM (\verb=snow_tk_method = 1=):
+(1997), the option \verb=Sturm1997= of CTSM (\verb|snow_tk_method = 1|):
 for the density of seasonal snow it is lower than the Jordan (1991)
-formula of CLM 4.5 (\verb=snow_tk_method = 0=), so the snowpack insulates
+formula of CLM 4.5 (\verb|snow_tk_method = 0|), so the snowpack insulates
 the soil more.
 \item When soil water freezes, the ice takes more room than the
 liquid. In a layer that holds ice, the liquid above the free pore space
 (the porosity less the ice volume) is first moved down, into the room
 left in the layer below, as when a freezing front expels
-water ahead of it (\verb=frost_expel_down = .true.=). What does not fit
+water ahead of it (\verb|frost_expel_down = .true.|). What does not fit
 is moved up one layer, and from the top layer to the surface water,
-where it runs off. With \verb=frost_expel_down = .false.= all of it is
+where it runs off. With \verb|frost_expel_down = .false.| all of it is
 moved up, as in CLM 4.5.
 \item With a subgrid (\verb=nsg= $>1$) each subgrid point is a CLM
 gridcell with its own elevation, and the forcing of the atmospheric cell is
@@ -1981,8 +1981,8 @@ humidity, wind and the surface pressure every \verb=ibdyfrq= hours.
 \item The \verb=clmbc= program writes the hourly surface forcing in the
 \verb=SFBC= files: precipitation, net surface shortwave, downward longwave
 and cloud fraction. It reads the ERA5 hourly surface fields, either for the
-actual dates (\verb=dattyp = 'ERA5'=) or the multi-year mean of each hour
-(\verb=dattyp = 'ERAXX'=), from the \verb=ERA5/hourly= or
+actual dates (\verb|dattyp = 'ERA5'|) or the multi-year mean of each hour
+(\verb|dattyp = 'ERAXX'|), from the \verb=ERA5/hourly= or
 \verb=ERA5_MEAN/hourly= directories in \verb=inpglob=. Each record holds the
 fluxes of the hour starting at its time.
 \end{enumerate}
@@ -2016,9 +2016,9 @@ The namelist is the one of a model run, with an added section:
 Things you need to know here:
 
 \begin{enumerate}
-\item Use \verb=kz = 2=. The land model needs only the lowest atmospheric
+\item Use \verb|kz = 2|. The land model needs only the lowest atmospheric
 level, and two levels keep the \verb=ICBC= files small. With
-\verb=idynamic = 3= the lowest level is placed about 40~m above the ground,
+\verb|idynamic = 3| the lowest level is placed about 40~m above the ground,
 as the $\sigma = 0.995$ level of the other cores. The atmospheric model
 does not run with fewer than 3 levels, so these input files are for
 \verb=clmsa= only.
@@ -2279,10 +2279,10 @@ The number of members must be the same in RegCM and in eCLM, and is set in
 With the chemistry active, the eCLM fields replace those of the RegCM land
 model, as with CLM 4.5: the isoprene of \verb=RCM_FLXVOC= (the compound
 named \verb=ISOP=) replaces the inventory isoprene, the methane flux
-\verb=RCM_FLUXCH4= is added to the anthropogenic one, \verb=ichdustemd = 3=
+\verb=RCM_FLUXCH4= is added to the anthropogenic one, \verb|ichdustemd = 3|
 takes the dust flux \verb=RCM_FLXDST= of eCLM, and the RegCM dust scheme
 uses the fraction of ground emitting dust \verb=RCM_WT=. The biogenic
-NO$_x$ emission (\verb=ichbion = 1=) needs \verb=RCM_TSOI= and
+NO$_x$ emission (\verb|ichbion = 1|) needs \verb=RCM_TSOI= and
 \verb=RCM_H2OVOL= with at least three layers.
 
 {\footnotesize
