@@ -254,6 +254,15 @@ for example on the login node of a cluster, give the target explicitly:
 $> ./configure --enable-openacc-stdpar PGI_GPU_ARCH=cc80
 \end{Verbatim}
 
+With \verb=--enable-openacc-stdpar=, \verb=configure= also selects the memory
+mode. It uses unified memory if \verb=nvaccelinfo= reports that the GPU, the
+driver and the kernel support it, as on a GB10, and managed memory otherwise,
+also if it finds no GPU. The variable \verb=PGI_GPU_MEM= sets the mode
+explicitly:
+\begin{Verbatim}
+$> ./configure --enable-openacc-stdpar PGI_GPU_ARCH=cc121 PGI_GPU_MEM=unified
+\end{Verbatim}
+
 \item Async NetCDF option
 \begin{Verbatim}
   --enable-async-netcdf

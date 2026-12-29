@@ -319,13 +319,19 @@ The OpenACC options work only with \code{nvhpc}; otherwise
   \code{--enable-openacc-managed} & \code{-acc=gpu -cuda
     -gpu=\$PGI\_GPU\_ARCH,lineinfo,mem:managed -Minfo=accel} \\
   \code{--enable-openacc-stdpar} & \code{-stdpar=gpu -cuda
-    -gpu=\$PGI\_GPU\_ARCH,lineinfo,mem:unified -Minfo=accel} \\
+    -gpu=\$PGI\_GPU\_ARCH,lineinfo,mem:\$PGI\_GPU\_MEM -Minfo=accel} \\
 \end{longtable}
 
 If \code{PGI\_GPU\_ARCH} is not given to \code{configure}, it is the compute
 capability that \code{nvidia-smi} reports (\code{cc80} for 8.0, a list such
 as \code{cc80,cc90} if the GPUs differ), or \code{ccnative} if
 \code{nvidia-smi} fails or finds no GPU.
+
+If \code{PGI\_GPU\_MEM} is not given to \code{configure}, it is
+\code{unified} if \code{nvaccelinfo} reports support for unified memory on
+all the GPUs (the line \code{Unified Memory} is not \code{No}), and
+\code{managed} otherwise, also if no GPU is found. Only
+\code{--enable-openacc-stdpar} uses it.
 
 \section{Substituted variables}
 
