@@ -982,6 +982,9 @@
  snow_tk_method = 1,    ! Snow thermal conductivity: 0 => Jordan 1991
                         ! (CLM4.5); 1 => Sturm et al. 1997 (as CTSM
                         ! Sturm1997)
+ zetamaxstable = 2.0,   ! Upper limit of z/L (stability parameter at
+                        ! the forcing height) in stable conditions
+                        ! (CTSM zetamaxstable: 2.0 clm4_5, 0.5 clm5_0)
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,

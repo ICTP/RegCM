@@ -10,7 +10,8 @@ module mod_clm_baregroundfluxes
   use mod_clm_varpar, only : nlevgrnd
   use mod_clm_varcon, only : cpair, vkc, grav, denice, denh2o, istsoil
   use mod_clm_varcon, only : istcrop, rgas, yang_c, yang_beta, nu_air
-  use mod_clm_frictionvelocity, only : FrictionVelocity, MoninObukIni
+  use mod_clm_frictionvelocity, only : FrictionVelocity, MoninObukIni, &
+    zetamaxstable
   use mod_clm_qsat, only : QSat
   use mod_clm_varctl, only : use_c13, use_c14
 
@@ -194,6 +195,8 @@ module mod_clm_baregroundfluxes
     real(rk8) :: displa(lbp:ubp)  ! displacement height [m]
     ! dimensionless height used in Monin-Obukhov theory
     real(rk8) :: zeta
+    ! upper limit of zeta in stable conditions
+    real(rk8) :: zetamax
     real(rk8) :: wc               ! convective velocity [m/s]
     ! diff of virtual temp. between ref. height and surface
     real(rk8) :: dth(lbp:ubp)
@@ -346,6 +349,8 @@ module mod_clm_baregroundfluxes
       end if
     end do
 
+    zetamax = zetamaxstable
+
     ! Compute sensible and latent fluxes and their derivatives with respect
     ! to ground temperature using ground temperatures from previous time step
 
@@ -375,7 +380,7 @@ module mod_clm_baregroundfluxes
       ! Initialize Monin-Obukhov length and wind speed
 
       call MoninObukIni(ur(p),thv(c),dthv,zldis(p), &
-                        z0mg_pft(p),um(p),br1(p),obu(p))
+                        z0mg_pft(p),zetamax,um(p),br1(p),obu(p))
 
     end do
 
@@ -405,7 +410,7 @@ module mod_clm_baregroundfluxes
         zeta = zldis(p)*vkc*grav*thvstar/(ustar(p)**2*thv(c))
 
         if ( zeta >= 0._rk8 ) then                !stable
-          zeta = min(2._rk8,max(zeta,0.01_rk8))
+          zeta = min(zetamax,max(zeta,0.01_rk8))
           um(p) = ur(p)
         else                                      !unstable
           zeta = max(-100._rk8,min(zeta,-0.01_rk8))

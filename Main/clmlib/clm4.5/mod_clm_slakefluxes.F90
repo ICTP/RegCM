@@ -31,7 +31,8 @@ module mod_clm_slakefluxes
     use mod_clm_slakecon, only : betavis, z0frzlake, tdmax, emg_lake, &
                                minz0lake, cur0, cus, curm, fcrit
     use mod_clm_qsat, only : QSat
-    use mod_clm_frictionvelocity, only : FrictionVelocity, MoninObukIni
+    use mod_clm_frictionvelocity, only : FrictionVelocity, MoninObukIni, &
+      zetamaxstable
     use mod_clm_slakecon, only : lake_use_old_fcrit_minz0
     implicit none
     integer(ik4), intent(in) :: lbc, ubc     ! column-index bounds
@@ -231,6 +232,8 @@ module mod_clm_slakefluxes
     real(rk8) :: wc             ! convective velocity [m/s]
     ! dimensionless height used in Monin-Obukhov theory
     real(rk8) :: zeta
+    ! upper limit of zeta in stable conditions
+    real(rk8) :: zetamax
     ! reference height "minus" zero displacement height [m]
     real(rk8) :: zldis(lbp:ubp)
     real(rk8) :: displa(lbp:ubp)  ! displacement (always zero) [m]
@@ -450,6 +453,7 @@ module mod_clm_slakefluxes
       thv(c) = forc_th(g)*(1._rk8+0.61_rk8*forc_q(g))     ! virtual potential T
     end do
 
+    zetamax = zetamaxstable
     do concurrent ( fp = 1:num_lakep )
       p = filter_lakep(fp)
       c = pcolumn(p)
@@ -488,7 +492,8 @@ module mod_clm_slakefluxes
 
       ! Initialize Monin-Obukhov length and wind speed
 
-      call MoninObukIni(ur(p),thv(c),dthv,zldis(p),z0mg(p),um(p),br1(p),obu(p))
+      call MoninObukIni(ur(p),thv(c),dthv,zldis(p),z0mg(p),zetamax, &
+                        um(p),br1(p),obu(p))
 
     end do
 
@@ -603,7 +608,7 @@ module mod_clm_slakefluxes
         zeta=zldis(p)*vkc * grav*thvstar/(ustar(p)**2*thv(c))
 
         if (zeta >= 0._rk8) then     !stable
-          zeta = min(2._rk8,max(zeta,0.01_rk8))
+          zeta = min(zetamax,max(zeta,0.01_rk8))
           um(p) = max(ur(p),0.1_rk8)
         else                     !unstable
           zeta = max(-100._rk8,min(zeta,-0.01_rk8))

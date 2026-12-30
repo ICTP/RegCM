@@ -2852,7 +2852,7 @@ module mod_clm_urban
              grav, pondmx_urban, rpi, rgas, &
              ht_wasteheat_factor, ac_wasteheat_factor, &
              wasteheat_limit
-    use mod_clm_frictionvelocity, only : FrictionVelocity
+    use mod_clm_frictionvelocity, only : FrictionVelocity, zetamaxstable
     use mod_clm_qsat, only : QSat
     use mod_clm_varpar, only : maxpatch_urb, nlevurb, nlevgrnd
     use mod_clm_atmlnd, only : clm_a2l
@@ -3106,6 +3106,8 @@ module mod_clm_urban
     real(rk8) :: lngth_roof   ! length of roof (m)
     real(rk8) :: wc     ! convective velocity (m/s)
     real(rk8) :: zeta   ! dimensionless height used in Monin-Obukhov theory
+    ! upper limit of zeta in stable conditions
+    real(rk8) :: zetamax
     ! scaled sensible heat flux from ground (W/m**2) [+ to atm]
     real(rk8) :: eflx_sh_grnd_scale(lbp:ubp)
     ! scaled soil evaporation (mm H2O/s) (+ = to atm)
@@ -3368,6 +3370,8 @@ module mod_clm_urban
       call fatal(__FILE__,__LINE__,'clm now stopping')
     end if
 
+    zetamax = zetamaxstable
+
     ! Compute fluxes - Follows CLM approach for bare soils (Oleson et al 2004)
     do concurrent ( fl = 1:num_urbanl )
       l = filter_urbanl(fl)
@@ -3384,7 +3388,7 @@ module mod_clm_urban
       ! convective velocity
 
       call MoninObukIni_new(ur(l), thv_g(l), dthv, zldis(l), &
-                        z_0_town(l), um(l), bru(l), obu(l))
+                        z_0_town(l), zetamax, um(l), bru(l), obu(l))
 
     end do
 
@@ -3720,7 +3724,7 @@ module mod_clm_urban
         zeta = zldis(l)*vkc*grav*thvstar/(ustar(l)**2*thv_g(l))
 
         if (zeta >= 0._rk8) then                   !stable
-          zeta = min(2._rk8,max(zeta,0.01_rk8))
+          zeta = min(zetamax,max(zeta,0.01_rk8))
           um(l) = max(ur(l),0.1_rk8)
         else                                      !unstable
           zeta = max(-100._rk8,min(zeta,-0.01_rk8))
@@ -4009,7 +4013,8 @@ module mod_clm_urban
 
   end subroutine UrbanFluxes
 
-  pure subroutine MoninObukIni_new (ur, thv, dthv, zldis, z0m, um, rib, obu)
+  pure subroutine MoninObukIni_new (ur, thv, dthv, zldis, z0m, zetamax, &
+                                    um, rib, obu)
     !$acc routine seq
     use mod_clm_varcon, only : grav
     implicit none
@@ -4023,6 +4028,8 @@ module mod_clm_urban
     real(rk8), intent(in)  :: zldis
     ! roughness length, momentum [m]
     real(rk8), intent(in)  :: z0m
+    ! upper limit of zeta in stable conditions
+    real(rk8), intent(in)  :: zetamax
     ! wind speed including the stability effect [m/s]
     real(rk8), intent(out) :: um
     ! bulk Richardson number
@@ -4048,7 +4055,7 @@ module mod_clm_urban
     if ( rib >= 0._rk8 ) then
       ! neutral or stable
       zeta = rib*log(zldis/z0m)/(1._rk8-5._rk8*min(rib,0.19_rk8))
-      zeta = min(2._rk8,max(zeta,0.01_rk8 ))
+      zeta = min(zetamax,max(zeta,0.01_rk8 ))
     else
       ! unstable
       zeta = rib*log(zldis/z0m)

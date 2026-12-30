@@ -1834,6 +1834,9 @@ file.
  snow_tk_method = 1,    ! Snow thermal conductivity: 0 => Jordan 1991
                         ! (CLM4.5); 1 => Sturm et al. 1997 (as CTSM
                         ! Sturm1997)
+ zetamaxstable = 2.0,   ! Upper limit of z/L (stability parameter at
+                        ! the forcing height) in stable conditions
+                        ! (CTSM zetamaxstable: 2.0 clm4_5, 0.5 clm5_0)
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,
@@ -1925,6 +1928,12 @@ of a cold start uses the same decay length.
 for the density of seasonal snow it is lower than the Jordan (1991)
 formula of CLM 4.5 (\verb=snow_tk_method = 0=), so the snowpack insulates
 the soil more.
+\item In stable conditions the stability parameter $\zeta = z/L$ at the
+forcing height is capped at \verb=zetamaxstable= (default 2, as CLM 4.5;
+CTSM uses 0.5 for the CLM 5.0 physics). The cap keeps a minimum turbulent
+exchange between the surface and the lowest model level on calm clear
+nights: a higher value lets the surface layer decouple more, which cools
+the 2~m temperature and the surface at night.
 \item When soil water freezes, the ice takes more room than the
 liquid. In a layer that holds ice, the liquid above the free pore space
 (the porosity less the ice volume) is first moved down, into the room

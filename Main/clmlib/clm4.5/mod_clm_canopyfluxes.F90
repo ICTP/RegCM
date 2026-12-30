@@ -18,7 +18,7 @@ module mod_clm_canopyfluxes
                     isecspday, degpsec, tfrz, c14ratio
   use mod_clm_qsat, only : QSat
   use mod_clm_initimeconst, only : daylength
-  use mod_clm_frictionvelocity, only : MoninObukIni
+  use mod_clm_frictionvelocity, only : MoninObukIni, zetamaxstable
 #ifdef STDPAR
   ! The caller waits immediately, so use the synchronous Stdpar kernel.
   use mod_clm_frictionvelocity, only : &
@@ -367,6 +367,8 @@ module mod_clm_canopyfluxes
    real(rk8) :: zldis(lbp:ubp)
    ! dimensionless height used in Monin-Obukhov theory
    real(rk8) :: zeta
+   ! upper limit of zeta in stable conditions
+   real(rk8) :: zetamax
    real(rk8) :: wc             ! convective velocity [m/s]
    ! diff of virtual temp. between ref. height and surface
    real(rk8) :: dth(lbp:ubp)
@@ -848,7 +850,7 @@ module mod_clm_canopyfluxes
      end if ! perchroot_alt
 
      ! sum unfrozen roots
-     do concurrent ( f = 1:fn )
+    do concurrent ( f = 1:fn )
        p = filterp(f)
        !$acc loop seq
        do j = 1, nlevgrnd
@@ -1071,12 +1073,13 @@ module mod_clm_canopyfluxes
      call fatal(__FILE__,__LINE__,'clm now stopping')
    end if
 
+   zetamax = zetamaxstable
    do concurrent ( f = 1:fn )
      p = filterp(f)
      c = pcolumn(p)
      ! Initialize Monin-Obukhov length and wind speed
      call MoninObukIni(ur(p),thv(c),dthv(p),zldis(p), &
-                       z0mv(p),um(p),br1(p),obu(p))
+                       z0mv(p),zetamax,um(p),br1(p),obu(p))
    end do
 
    ! Set counter for leaf temperature iteration (itlef)
@@ -1417,7 +1420,7 @@ module mod_clm_canopyfluxes
        zeta = zldis(p)*vkc*grav*thvstar/(ustar(p)**2*thv(c))
 
        if (zeta >= 0._rk8) then     !stable
-         zeta = min(2._rk8,max(zeta,0.01_rk8))
+         zeta = min(zetamax,max(zeta,0.01_rk8))
          um(p) = ur(p)
        else                     !unstable
          zeta = max(-100._rk8,min(zeta,-0.01_rk8))

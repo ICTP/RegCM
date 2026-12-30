@@ -18,6 +18,9 @@ module mod_clm_frictionvelocity
   public :: FrictionVelocity_async
   public :: MoninObukIni           ! Initialization of the Monin-Obukhov length
 
+  ! Upper limit of zeta = z/L in stable conditions (clm_inparm)
+  real(rk8), public :: zetamaxstable = 2.0_rk8
+
   private :: StabilityFunc1        ! Stability function for rib < 0.
   private :: StabilityFunc2        ! Stability function for rib < 0.
 
@@ -1233,7 +1236,8 @@ module mod_clm_frictionvelocity
   ! of sea surface fluxes using TOGA CORE and TAO data. J. Climate,
   ! Vol. 11, 2628-2644.
   !
-  pure subroutine MoninObukIni (ur, thv, dthv, zldis, z0m, um, rib, obu)
+  pure subroutine MoninObukIni (ur, thv, dthv, zldis, z0m, zetamax, &
+                                um, rib, obu)
     !$acc routine seq
     implicit none
     ! wind speed at reference height [m/s]
@@ -1246,6 +1250,8 @@ module mod_clm_frictionvelocity
     real(rk8), intent(in)  :: zldis
     ! roughness length, momentum [m]
     real(rk8), intent(in)  :: z0m
+    ! upper limit of zeta in stable conditions
+    real(rk8), intent(in)  :: zetamax
     ! wind speed including the stability effect [m/s]
     real(rk8), intent(out) :: um
     ! bulk Richardson number
@@ -1271,7 +1277,7 @@ module mod_clm_frictionvelocity
     if ( rib >= 0._rk8 ) then
       ! neutral or stable
       zeta = rib*log(zldis/z0m)/(1._rk8-5._rk8*min(rib,0.19_rk8))
-      zeta = min(2._rk8,max(zeta,0.01_rk8 ))
+      zeta = min(zetamax,max(zeta,0.01_rk8 ))
     else
       ! unstable
       zeta = rib*log(zldis/z0m)
