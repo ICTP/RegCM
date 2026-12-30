@@ -892,6 +892,8 @@ module mod_lm_interface
     real(rkx), pointer, contiguous :: lms_taux(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lms_tauy(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lms_tgbb(:,:,:) => null( )
+    ! surface temperature written as ts, tsmax and tsmin
+    real(rkx), pointer, contiguous :: lms_tsfc(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lms_drag(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lms_ustar(:,:,:) => null( )
     real(rkx), pointer, contiguous :: lms_zo(:,:,:) => null( )
@@ -948,6 +950,12 @@ module mod_lm_interface
     lms_taux => lms%taux
     lms_tauy => lms%tauy
     lms_tgbb => lms%tgbb
+#ifdef CLM45
+    ! CLM: tgrd is the top soil layer, tgbb the radiative temperature
+    lms_tsfc => lms%tgbb
+#else
+    lms_tsfc => lms%tgrd
+#endif
     lms_drag => lms%drag
     lms_ustar => lms%ustar
     lms_zo => lms%zo
@@ -1282,7 +1290,7 @@ module mod_lm_interface
             xsum = d_zero
             !$acc loop seq
             do ns = 1, nnsg
-              xsum = xsum + lms_tgrd(ns,j,i)
+              xsum = xsum + lms_tsfc(ns,j,i)
             end do
             sts_tgmax_out(j,i) = max(sts_tgmax_out(j,i), xsum*rdnnsg)
           end do
@@ -1292,7 +1300,7 @@ module mod_lm_interface
             xsum = d_zero
             !$acc loop seq
             do ns = 1, nnsg
-              xsum = xsum + lms_tgrd(ns,j,i)
+              xsum = xsum + lms_tsfc(ns,j,i)
             end do
             sts_tgmin_out(j,i) = min(sts_tgmin_out(j,i), xsum*rdnnsg)
           end do
@@ -1588,7 +1596,7 @@ module mod_lm_interface
             xsum = d_zero
             !$acc loop seq
             do ns = 1, nnsg
-              xsum = xsum + lms_tgrd(ns,j,i)
+              xsum = xsum + lms_tsfc(ns,j,i)
             end do
             srf_tg_out(j,i) = xsum*rdnnsg
           end do
