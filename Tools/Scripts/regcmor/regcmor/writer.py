@@ -464,11 +464,15 @@ def remove_partial(outdir, names, freq):
     """
     Remove the files CMOR leaves under a temporary name (the final name
     followed by random characters and the process id) when a job fails.
+    The two dates of the range have the same number of digits: a free
+    count would let a finished file (..._19790801-19791231.nc) match,
+    with the last digits of its range taken for the random characters.
     """
     alternatives = '|'.join(re.escape(n) for n in names)
+    dates = '|'.join(rf'[0-9]{{{n}}}-[0-9]{{{n}}}' for n in (4, 6, 8, 10, 12))
     pattern = re.compile(
         rf'^({alternatives})_.*_{re.escape(freq)}'
-        r'(_[0-9]+-[0-9]+)?[A-Za-z0-9]{6}[0-9]+\.nc$')
+        rf'(_({dates}))?[A-Za-z0-9]{{6}}[0-9]+\.nc$')
     removed = []
     for root, _, fnames in os.walk(outdir):
         for fname in fnames:

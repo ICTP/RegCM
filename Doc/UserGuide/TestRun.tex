@@ -292,5 +292,169 @@ following command:
 $> ncview output/test_001_SRF.2020060100.nc
 \end{Verbatim}
 
+\section{Running on a Slurm cluster with the runner script}
+
+On a cluster which uses the Slurm workload manager, the script
+\verb=runner.py= in the directory \verb=Tools/Scripts/pyrunner= divides a
+long simulation in steps and submits three jobs for each step: the preparation of the input files, the
+model, and the conversion of the output to CORDEX files.
+
+\subsection{Python environment}
+
+The script needs the Python packages listed in \verb=requirements.txt=.
+Create a virtual environment with the \verb=uv= tool:
+
+\begin{Verbatim}
+$> cd $REGCM_ROOT/Tools/Scripts/pyrunner
+$> uv venv $REGCM_RUN/venv
+$> source $REGCM_RUN/venv/bin/activate
+$> uv pip install -r requirements.txt
+\end{Verbatim}
+
+or with Python alone:
+
+\begin{Verbatim}
+$> python3 -m venv $REGCM_RUN/venv
+$> source $REGCM_RUN/venv/bin/activate
+$> pip install -r requirements.txt
+\end{Verbatim}
+
+Only the runner script uses this environment. The jobs load the software of
+the model from the file named in \verb=RegCM_Env=.
+
+\subsection{Configuration and submission}
+
+Copy \verb=regcm_config.yaml= and edit it for your system. The main keys are:
+
+\begin{itemize}
+\item \verb=RegCM_Data=, \verb=RegCM_Path=: directories of the global data and
+of the RegCM executables.
+\item \verb=RegCM_Env=: file which loads the compiler, MPI and netCDF
+libraries used to build the model.
+\item \verb=RegCM_Conf=: suffix of the executables, for example
+\verb=CLM45=.
+\item \verb=IO=: how the model writes its output, see below.
+\item \verb=SLURM=: length of a step, account, partitions, nodes, MPI tasks
+on each node and time limit in hours. \verb=Step= is a number of years,
+months or days, for example \verb=1y=, \verb=6m= or \verb=10d=. \verb=ModelQOS= is optional and selects
+the Slurm quality of service of the model job. \verb=Extra= is an optional
+list of other \verb=sbatch= options, separated by commas, for all jobs.
+\item \verb=CORDEX=: metadata and variables of the CORDEX files.
+\end{itemize}
+
+First write the job files without submitting them, and read them in the
+directory \verb=jobs= of the output directory:
+
+\begin{Verbatim}
+$> python3 runner.py -c my_config.yaml -d $REGCM_RUN/test -m \
+      --no-submit test_001.in
+\end{Verbatim}
+
+Then run the same command without \verb=--no-submit=. The option
+\verb=--help= lists all the options.
+
+The model of each step starts when its input files are ready and the model of
+the step before has ended without errors. If a job fails, the jobs which need
+its results do not run.
+
+\subsection{CORDEX files}
+
+The last job of each step converts the output of the step with
+\verb=pycordexer.py= and writes the CORDEX files in the directory
+\verb=postproc=. Then it deletes the converted ATM, SRF, RAD and STS files. Use
+the option \verb=--keep-files= to keep them, for example for a nested
+simulation.
+
+The lists in the section \verb=CORDEX= select the variables. The model writes
+some variables of the default lists only under these conditions:
+
+\begin{itemize}
+\item \verb=mrsol= and \verb=tsl= in the ATM files, and \verb=cape=,
+\verb=cin= and \verb=li= in the SRF files, need \verb|ifcordex = .true.| in
+the namelist.
+\item \verb=tsl= and \verb=hfso= need a model built with CLM45.
+\item \verb=prw= needs \verb|ifcordex = .true.| or \verb|ifshf = .false.|: with
+SHF output the model writes it in the SHF files, which the script does not
+convert.
+\item \verb=prc= needs a convection scheme other than \verb=shallow= in both
+\verb=cumulus_land= and \verb=cumulus_ocean=.
+\end{itemize}
+
+The script checks these conditions, removes from the lists the variables which
+the model does not write, and prints a message. The job stops if another
+variable in the lists is not in the model output, for example because the
+namelist switches it off.
+
+The conversion replaces the monthly means of a month each time it reads an
+output file with days of that month. If a month is divided between two or more
+files, its monthly means cover only the last file. The script prints a warning
+in this case. To obtain correct monthly means, start the simulation on the
+first day of a month, use steps of whole months or years, and set
+\verb|outnwf = 0.| in the namelist. The hourly and daily files do not have
+this limit.
+
+After the last step, assemble the CORDEX files which do not cover a complete
+archive period, for example a full year of hourly data. Use the Python
+environment of \verb=pycordexer.py=:
+
+\begin{Verbatim}
+$> $REGCM_ROOT/Tools/Scripts/pycordexer/cordex_finalize.py \
+      $REGCM_RUN/test/ERA5/test_001/postproc
+\end{Verbatim}
+
+Here \verb=ERA5= is the value of \verb=dattyp= and \verb=test_001= the value of
+\verb=domname= in the namelist.
+
+\subsection{Output modes}
+
+The key \verb=Mode= in the section \verb=IO= selects one of three modes:
+
+\begin{itemize}
+\item \verb=serial=: the first MPI process collects and writes all the
+output. It works with every build of the model.
+\item \verb=parallel=: the MPI processes write the output together with MPI
+parallel I/O. On each node one process collects the data and writes it. Build
+the model with \verb=--enable-pnetcdf=.
+\item \verb=async=: the first MPI process writes the output in a separate
+thread while the model continues. Build the model with
+\verb=--enable-async-netcdf=. The script accepts this mode only on partitions
+with GPUs, and gives all the cores of a node to the MPI tasks.
+\verb=AsyncMemoryGB= limits the memory of the output waiting to be written.
+If the job reaches its time limit, the model loses this output, so
+request enough time.
+\end{itemize}
+
+RegCM does not support \verb=async= and \verb=parallel= output together.
+The mode sets \verb=do_parallel_netcdf_in= and
+\verb=do_parallel_netcdf_out= in the namelist. Without the \verb=IO= section,
+the script does not change them.
+
+In \verb=parallel= mode on a Lustre file system, the job distributes each
+output file over as many storage targets as there are writing processes, one
+for each node. The optional keys \verb=StripeSize=, \verb=StripePool= and
+\verb=Aggregators= change the block size, the pool of storage targets and the
+number of writing processes.
+
+\subsection{Checks and process binding}
+
+Before the submission and again in the model job, the script checks that the
+libraries of the model are present, that \verb=mpirun= belongs to its MPI
+library, and that the build supports the output mode. If not, it stops with a
+message. In all modes the model job:
+
+\begin{itemize}
+\item uses whole nodes, also for a small simulation. Your account is
+charged for all the cores of each node.
+\item asks for nodes on one network switch, and waits for them up to five
+minutes more.
+\item binds each MPI process to its processor cores. On a node with GPUs,
+use one MPI task for each GPU: each process gets one GPU, the nearest
+InfiniBand card, and memory near its cores.
+\end{itemize}
+
+The job applies each setting only if the system supports it. The lines
+which begin with \verb=[job_setup]= and \verb=[bind_rank]= in the job log
+tell what the job found and applied.
+
 This is the end of this little tutorial, and in the next chapter we will
 examine how to configure the model for your research needs.
