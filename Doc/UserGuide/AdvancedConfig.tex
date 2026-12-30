@@ -1839,6 +1839,10 @@ file.
  zetamaxstable = 2.0,   ! Upper limit of z/L (stability parameter at
                         ! the forcing height) in stable conditions
                         ! (CTSM zetamaxstable: 2.0 clm4_5, 0.5 clm5_0)
+ forc_hgt_agl = .false., ! Forcing height convention: .false. => CLM,
+                        ! the lowest level height is taken above
+                        ! displa+z0m; .true. => above the ground, as
+                        ! RegCM computes it (displa is subtracted)
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,
@@ -1936,6 +1940,16 @@ CTSM uses 0.5 for the CLM 5.0 physics). The cap keeps a minimum turbulent
 exchange between the surface and the lowest model level on calm clear
 nights: a higher value lets the surface layer decouple more, which cools
 the 2~m temperature and the surface at night.
+\item RegCM gives CLM the height of the lowest model level above the
+ground. CLM, like CTSM, takes the forcing height as measured above the
+displacement height plus the momentum roughness length, so for a canopy
+of displacement height $d$ the air is placed $d+z_{0m}$ higher than it is.
+With \verb=forc_hgt_agl = .true.= the height is taken above the ground:
+the surface-layer profiles use $z_a - d$, and the potential temperature
+of the forcing level uses $z_a$. The forcing level is kept at least 10~m
+above $d+z_{0m}$, above the roughness sublayer. The option matters for
+forests and cities; for crops, grass and bare soil the change is a few
+centimetres. Lakes, wetlands and glaciers are not changed.
 \item When soil water freezes, the ice takes more room than the
 liquid. In a layer that holds ice, the liquid above the free pore space
 (the porosity less the ice volume) is first moved down, into the room

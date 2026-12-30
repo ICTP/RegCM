@@ -987,6 +987,10 @@
  zetamaxstable = 2.0,   ! Upper limit of z/L (stability parameter at
                         ! the forcing height) in stable conditions
                         ! (CTSM zetamaxstable: 2.0 clm4_5, 0.5 clm5_0)
+ forc_hgt_agl = .false., ! Forcing height convention: .false. => CLM,
+                        ! the lowest level height is taken above
+                        ! displa+z0m; .true. => above the ground, as
+                        ! RegCM computes it (displa is subtracted)
  /
  &clm_soilhydrology_inparm
  h2osfcflag = 1,

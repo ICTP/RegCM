@@ -30,6 +30,14 @@ module mod_clm_biogeophysics1
   ! Soil evaporation: 0 => Lee and Pielke 1992 beta factor,
   ! 1 => dry surface layer resistance of Swenson and Lawrence 2014
   integer(ik4), public :: soil_resis_method = 0
+  ! Atmospheric forcing height: .false. => CLM convention, the height is
+  ! above the displacement height plus the roughness length (z0m+displa
+  ! are added to it); .true. => the height is above the ground, as the
+  ! RegCM lowest level height is (displa is subtracted from it)
+  logical, public :: forc_hgt_agl = .false.
+  ! With forc_hgt_agl, minimum height of the forcing level above
+  ! displa+z0m, to stay above the roughness sublayer [m]
+  real(rk8), parameter :: zlmin = 10.0_rk8
 
   contains
   !
@@ -252,6 +260,7 @@ module mod_clm_biogeophysics1
     real(rk8) :: vol_ice       ! partial volume of ice lens in layer
     real(rk8) :: vol_liq       ! partial volume of liquid water in layer
     integer(ik4)  :: pi            !index
+    logical :: lagl    !forcing height above the ground (forc_hgt_agl)
 
     ! Assign local pointers to derived type members (gridcell-level)
 
@@ -657,7 +666,9 @@ module mod_clm_biogeophysics1
      end do
 
     ! Make forcing height a pft-level quantity that is the atmospheric forcing
-    ! height plus each pft's z0m+displa
+    ! height plus each pft's z0m+displa (CLM convention), or with
+    ! forc_hgt_agl the forcing height above the ground (zldis = hgt-displa)
+    lagl = forc_hgt_agl
     do concurrent ( g = lbg:ubg, pi = 1:max_pft_per_gcell )
       if ( pi <= npfts(g) ) then
         p = pfti(g) + pi - 1
@@ -665,7 +676,21 @@ module mod_clm_biogeophysics1
           l = plandunit(p)
           c = pcolumn(p)
           if ( ityplun(l) == istsoil .or. ityplun(l) == istcrop ) then
-            if ( frac_veg_nosno(p) == 0 ) then
+            if ( lagl ) then
+              ! Bare ground uses no displacement height
+              if ( frac_veg_nosno(p) == 0 ) then
+                forc_hgt_u_pft(p) = max(forc_hgt_u(g), z0mg(c) + zlmin)
+                forc_hgt_t_pft(p) = max(forc_hgt_t(g), z0mg(c) + zlmin)
+                forc_hgt_q_pft(p) = max(forc_hgt_q(g), z0mg(c) + zlmin)
+              else
+                forc_hgt_u_pft(p) = max(forc_hgt_u(g), &
+                                        displa(p) + z0mv(p) + zlmin)
+                forc_hgt_t_pft(p) = max(forc_hgt_t(g), &
+                                        displa(p) + z0mv(p) + zlmin)
+                forc_hgt_q_pft(p) = max(forc_hgt_q(g), &
+                                        displa(p) + z0mv(p) + zlmin)
+              end if
+            else if ( frac_veg_nosno(p) == 0 ) then
               forc_hgt_u_pft(p) = forc_hgt_u(g) + z0mg(c) + displa(p)
               forc_hgt_t_pft(p) = forc_hgt_t(g) + z0mg(c) + displa(p)
               forc_hgt_q_pft(p) = forc_hgt_q(g) + z0mg(c) + displa(p)
@@ -685,9 +710,18 @@ module mod_clm_biogeophysics1
             forc_hgt_t_pft(p) = forc_hgt_t(g)
             forc_hgt_q_pft(p) = forc_hgt_q(g)
           else if ( ityplun(l) == isturb ) then
-            forc_hgt_u_pft(p) = forc_hgt_u(g) + z_0_town(l) + z_d_town(l)
-            forc_hgt_t_pft(p) = forc_hgt_t(g) + z_0_town(l) + z_d_town(l)
-            forc_hgt_q_pft(p) = forc_hgt_q(g) + z_0_town(l) + z_d_town(l)
+            if ( lagl ) then
+              forc_hgt_u_pft(p) = max(forc_hgt_u(g), &
+                                      z_d_town(l) + z_0_town(l) + zlmin)
+              forc_hgt_t_pft(p) = max(forc_hgt_t(g), &
+                                      z_d_town(l) + z_0_town(l) + zlmin)
+              forc_hgt_q_pft(p) = max(forc_hgt_q(g), &
+                                      z_d_town(l) + z_0_town(l) + zlmin)
+            else
+              forc_hgt_u_pft(p) = forc_hgt_u(g) + z_0_town(l) + z_d_town(l)
+              forc_hgt_t_pft(p) = forc_hgt_t(g) + z_0_town(l) + z_d_town(l)
+              forc_hgt_q_pft(p) = forc_hgt_q(g) + z_0_town(l) + z_d_town(l)
+            end if
           end if
         end if
       end if

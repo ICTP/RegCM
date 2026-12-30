@@ -39,7 +39,7 @@ module mod_clm_control
   use mod_clm_varctl, only : DoSurfaceSaturate
   use mod_clm_varcon, only : secspday
   use mod_clm_canopyfluxes, only : perchroot, perchroot_alt
-  use mod_clm_biogeophysics1, only : soil_resis_method
+  use mod_clm_biogeophysics1, only : soil_resis_method, forc_hgt_agl
   use mod_clm_soiltemperature, only : snow_tk_method
   use mod_clm_frictionvelocity, only : zetamaxstable
 #if (defined LCH4) && (defined CN)
@@ -182,7 +182,7 @@ module mod_clm_control
 
     namelist /clm_inparm / snow_tk_method
 
-    namelist /clm_inparm / zetamaxstable
+    namelist /clm_inparm / zetamaxstable, forc_hgt_agl
 #ifdef LCH4
     namelist /clm_inparm / anoxia, anoxia_wtsat
 #endif
@@ -472,6 +472,7 @@ module mod_clm_control
     call bcast(soil_resis_method)
     call bcast(snow_tk_method)
     call bcast(zetamaxstable)
+    call bcast(forc_hgt_agl)
 #ifdef LCH4
     call bcast(anoxia)
     call bcast(anoxia_wtsat)
@@ -727,6 +728,8 @@ module mod_clm_control
                    &(0 Jordan 1991, 1 Sturm 1997) = ',snow_tk_method
     write(stdout,*) '   maximum z/L in stable surface layer &
                    &= ',zetamaxstable
+    write(stdout,*) '   forcing height above the ground &
+                   &(not above displa+z0m) = ',forc_hgt_agl
 #ifdef LCH4
     write(stdout,*) &
       ' anoxia (applied to soil decomposition)             = ',anoxia
