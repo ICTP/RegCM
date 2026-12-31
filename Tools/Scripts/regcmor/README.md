@@ -73,6 +73,27 @@ the variables that cannot be made and why.
 To move to another project (e.g. cordex-cmip7-aft) change `project` and
 `tables` in the configuration.
 
+## Precision
+
+With `output.quantize` (the default) the variables keep only their
+significant decimal digits: the netCDF library (BitGroom, through
+`cmor.set_quantize`) clears the other bits, and the files compress
+better. The digits of each variable are in `regcmor/digits.py`, 3 to 6,
+with 4 for the variables not listed. The files record them in the
+`quantization_nsd` attribute and the algorithm in the `quantization_info`
+variable. `quantize: false` keeps all the digits. A CMOR version without
+`set_quantize` writes all the digits, with a warning.
+
+Files already written with all their digits can be quantized later:
+
+    python -m regcmor.shave [--workers N] [--dry-run] path [path ...]
+
+rewrites the files (or all those in the directories) in place, with the
+same digits, chunks and compression. Each new file is checked against the
+original before replacing it; files already quantized are skipped. The
+removed digits cannot be recovered, and the `tracking_id` is kept: do not
+use it on published files.
+
 ## Status
 
 From the SRF, STS, ATM and RAD streams of MED-12 (ROTLLR) 517 variable /

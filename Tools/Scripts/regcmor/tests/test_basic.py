@@ -1,8 +1,9 @@
 """Unit tests that need no RegCM file: python -m pytest tests"""
 
 import numpy as np
+import pytest
 
-from regcmor import grid, recipes, writer
+from regcmor import digits, grid, recipes, shave, writer
 
 
 def test_chunk_years():
@@ -100,3 +101,72 @@ def test_remove_partial_keeps_finished_files(tmp_path):
     assert sorted(removed) == sorted(partial)
     assert sorted(p.name for p in tmp_path.iterdir()) == sorted(finished)
     assert writer.remove_partial(str(tmp_path), ['zg70'], '6hr') == []
+
+
+def test_significant_digits():
+    assert digits.significant_digits('tas') == 4
+    assert digits.significant_digits('psl') == 6
+    assert digits.significant_digits('zg500') == 6
+    assert digits.significant_digits('ua100m') == 4
+    assert digits.significant_digits('od550aer') == digits.DEFAULT_DIGITS
+    assert all(1 <= n <= 7 for n in digits.DIGITS.values())
+
+
+def _archive_file(path, dtype='f4'):
+    import netCDF4
+    data = np.random.default_rng(1).normal(280, 10, (5, 4, 3)).astype(dtype)
+    data[:, 0, 0] = 1e20
+    data[:, 1, 1] = 0.0
+    with netCDF4.Dataset(path, 'w', format='NETCDF4_CLASSIC') as ds:
+        ds.variable_id = 'tas'
+        for name, n in (('time', None), ('y', 4), ('x', 3)):
+            ds.createDimension(name, n)
+        t = ds.createVariable('time', 'f8', ('time',))
+        t[:] = np.arange(5) / 24
+        v = ds.createVariable('tas', dtype, ('time', 'y', 'x'), zlib=True,
+                              chunksizes=(2, 4, 3), fill_value=1e20)
+        v.units = 'K'
+        v[:] = data
+    return data
+
+
+def test_shave(tmp_path):
+    import netCDF4
+    path = str(tmp_path / 'tas.nc')
+    data = _archive_file(path)
+    assert shave.shave(path, dry_run=True)[0] is None
+    assert shave.shave(path)[0] is None
+    with netCDF4.Dataset(path) as ds:
+        ds.set_auto_mask(False)
+        new = ds['tas'][:]
+        assert ds['tas'].quantization_nsd == 4
+        assert np.array_equal(ds['time'][:], np.arange(5) / 24)
+    assert not np.array_equal(new, data)
+    assert np.array_equal(new == 1e20, data == 1e20)
+    assert np.all(new[:, 1, 1] == 0.0)
+    shave.check_values(data, new, np.float32(1e20), 4)
+    assert shave.shave(path)[0] == 'already quantized'
+    assert [p.name for p in tmp_path.iterdir()] == ['tas.nc']
+
+
+def test_shave_keeps_the_original_on_failure(tmp_path, monkeypatch):
+    path = tmp_path / 'tas.nc'
+    _archive_file(str(path))
+    before = path.read_bytes()
+
+    def fail(*args):
+        raise shave.ShaveError('test')
+
+    monkeypatch.setattr(shave, 'check_values', fail)
+    with pytest.raises(shave.ShaveError):
+        shave.shave(str(path))
+    assert path.read_bytes() == before
+    assert [p.name for p in tmp_path.iterdir()] == ['tas.nc']
+
+
+def test_check_values():
+    old = np.array([280.0, 1e20], dtype=np.float32)
+    shave.check_values(old, np.array([280.1, 1e20], 'f4'), old[1], 4)
+    for new in ([281.0, 1e20], [280.0, 280.0], [1e20, 1e20]):
+        with pytest.raises(shave.ShaveError):
+            shave.check_values(old, np.array(new, 'f4'), old[1], 4)
