@@ -1881,6 +1881,14 @@ Things you need to know here:
 program. See at \ref{clm45data} how to obtain needed datasets.
 \item The \verb=hist_nhtfrq= is relative to the output produced by the
 \verb=CLM 4.5= model itself, and does not control the RegCM model output.
+\item The date in the name of a \verb=CLM 4.5= history file is the model
+date at the end of its first averaging interval, as in CESM. With
+\verb|hist_nhtfrq = 0| (monthly means) the file
+\verb=<domname>.clm.regcm.h0.198001.nc= holds the mean of
+\textbf{December 1979}; a daily file
+\verb=<domname>.clm.regcm.h1.19800102_00000.nc= starts with the mean of
+1 January 1980. The \verb=time= of each record is the end of its interval;
+use \verb=time_bounds= to find the averaged period.
 \item To know the \verb=CLM 4.5= output file content, refer to CLM 4.5
 documentation.
 \item The bare soil albedo is taken from tables indexed by the 20 soil
