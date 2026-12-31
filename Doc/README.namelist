@@ -984,6 +984,9 @@
  snow_tk_method = 1,    ! Snow thermal conductivity: 0 => Jordan 1991
                         ! (CLM4.5); 1 => Sturm et al. 1997 (as CTSM
                         ! Sturm1997)
+ tcrit = 1.0,           ! Where the forcing has only the total
+                        ! precipitation (clmsa, luse_cru), it falls as
+                        ! snow below this lowest level temperature (C)
  zetamaxstable = 2.0,   ! Upper limit of z/L (stability parameter at
                         ! the forcing height) in stable conditions
                         ! (CTSM zetamaxstable: 2.0 clm4_5, 0.5 clm5_0)

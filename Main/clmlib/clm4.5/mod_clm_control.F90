@@ -412,6 +412,10 @@ module mod_clm_control
     call bcast(ialblawr)
     call bcast(ialbictp)
 
+    ! Rain or snow
+
+    call bcast(tcrit)
+
 #ifdef CN
     call bcast(suplnitro,len(suplnitro))
     call bcast(nfix_timeconst)
