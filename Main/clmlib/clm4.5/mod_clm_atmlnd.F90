@@ -529,7 +529,8 @@ end subroutine init_atm2lnd_type
                c2l_scale_type='unity', &
                l2g_scale_type='unity')
       ! Diagnostics for the output: soil ice per layer and in the top
-      ! 10 cm (uniform soil layers zisoi), snow depth and snow cover.
+      ! 10 cm (uniform soil layers zisoi), snow depth averaged over the
+      ! column (snow free part included) and snow cover.
       tmpc(:,:) = cptr%cws%h2osoi_ice(:,1:nlevsoi)
       call c2g(begc,endc,begl,endl,begg,endg,nlevsoi, &
                tmpc,clm_l2a%h2osoi_ice, &
@@ -545,7 +546,7 @@ end subroutine init_atm2lnd_type
         end do
       end do
       call c2g(begc,endc,begl,endl,begg,endg, &
-               cptr%cps%snow_depth,clm_l2a%snow_depth, &
+               cptr%cps%snowdp,clm_l2a%snow_depth, &
                c2l_scale_type='urbanf', &
                l2g_scale_type='unity')
       call c2g(begc,endc,begl,endl,begg,endg, &

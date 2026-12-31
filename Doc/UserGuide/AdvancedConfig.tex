@@ -1927,7 +1927,9 @@ of the baseflow with the water table depth varies in space as
 constant \verb=baseflow_decay=. The scale stands for the inverse of the
 specific yield of the aquifer; the default 10 was chosen on European
 river gauges. A surface dataset without \verb=BF_STORAGE= keeps the
-constant \verb=baseflow_decay=, with a warning. The initial water table
+constant \verb=baseflow_decay=, with a warning; so do the points where
+\verb=BF_STORAGE= is missing because the source has no data nearby. The
+initial water table
 of a cold start uses the same decay length.
 \item The thermal conductivity of the snow layers follows Sturm et al.
 (1997), the option \verb=Sturm1997= of CTSM (\verb|snow_tk_method = 1|):

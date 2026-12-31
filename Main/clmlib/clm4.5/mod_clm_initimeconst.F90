@@ -666,8 +666,13 @@ module mod_clm_initimeconst
     if ( lbfstorage ) then
       call clm_readvar(ncid,'BF_STORAGE',bfdecay,gcomm_gridcell)
       do g = begg, endg
-        bfdecay(g) = min(baseflow_decay_max, max(baseflow_decay_min, &
-                     baseflow_storage_scale*bfdecay(g)*1.0e-3_rk8))
+        if ( bfdecay(g) < 0.0_rk8 ) then
+          ! Missing in the dataset
+          bfdecay(g) = baseflow_decay
+        else
+          bfdecay(g) = min(baseflow_decay_max, max(baseflow_decay_min, &
+                       baseflow_storage_scale*bfdecay(g)*1.0e-3_rk8))
+        end if
       end do
     end if
 

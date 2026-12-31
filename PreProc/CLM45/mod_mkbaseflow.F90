@@ -59,7 +59,10 @@ module mod_mkbaseflow
         if ( mask(j,i) < 0.5_rkx ) then
           bfs(j,i) = h_missing_value
         else
-          bfs(j,i) = max(d_zero,bfs(j,i))
+          ! No data nearby: keep it missing, the model uses baseflow_decay
+          if ( bfs(j,i) > h_missing_value ) then
+            bfs(j,i) = max(d_zero,bfs(j,i))
+          end if
         end if
       end do
     end do

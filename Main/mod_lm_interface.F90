@@ -850,7 +850,7 @@ module mod_lm_interface
   subroutine collect_output
     implicit none
     integer(ik4) :: k
-    integer(ik4) :: i, j, n, ns, nl
+    integer(ik4) :: i, j, n, ns, nl, nval
     real(rkx) :: tas, ps, es, qs, qas, uas, rh, desdt
     real(rkx) :: sws, lws, xsum
     integer(ik4), pointer, contiguous :: lm_iveg(:,:) => null( )
@@ -1731,11 +1731,20 @@ module mod_lm_interface
           do concurrent ( j = jci1:jci2, i = ici1:ici2 )
             if ( lm_ldmsk(j,i) == 1 ) then
               xsum = d_zero
+              nval = 0
               !$acc loop seq
               do ns = 1, nnsg
-                xsum = xsum + lms_tsw(ns,j,i)
+                ! CLM has no soil water in all lake or urban cells
+                if ( lms_tsw(ns,j,i) < 0.1_rkx*dmissval ) then
+                  xsum = xsum + lms_tsw(ns,j,i)
+                  nval = nval + 1
+                end if
               end do
-              srf_mrsos_out(j,i) = xsum*rdnnsg
+              if ( nval > 0 ) then
+                srf_mrsos_out(j,i) = xsum/real(nval,rkx)
+              else
+                srf_mrsos_out(j,i) = dmissval
+              end if
             else
               srf_mrsos_out(j,i) = dmissval
             end if

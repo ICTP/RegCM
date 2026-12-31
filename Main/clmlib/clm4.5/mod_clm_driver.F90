@@ -93,7 +93,7 @@ module mod_clm_driver
   use mod_clm_time_manager, only : is_end_curr_year
 #endif
   use mod_clm_dynland, only : dynland_hwcontent
-  use mod_clm_varcon, only : isturb
+  use mod_clm_varcon, only : istdlak, isturb
   use mod_clm_histfile, only : hist_update_hbuf, hist_htapes_wrapup
   use mod_clm_restfile, only : restFile_write, restFile_filename
   use mod_clm_accflds, only : updateAccFlds
@@ -541,8 +541,9 @@ module mod_clm_driver
 
     do concurrent ( c = begc:endc )
       l = clandunit(c)
-      if ( itypelun(l) == isturb ) then
+      if ( itypelun(l) == isturb .or. itypelun(l) == istdlak ) then
         ! Urban landunit use Bonan 1996 (LSM Technical Note)
+        ! Same for the snow on lake ice: the ground albedo needs it
         cptr%cps%frac_sno(c) = min( cptr%cps%snow_depth(c)/0.05_rk8, 1._rk8)
       end if
     end do

@@ -821,6 +821,9 @@ program mksurfdata
                     'Error add BF_STORAGE long_name')
     istatus = nf90_put_att(ncid, ibfsvar, 'units','mm')
     call checkncerr(istatus,__FILE__,__LINE__,'Error add BF_STORAGE units')
+    istatus = nf90_put_att(ncid, ibfsvar, '_FillValue',vmisdat)
+    call checkncerr(istatus,__FILE__,__LINE__, &
+                    'Error add BF_STORAGE Fill Value')
   else
     write(stdout,*) 'No mksrf_baseflow.nc: constant baseflow decay length'
   end if
