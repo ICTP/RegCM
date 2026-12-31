@@ -48,6 +48,7 @@ DEFAULTS = {
         'workdir': None,
         'logfile': None,
         'deflate': 1,
+        'quantize': True,
         'repack': True,
         'allow_unbranded': False,
     },

@@ -31,6 +31,10 @@ output:
   directory: /scratch/claude/regcmor/test/out
   # netCDF compression level, 0 for none
   deflate: 1
+  # Keep only the significant digits of each variable (netCDF BitGroom,
+  # table in regcmor/digits.py), for a better compression; false keeps
+  # all the digits
+  quantize: true
   # HDF5 internal packing of the archive specifications with h5repack
   # (consolidated metadata, single chunk time); needs the HDF5 tools
   repack: true

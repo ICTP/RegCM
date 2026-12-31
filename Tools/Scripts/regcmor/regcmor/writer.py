@@ -27,6 +27,7 @@ import numpy as np
 from . import cv as cvmod
 from . import grid as gridmod
 from . import recipes as rec
+from .digits import significant_digits
 from .regcm import TIME_UNITS, RegcmFile, RegcmSeries
 
 LOGGER = logging.getLogger(__name__)
@@ -339,7 +340,7 @@ def run_job(workdir, config, catalog, job):
             var = cmor.variable(name, fx.units, [gid],
                                 missing_value=MISSING,
                                 original_name=fx.original, **extra)
-            _compress(cmor, var, config)
+            _compress(cmor, var, name, config)
             data = rec.apply_where(fx.read(first, config), spec, mask)
             cmor.write(var, _fill(data))
             return [finish(cmor.close(var, file_name=True), name, config)]
@@ -367,7 +368,7 @@ def run_job(workdir, config, catalog, job):
             kwargs['positive'] = entry['positive']
         var = cmor.variable(name, group.units[name] or entry['units'],
                             axes, missing_value=MISSING, **kwargs)
-        _compress(cmor, var, config)
+        _compress(cmor, var, name, config)
         if hasattr(cmor, 'set_chunking'):
             # not in CMOR 3.13: there the h5repack step sets the chunks
             cmor.set_chunking(var, chunking)
@@ -395,6 +396,12 @@ def run_job(workdir, config, catalog, job):
             for name, var in variables.items()]
 
 
+# Quantization algorithm (netCDF NC_QUANTIZE_BITGROOM), and the attribute
+# the netCDF library adds: not a CF name, and CMOR writes the same number
+# in quantization_nsd
+BITGROOM = 1
+BITGROOM_ATTRIBUTE = '_QuantizeBitGroomNumberOfSignificantDigits'
+
 # CF-1.11 units_metadata CMOR does not write
 TEMPERATURE_UNITS = ('K', 'degC', 'Celsius')
 
@@ -415,6 +422,8 @@ def finish(path, name, config=None):
                         c < n for c, n in zip(chunks, v.shape)):
                     single.append((v.name, v.shape))
         var = ds.variables[name]
+        if BITGROOM_ATTRIBUTE in var.ncattrs():
+            var.delncattr(BITGROOM_ATTRIBUTE)
         if (getattr(var, 'units', '') in TEMPERATURE_UNITS
                 and 'temperature' in getattr(var, 'standard_name', '')):
             var.setncattr('units_metadata', 'temperature: on_scale')
@@ -452,12 +461,18 @@ def repack(path, single, level=1):
     os.replace(tmp, path)
 
 
-def _compress(cmor, var, config):
+def _compress(cmor, var, name, config):
     level = int(config['output'].get('deflate', 1))
     if level > 0:
         cmor.set_deflate(var, 1, 1, level)
     else:
         cmor.set_deflate(var, 0, 0, 0)
+    if config['output'].get('quantize', True):
+        if hasattr(cmor, 'set_quantize'):
+            cmor.set_quantize(var, BITGROOM, significant_digits(name))
+        else:
+            LOGGER.warning('%s: this CMOR has no set_quantize, all the '
+                           'digits are kept', name)
 
 
 def remove_partial(outdir, names, freq):
