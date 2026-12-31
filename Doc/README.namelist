@@ -987,6 +987,12 @@
  tcrit = 1.0,           ! Where the forcing has only the total
                         ! precipitation (clmsa, luse_cru), it falls as
                         ! snow below this lowest level temperature (C)
+ n_melt_coef = 200.0,   ! Snow cover fraction during melt (Swenson and
+ n_melt_min = 0.0,      ! Lawrence 2012): shape parameter
+                        ! n_melt = max(n_melt_min,
+                        !   n_melt_coef/max(10,std_elev)), std_elev the
+                        ! subgrid elevation std (m). Larger n_melt keeps
+                        ! more snow cover for the same snow water.
  zetamaxstable = 2.0,   ! Upper limit of z/L (stability parameter at
                         ! the forcing height) in stable conditions
                         ! (CTSM zetamaxstable: 2.0 clm4_5, 0.5 clm5_0)

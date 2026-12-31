@@ -33,7 +33,7 @@ module mod_clm_control
           use_c13, use_c14, irrigate,                         &
           spinup_state, override_bgc_restart_mismatch_dump,   &
           source, ialblawr, ialbictp, tcrit, q10_maintenance, &
-          luse_cru
+          luse_cru, n_melt_coef, n_melt_min
   use mod_clm_varpar, only : numrad
   use mod_clm_varctl, only : ctitle, caseid, nsrest, DoForceRestart
   use mod_clm_varctl, only : DoSurfaceSaturate
@@ -173,6 +173,8 @@ module mod_clm_control
     namelist /clm_inparm / co2_type
 
     namelist /clm_inparm / ialblawr, ialbictp
+
+    namelist /clm_inparm / n_melt_coef, n_melt_min
 
     namelist /clm_inparm / tcrit
 
@@ -415,6 +417,11 @@ module mod_clm_control
     ! Rain or snow
 
     call bcast(tcrit)
+
+    ! Snow cover fraction during melt
+
+    call bcast(n_melt_coef)
+    call bcast(n_melt_min)
 
 #ifdef CN
     call bcast(suplnitro,len(suplnitro))
@@ -730,6 +737,8 @@ module mod_clm_control
                    &(0 Lee-Pielke beta, 1 SL14) = ',soil_resis_method
     write(stdout,*) '   snow thermal conductivity &
                    &(0 Jordan 1991, 1 Sturm 1997) = ',snow_tk_method
+    write(stdout,*) '   snow cover melt shape n_melt = max(',n_melt_min, &
+                   ',',n_melt_coef,'/max(10,std_elev))'
     write(stdout,*) '   maximum z/L in stable surface layer &
                    &= ',zetamaxstable
     write(stdout,*) '   forcing height above the ground &

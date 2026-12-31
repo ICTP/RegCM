@@ -110,6 +110,11 @@ module mod_clm_varctl
   ! MODIS MCD43D climatology (same broadband albedo as the default).
   ! ialblawr = 1 takes precedence.
   integer(ik4), public :: ialbictp = 1
+  ! Shape of the snow cover fraction during melt (Swenson and Lawrence
+  ! 2012): n_melt = n_melt_coef/max(10,std_elev), at least n_melt_min.
+  ! A larger n_melt keeps more cover for the same snow water.
+  real(rk8), public :: n_melt_coef = 200.0_rk8
+  real(rk8), public :: n_melt_min = 0.0_rk8
   ! true => write global average diagnostics to std out
   logical, public :: wrtdia = .false.
   ! atmospheric CO2 molar ratio (by volume) (umol/mol)
