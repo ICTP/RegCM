@@ -28,7 +28,8 @@ module mod_clm_initimeconst
   use mod_clm_varcon, only : icol_road_imperv, zlak, dzlak
   use mod_clm_varcon, only : zsoi, dzsoi, zisoi, dzsoi_decomp
   use mod_clm_varcon, only : pc, mu
-  use mod_clm_varctl, only : fsurdat, ialblawr, ialbictp
+  use mod_clm_varctl, only : fsurdat, ialblawr, ialbictp, n_melt_coef, &
+    n_melt_min
   use mod_clm_varctl, only : fsnowoptics, fsnowaging
   use mod_clm_varsur, only : pctspec
   use mod_clm_pftvarcon, only : allom1, allom1s, allom2, allom2s, allom3, &
@@ -1238,7 +1239,7 @@ module mod_clm_initimeconst
         topo_slope(c) = max(tslope(g),0.2_rk8)
       end if
 
-      n_melt(c) = 200.0/max(10.0_rk8,topo_std(c))
+      n_melt(c) = max(n_melt_min,n_melt_coef/max(10.0_rk8,topo_std(c)))
 
       ! microtopographic parameter, units are meters
       minslope=0.05
