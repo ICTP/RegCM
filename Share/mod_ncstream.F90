@@ -18,8 +18,7 @@ module mod_ncstream
   use mod_intkinds, only : ik4, ik8
   use mod_realkinds, only : rk4, rk8, rkx
   use mod_stdio, only : stderr, stdout
-  use mod_constants, only : d_1000, d_one, d_two, deg180, deg360, deg90, &
-    degrad, earthrad, erkm, halfpi, mathpi, raddeg
+  use mod_constants, only : d_1000, earthrad, erkm, raddeg
   use mod_dynparam, only : calendar, clat, clon, cntri, cntrj, domname, ds, &
     ical, idynamic, iomode, iproj, iy, jx, kz, mo_a0, mo_h, mo_lcap, mo_ztop, &
     myid, ncfilter, ncfilter_nparams, ncfilter_params, ndpmax, npgwlev, nsg, &
@@ -49,6 +48,7 @@ module mod_ncstream
     ncvariable_4d, ncvariable_standard, nv_dim, soil_layer_dim, &
     spectral_b_dim, spectral_dim, texture_dim, time_bound_dim, time_dim, &
     water_depth_dim
+  use mod_projections, only : rotated_centre
   use mod_zita, only : md_ak, md_bk, zitasigma
   use mpi_f08, only : mpi_comm_null
 #ifdef PNETCDF
@@ -415,7 +415,7 @@ module mod_ncstream
 #endif
       character(len=16), dimension(8) :: tempstr
       real(rkx) :: xds, x0
-      real(rk8) :: rlat0, rlon0
+      real(rk8) :: rlat0, rlon0, xcen, ycen, hcell
       type(ncattribute_string) :: attc
       type(ncattribute_real8) :: attr
       type(ncattribute_real8_array) :: attra
@@ -999,18 +999,25 @@ module mod_ncstream
       else
         xds = ds
       end if
+      ! Distance, in grid points, of the domain centre from the first point
+      ! of the file. The centre is in the middle of the internal cross
+      ! points (jx-3). A file with the boundary holds the jx dot points:
+      ! the centre is at the cross point jx/2, half a model cell before the
+      ! middle of the file.
+      xcen = (real(stream%len_dims(jx_dim),rk8)-1.0_rk8)*0.5_rk8
+      ycen = (real(stream%len_dims(iy_dim),rk8)-1.0_rk8)*0.5_rk8
+      hcell = 0.5_rk8
+      if ( stream%l_subgrid ) hcell = 0.5_rk8*real(nsg,rk8)
+      if ( stream%l_bound .or. stream%l_band ) xcen = xcen - hcell
+      if ( stream%l_bound .or. stream%l_crm ) ycen = ycen - hcell
       if ( iproj /= 'ROTLLR' ) then
-        buffer%doublebuff(1) = &
-          -real(((real(stream%len_dims(jx_dim),rkx)-d_one)/d_two) * &
-                    xds * d_1000,rk8)
+        buffer%doublebuff(1) = -xcen*real(xds*d_1000,rk8)
         do i = 2, stream%len_dims(jx_dim)
           buffer%doublebuff(i) = &
             real(real(buffer%doublebuff(i-1),rkx)+xds*d_1000,rk8)
         end do
         call outstream_writevar(ncout,stvar%jx_var,nocopy)
-        buffer%doublebuff(1) = &
-          -real(((real(stream%len_dims(iy_dim),rkx)-d_one)/d_two) * &
-                    xds * d_1000,rk8)
+        buffer%doublebuff(1) = -ycen*real(xds*d_1000,rk8)
         do i = 2, stream%len_dims(iy_dim)
           buffer%doublebuff(i) = &
             real(real(buffer%doublebuff(i-1),rkx)+xds*d_1000,rk8)
@@ -1018,24 +1025,23 @@ module mod_ncstream
         call outstream_writevar(ncout,stvar%iy_var,nocopy)
       else
         xds = xds/erkm*raddeg
-        call compute_zero_rotated(rlat0,rlon0)
-        buffer%doublebuff(1) = rlon0 - &
-          real(((real(stream%len_dims(jx_dim),rkx)-d_one)/d_two)*xds,rk8)
+        call rotated_centre(real(clat,rk8),real(clon,rk8), &
+                            real(plat,rk8),real(plon,rk8),rlat0,rlon0)
+        buffer%doublebuff(1) = rlon0 - xcen*real(xds,rk8)
         do i = 2, stream%len_dims(jx_dim)
           buffer%doublebuff(i) = &
             real(real(buffer%doublebuff(i-1),rkx)+xds,rk8)
         end do
         where ( buffer%doublebuff(1:stream%len_dims(jx_dim)) > 180.0 )
           buffer%doublebuff(1:stream%len_dims(jx_dim)) = &
-            360.0_rk8 - buffer%doublebuff(1:stream%len_dims(jx_dim))
+            buffer%doublebuff(1:stream%len_dims(jx_dim)) - 360.0_rk8
         end where
         where ( buffer%doublebuff(1:stream%len_dims(jx_dim)) < -180.0 )
           buffer%doublebuff(1:stream%len_dims(jx_dim)) = &
             360.0_rk8 + buffer%doublebuff(1:stream%len_dims(jx_dim))
         end where
         call outstream_writevar(ncout,stvar%jx_var,nocopy)
-        buffer%doublebuff(1) = rlat0 - &
-          real(((real(stream%len_dims(iy_dim),rkx)-d_one)/d_two)*xds,rk8)
+        buffer%doublebuff(1) = rlat0 - ycen*real(xds,rk8)
         do i = 2, stream%len_dims(iy_dim)
           buffer%doublebuff(i) = &
             real(real(buffer%doublebuff(i-1),rkx)+xds,rk8)
@@ -1132,64 +1138,6 @@ module mod_ncstream
         buffer%doublebuff(8) = 0.00000400_rk8
         call outstream_writevar(ncout,stvar%spectral_var,nocopy)
       end if
-
-      contains
-
-      subroutine compute_zero_rotated(rlat0,rlon0)
-        implicit none
-        real(rk8), intent(out) :: rlat0, rlon0
-        real(rk8) :: pphi, plam
-        real(rk8) :: cphi, clam
-        pphi = degrad*plat
-        plam = degrad*plon
-        if ( plam < 0.0_rk8 ) then
-          plam = plam + mathpi
-        else if ( plam > 0.0_rk8 ) then
-          plam = plam - mathpi
-        else
-          plam = 0.0_rk8
-        end if
-        if ( pphi > 0.0_rk8 ) then
-          pphi = halfpi-pphi
-        else if ( pphi < 0.0_rk8 ) then
-          pphi = -(halfpi+pphi)
-        else
-          pphi = 0.0_rk8
-        end if
-        if ( clat >  deg90 ) then
-          cphi = degrad*(deg90 - clat)
-        else if ( clat < -deg90 ) then
-          cphi = degrad*(clat + deg90)
-        else
-          cphi = degrad*clat
-        end if
-        if ( clon >  deg180 ) then
-          clam = degrad*(clon - deg360)
-        else if ( clon < -deg180 ) then
-          clam = degrad*(clon + deg360)
-        else
-          clam = degrad*clon
-        end if
-        rlat0 = asin(-cos(cphi)*sin(pphi)*cos(clam-plam) + &
-                    sin(cphi)*cos(pphi))
-        if ( abs(abs(rlat0)-halfpi) > 1.0e-7_rk8 .and. &
-             abs(pphi) > 1.0e-7_rk8 ) then
-          rlon0 = (sin(cphi)-cos(pphi)*sin(rlat0)) / &
-                  (sin(pphi)*cos(rlat0))
-          if ( rlon0 < -1.0_rk8 .and. &
-               rlon0 > -1.00001_rk8 ) rlon0 = -1.0_rk8
-          if ( rlon0 >  1.0_rk8 .and. &
-               rlon0 <  1.00001_rk8 ) rlon0 =  1.0_rk8
-          rlon0 = acos(rlon0)
-          if ( clam < plam ) then
-            rlon0 = -rlon0
-          end if
-        else
-          rlon0 = clam
-        end if
-        rlat0 = raddeg*rlat0
-        rlon0 = raddeg*rlon0
-      end subroutine compute_zero_rotated
 
     end subroutine outstream_enable
 

@@ -40,6 +40,9 @@ module mod_projections
     integer(ik4) :: nlat, nlon
     logical :: staggerx, staggery
     logical :: rotparam
+    ! Points per model cell and direction: 1 for the model grid, nsg for
+    ! its subgrid (nlon, nlat and ds are the ones of the subgrid)
+    integer(ik4) :: nsub = 1
   end type anyprojparams
 
   type regcm_projdata
@@ -190,7 +193,8 @@ module mod_projections
     end subroutine map_factor
   end interface
 
-  public :: anyprojparams, regcm_projection
+  public :: anyprojparams, regcm_projection, rotated_centre, &
+    file_centre
 
   contains
 
@@ -324,6 +328,37 @@ module mod_projections
     if ( associated(pj%p) ) deallocate(pj%p)
   end subroutine destruct
 
+  !
+  ! Position of the domain centre in a file with nlon x nlat cross points,
+  ! from the coordinates lat1, lon1 of its first point. The model output
+  ! has only the internal points, with the centre in the middle. The files
+  ! with the boundary (DOMAIN, ICBC) have the centre half a model cell
+  ! before it. Sets staggerx, staggery and nsub of pjpara.
+  !
+  subroutine file_centre(pjpara,lat1,lon1)
+    implicit none
+    type(anyprojparams), intent(inout) :: pjpara
+    real(rkx), intent(in) :: lat1, lon1
+    type(anyprojparams) :: pp
+    type(regcm_projection) :: pj
+    real(rkx) :: ri, rj
+    pp = pjpara
+    pp%rotparam = .false.
+    pp%staggerx = .true.
+    pp%staggery = .true.
+    pp%nsub = 1
+    call pj%initialize(pp)
+    call pj%llij(lat1,lon1,ri,rj)
+    call pj%destruct( )
+    ! Index 1 with the centre in the middle, 1+nsg/2 with the boundary
+    pjpara%staggerx = ( ri < 1.25_rkx )
+    pjpara%staggery = ( rj < 1.25_rkx )
+    pjpara%nsub = 1
+    if ( .not. pjpara%staggerx .and. .not. pjpara%staggery ) then
+      pjpara%nsub = max(1,nint(2.0_rkx*(ri-1.0_rkx)))
+    end if
+  end subroutine file_centre
+
   subroutine initialize(pj,pjpara)
     implicit none
     class(regcm_projection), intent(out) :: pj
@@ -340,12 +375,16 @@ module mod_projections
     ! of the namelist). The centre is at index ci+1, cj+1. The projections
     ! working with the grid index (LAMCON, POLSTR, NORMER, ROTMER) take it
     ! as ci1, cj1; the regular latitude-longitude grids take the offset
-    ! ci, cj.
+    ! ci, cj. The nsub points of a subgrid are centred on the model cross
+    ! point: the centre, at the cross index nlon/2 of the model grid, is at
+    ! the index (nlon-nsub+1)/2 of the subgrid with nlon points.
     !
     ci = real(pjpara%nlon-1,rk8) * 0.5_rk8
     cj = real(pjpara%nlat-1,rk8) * 0.5_rk8
     if ( .not. pjpara%staggerx ) ci = ci - 0.5_rk8
     if ( .not. pjpara%staggery ) cj = cj - 0.5_rk8
+    ci = ci - real(pjpara%nsub-1,rk8) * 0.5_rk8
+    cj = cj - real(pjpara%nsub-1,rk8) * 0.5_rk8
     ci1 = ci + 1.0_rk8
     cj1 = cj + 1.0_rk8
     pj%p%code = pjpara%pcode
@@ -1003,6 +1042,22 @@ module mod_projections
     end if
     rounder = tmpval/1000.0_rkx
   end function rounder
+
+  ! Rotated coordinates of the point clat, clon in the ROTLLR grid with the
+  ! pole at plat, plon (degrees)
+
+  subroutine rotated_centre(clat,clon,plat,plon,rlat,rlon)
+    implicit none
+    real(rk8), intent(in) :: clat, clon, plat, plon
+    real(rk8), intent(out) :: rlat, rlon
+    real(rk8) :: phi0, lam0
+    call get_equator(degrad_r8*plat,degrad_r8*plon,phi0,lam0)
+    call geo_to_rotated(phi0,lam0,degrad_r8*clat,degrad_r8*clon,rlat,rlon)
+    rlat = raddeg_r8*rlat
+    rlon = raddeg_r8*rlon
+    if ( rlon >  deg180 ) rlon = rlon - deg360
+    if ( rlon < -deg180 ) rlon = rlon + deg360
+  end subroutine rotated_centre
 
   ! Arguments in radiants
 

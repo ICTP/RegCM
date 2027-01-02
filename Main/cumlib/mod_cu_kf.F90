@@ -419,7 +419,7 @@ module mod_cu_kf
             relerr, fabeold, aincold, uefrc, ddfrc, tdc, defrc,     &
             rhbar, dmffrc, dilbe
     real(rkx) :: tp, qfrz, qss, pptmlt, dtmelt, &
-            rhh, evac, pptfrz, ppttot
+            rhh, evac, pptfrz, ppttot, rmelt
     integer(ik4) :: nu, nuchm, nnn, klfs
     real(rkx) :: chmin, pm15, chmax, dtrh, rad, dppp
     real(rkx) :: tvdiff, dttot, absomg, absomgtc, frdp
@@ -2090,6 +2090,33 @@ module mod_cu_kf
                 ' MOISTURE ERROR AS FUNCTION OF TOTAL PPT = ', relerr, '%'
         write(stdout,*) 'TDER, CPR, TRPPT = ', tder, cpr*ainc, trppt*ainc
       end if
+      pratec(np) = pptflx*(d_one-fbfrc)/dxsq
+      ! The precipitation reaches the ground liquid if the downdraft has
+      ! taken the latent heat to melt it. Else the frozen part of the
+      ! precipitation generated in the updraft melts falling through the
+      ! layers above freezing, which give the latent heat and cool at most
+      ! to the freezing point: what is left reaches the ground frozen.
+      if ( .not. lmelt ) then
+        pptfrz = d_zero
+        ppttot = d_zero
+        do nk = klcl, ltop
+          pptfrz = pptfrz + pptice(nk,np)
+          ppttot = ppttot + pptliq(nk,np) + pptice(nk,np)
+        end do
+        if ( ppttot > d_zero ) then
+          psolid(np) = pratec(np)*min(pptfrz/ppttot,d_one)
+        end if
+        do nk = min(ml,kx), 1, -1
+          if ( psolid(np) <= d_zero ) exit
+          if ( tg(nk) <= tzero ) cycle
+          cpm = cpd*(d_one + 0.887_rkx*qg(nk))
+          ! Melting rate, kg/m2/s
+          rmelt = min(psolid(np), &
+                      cpm*(tg(nk)-tzero)*ems(nk)/(dxsq*wlhf*timec))
+          tg(nk) = tg(nk) - rmelt*wlhf*timec*dxsq/(cpm*ems(nk))
+          psolid(np) = psolid(np) - rmelt
+        end do
+      end if
       !
       ! Feedback to resolvable scale tendencies.
       !
@@ -2150,21 +2177,6 @@ module mod_cu_kf
         dtdt(k,np) = (tg(k)-t0(k,np))/timec
         dqdt(k,np) = (qg(k)-q0(k,np))/timec
       end do
-      pratec(np) = pptflx*(d_one-fbfrc)/dxsq
-      ! The precipitation reaches the ground liquid if the downdraft has
-      ! taken the latent heat to melt it, else with the frozen part of the
-      ! precipitation generated in the updraft.
-      if ( .not. lmelt ) then
-        pptfrz = d_zero
-        ppttot = d_zero
-        do nk = klcl, ltop
-          pptfrz = pptfrz + pptice(nk,np)
-          ppttot = ppttot + pptliq(nk,np) + pptice(nk,np)
-        end do
-        if ( ppttot > d_zero ) then
-          psolid(np) = pratec(np)*min(pptfrz/ppttot,d_one)
-        end if
-      end if
       ktop(np) = ltop
       kbot(np) = lcl
       if ( istop == 1 ) then

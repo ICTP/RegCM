@@ -807,7 +807,8 @@ module mod_intldtr
     real(rkx), parameter :: zmiss = -1000.0_rkx
     real(rk8), allocatable, dimension(:) :: z
     real(rk8) :: lnmn, incx, incy, xx, yy, dym, dxm, half, clat, clon
-    integer(ik4) :: ic, jc, ii, jj, k, l, kc, lc, nkx, nly, n, nq, q
+    real(rk8) :: lon, lon0
+    integer(ik4) :: ic, jc, ii, jj, k, kk, l, kc, lc, nkx, nly, n, nq, q
     integer(ik4) :: n1, n2
 
     lnmn = grdlnmn
@@ -833,37 +834,50 @@ module mod_intldtr
     hq(:,:) = 0.0_rkx
     do ic = 1, iy/nsg
       do jc = 1, jx/nsg
-        ! Cell centre: mean of its subgrid points
+        ! Cell centre: mean of its subgrid points, with the longitudes
+        ! within 180 degrees of the first point of the cell
         clat = 0.0_rk8
         clon = 0.0_rk8
+        lon0 = xlon((jc-1)*nsg+1,(ic-1)*nsg+1)
         do ii = (ic-1)*nsg+1, ic*nsg
           do jj = (jc-1)*nsg+1, jc*nsg
             clat = clat + xlat(jj,ii)
-            if ( lcrosstime ) then
-              clon = clon + mod((xlon(jj,ii)+deg360),deg360)
-            else
-              clon = clon + xlon(jj,ii)
-            end if
+            lon = xlon(jj,ii)
+            if ( lon - lon0 >  180.0_rk8 ) lon = lon - 360.0_rk8
+            if ( lon - lon0 < -180.0_rk8 ) lon = lon + 360.0_rk8
+            clon = clon + lon
           end do
         end do
         clat = clat/real(nq,rk8)
         clon = clon/real(nq,rk8)
+        if ( lcrosstime ) then
+          clon = modulo(clon,360.0_rk8)
+        else if ( clon > 180.0_rk8 ) then
+          clon = clon - 360.0_rk8
+        else if ( clon < -180.0_rk8 ) then
+          clon = clon + 360.0_rk8
+        end if
         yy = (clat-grdltmn)/incy + d_one
         xx = (clon-lnmn)/incx + d_one
         lc = nint(yy)
         kc = nint(xx)
         dxm = max(earthrad_r8*cos(clat*degrad_r8)*incx*degrad_r8,1.0_rk8)
         nkx = int(half/dxm)
+        ! All the longitudes: the window continues across the 180 meridian
+        if ( lonwrap ) nkx = min(nkx,(nlonin-1)/2)
         if ( (2*nly+1)*(2*nkx+1) > size(z) ) then
           deallocate(z)
           allocate(z((2*nly+1)*(2*nkx+1)))
         end if
         n = 0
         do l = max(lc-nly,1), min(lc+nly,nlatin)
-          do k = max(kc-nkx,1), min(kc+nkx,nlonin)
-            if ( imt(k,l) < zmiss ) cycle
+          do k = kc-nkx, kc+nkx
+            kk = k
+            if ( lonwrap ) kk = modulo(k-1,nlonin) + 1
+            if ( kk < 1 .or. kk > nlonin ) cycle
+            if ( imt(kk,l) < zmiss ) cycle
             n = n + 1
-            z(n) = imt(k,l)
+            z(n) = imt(kk,l)
           end do
         end do
         if ( n == 0 ) cycle

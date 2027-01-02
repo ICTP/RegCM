@@ -21,8 +21,8 @@ module mod_ipcc_scenario
   !
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
-  use mod_dynparam, only : dattyp, dirglob, domname, ici1, ici2, inpglob, &
-    iy, jci1, jci2, jx, myid, pthsep
+  use mod_dynparam, only : cmip7_model, dattyp, dirglob, domname, ici1, ici2, &
+    inpglob, iy, jci1, jci2, jx, myid, pthsep
   use mod_mpmessage, only : fatal
   use mod_memutil, only : getmem
   use mod_runparams, only : gas_tweak_factors, ghg_year_const, itweak, &
@@ -58,9 +58,11 @@ module mod_ipcc_scenario
   logical :: lcmip7 = .false.
 
   !
-  ! Greenhouse gases of the driving GCM (dattyp CMIP7), from the file
-  ! domname_GHG.nc in dirglob written by icbc. A gas missing in the file
-  ! comes from the scenario. Each gas (co2, ch4, n2o, cfc11, cfc12) is a
+  ! Greenhouse gases of the driving GCM (dattyp CMIP7), from the monthly
+  ! files domname_GHG.yyyymm0100.nc in dirglob written by icbc. The file of
+  ! the first month of the run (or of the restart) gives the gases to use:
+  ! a gas missing in it comes from the scenario, all of them without the
+  ! file. The files of the following months must have the same gases. Each gas (co2, ch4, n2o, cfc11, cfc12) is a
   ! mole fraction (units attribute) with the dimensions (Fortran order)
   !
   !   (time)               global value
@@ -69,8 +71,9 @@ module mod_ipcc_scenario
   !   (lat,plev,time)      zonal values on pressure levels
   !   (jx,iy,plev,time)    values at the cross points on pressure levels
   !
-  ! The months are in the integer variable date(time) as yyyymm, one
-  ! after the other. Latitude (lat, degrees_north) and pressure (plev,
+  ! The time dimension is one, with the month in the integer variable
+  ! date(time) as yyyymm. The global attribute source_model, if present,
+  ! must be the cmip7_model of the namelist. Latitude (lat, degrees_north) and pressure (plev,
   ! Pa) are interpolated linearly, the pressure in its logarithm, with
   ! the values at the ends outside the range of the data.
   !
@@ -90,8 +93,6 @@ module mod_ipcc_scenario
     [ 1.0e-6_rk8, 1.0e-9_rk8, 1.0e-9_rk8, 1.0e-12_rk8, 1.0e-12_rk8 ]
 
   logical :: lgcmghg = .false.
-  integer(ik4) :: gcm_first = 0
-  integer(ik4) :: gcm_nmon = 0
   integer(ik4) :: gcm_nlat = 1
   integer(ik4) :: gcm_nlev = 1
   integer(ik4) :: gcm_month = -1
@@ -2108,27 +2109,72 @@ module mod_ipcc_scenario
         end if
     end select
     if ( dattyp == 'CMIP7' ) then
-      call init_gcm_ghg( )
+      call init_gcm_ghg(year,month)
       if ( lgcmghg ) then
         call load_gcm_ghg(year,month)
       end if
     end if
   end subroutine set_scenario
   !
-  ! Inquire the GCM greenhouse gases file: the months, the coordinates and
+  ! Name of the GCM greenhouse gases file of the month, as the ICBC files
+  !
+  character(len=1024) function gcm_ghg_file(year,month) result(filename)
+    implicit none
+    integer(ik4), intent(in) :: year, month
+    write(filename,'(a,i0.4,i0.2,a)') trim(dirglob)//pthsep// &
+      trim(domname)//'_GHG.', year, month, '0100.nc'
+  end function gcm_ghg_file
+  !
+  ! Open the GCM greenhouse gases file of the month (I/O processor only)
+  ! and check that it is of this month and of the driving GCM.
+  !
+  subroutine open_gcm_ghg(filename,year,month,ncid)
+    implicit none
+    character(len=*), intent(in) :: filename
+    integer(ik4), intent(in) :: year, month
+    integer(ik4), intent(out) :: ncid
+    integer(ik4) :: ierr, dimid, varid, nt
+    integer(ik4), dimension(1) :: idate
+    character(len=256) :: source
+    ierr = nf90_open(filename,nf90_nowrite,ncid)
+    call ghg_check(ierr,filename,'CANNOT OPEN GCM GHG FILE')
+    ierr = nf90_inq_dimid(ncid,'time',dimid)
+    call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT TIME')
+    ierr = nf90_inquire_dimension(ncid,dimid,len=nt)
+    call ghg_check(ierr,filename,'GCM GHG FILE TIME ERROR')
+    ierr = nf90_inq_varid(ncid,'date',varid)
+    call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT DATE')
+    ierr = nf90_get_var(ncid,varid,idate,[1],[1])
+    call ghg_check(ierr,filename,'GCM GHG FILE DATE ERROR')
+    if ( nt /= 1 .or. idate(1) /= year*100+month ) then
+      write (stderr,*) 'Months ', nt, ', first ', idate(1), ' in ', &
+        trim(filename)
+      call fatal(__FILE__,__LINE__,'GCM GHG FILE NOT OF THIS MONTH')
+    end if
+    source = ''
+    ierr = nf90_get_att(ncid,nf90_global,'source_model',source)
+    if ( ierr == nf90_noerr .and. source /= cmip7_model ) then
+      write (stderr,*) 'The gases in ', trim(filename), ' are of ', &
+        trim(source), ', cmip7_model is ', trim(cmip7_model)
+      write (stderr,*) 'Run icbc again or remove the file.'
+      call fatal(__FILE__,__LINE__,'GCM GHG FILE OF ANOTHER GCM')
+    end if
+  end subroutine open_gcm_ghg
+  !
+  ! Inquire the GCM greenhouse gases file of the month: the coordinates and
   ! the gases in it with their dimensions and units.
   !
-  subroutine init_gcm_ghg( )
+  subroutine init_gcm_ghg(year,month)
     implicit none
+    integer(ik4), intent(in) :: year, month
     character(len=1024) :: filename
     character(len=nf90_max_name) :: dname
     character(len=64) :: units
     integer(ik4) :: ncid, dimid, varid, ierr, igas, n, ndims, ishape
     integer(ik4) :: nlen
     integer(ik4), dimension(4) :: dimids
-    integer(ik4), dimension(7) :: imeta
+    integer(ik4), dimension(5) :: imeta
     integer(ik4), dimension(n_greenhouse_gases) :: ishapes
-    integer(ik4), allocatable, dimension(:) :: idate
     real(rkx), dimension(n_greenhouse_gases) :: scales
     real(rk8), allocatable, dimension(:) :: rtmp
     character(len=12) :: dnames
@@ -2138,28 +2184,10 @@ module mod_ipcc_scenario
     ishapes(:) = 0
     scales(:) = 1.0_rkx
     if ( myid == iocpu ) then
-      filename = trim(dirglob)//pthsep//trim(domname)//'_GHG.nc'
+      filename = gcm_ghg_file(year,month)
       inquire(file=filename,exist=lexist)
       if ( lexist ) then
-        ierr = nf90_open(filename,nf90_nowrite,ncid)
-        call ghg_check(ierr,filename,'CANNOT OPEN GCM GHG FILE')
-        ierr = nf90_inq_dimid(ncid,'time',dimid)
-        call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT TIME')
-        ierr = nf90_inquire_dimension(ncid,dimid,len=gcm_nmon)
-        call ghg_check(ierr,filename,'GCM GHG FILE TIME ERROR')
-        allocate(idate(gcm_nmon))
-        ierr = nf90_inq_varid(ncid,'date',varid)
-        call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT DATE')
-        ierr = nf90_get_var(ncid,varid,idate)
-        call ghg_check(ierr,filename,'GCM GHG FILE DATE ERROR')
-        gcm_first = (idate(1)/100)*12 + mod(idate(1),100) - 1
-        do n = 2, gcm_nmon
-          if ( (idate(n)/100)*12 + mod(idate(n),100) - 1 /= &
-               gcm_first + n - 1 ) then
-            call fatal(__FILE__,__LINE__, &
-                       'GCM GHG FILE MONTHS NOT CONTIGUOUS')
-          end if
-        end do
+        call open_gcm_ghg(filename,year,month,ncid)
         ! Latitudes, stored increasing
         ierr = nf90_inq_dimid(ncid,'lat',dimid)
         if ( ierr == nf90_noerr ) then
@@ -2268,29 +2296,27 @@ module mod_ipcc_scenario
         ierr = nf90_close(ncid)
         call ghg_check(ierr,filename,'CANNOT CLOSE GCM GHG FILE')
         imeta(1) = 1
-        imeta(2) = gcm_nmon
-        imeta(3) = gcm_first
-        imeta(4) = gcm_nlat
-        imeta(5) = gcm_nlev
-        if ( gcm_latrev ) imeta(6) = 1
-        if ( gcm_levrev ) imeta(7) = 1
-        write(stdout,'(a,i0.6,a,i0.6)') ' GCM greenhouse gases from ', &
-          idate(1), ' to ', idate(gcm_nmon)
-        deallocate(idate)
+        imeta(2) = gcm_nlat
+        imeta(3) = gcm_nlev
+        if ( gcm_latrev ) imeta(4) = 1
+        if ( gcm_levrev ) imeta(5) = 1
+        write(stdout,*) 'GCM greenhouse gases from ', trim(filename)
       else
         write(stdout,*) 'No GCM greenhouse gases file ', trim(filename)
+        write(stdout,*) 'All the gases are from the scenario'
       end if
     end if
     call bcast(imeta)
-    if ( imeta(1) == 0 ) return
+    if ( imeta(1) == 0 ) then
+      gcm_month = year*12 + month - 1
+      return
+    end if
     call bcast(ishapes)
     call bcast(scales)
-    gcm_nmon = imeta(2)
-    gcm_first = imeta(3)
-    gcm_nlat = imeta(4)
-    gcm_nlev = imeta(5)
-    gcm_latrev = ( imeta(6) == 1 )
-    gcm_levrev = ( imeta(7) == 1 )
+    gcm_nlat = imeta(2)
+    gcm_nlev = imeta(3)
+    gcm_latrev = ( imeta(4) == 1 )
+    gcm_levrev = ( imeta(5) == 1 )
     if ( any(ishapes == 2) .or. any(ishapes == 4) ) then
       if ( .not. associated(gcm_lat) ) then
         call getmem(gcm_lat,1,gcm_nlat,'ipcc_scenario:gcm_lat')
@@ -2414,22 +2440,43 @@ module mod_ipcc_scenario
     implicit none
     integer(ik4), intent(in) :: year, month
     character(len=1024) :: filename
-    integer(ik4) :: imon, irec, igas, ncid, varid, ierr, nl, nz
+    integer(ik4) :: imon, igas, ncid, dimid, varid, ierr, nl, nz
+    logical :: lexist
     integer(ik4), dimension(4) :: istart, icount
     real(rkx), dimension(:,:,:), pointer, contiguous :: buf => null()
     real(rkx), dimension(:,:), allocatable :: zbuf
 
     imon = year*12 + month - 1
     if ( imon == gcm_month ) return
-    irec = imon - gcm_first + 1
-    if ( irec < 1 .or. irec > gcm_nmon ) then
-      write (stderr,*) 'No GCM greenhouse gases for ', year, month
-      call fatal(__FILE__,__LINE__,'GCM GHG NOT AVAILABLE FOR THIS MONTH')
-    end if
-    filename = trim(dirglob)//pthsep//trim(domname)//'_GHG.nc'
+    filename = gcm_ghg_file(year,month)
     if ( myid == iocpu ) then
-      ierr = nf90_open(filename,nf90_nowrite,ncid)
-      call ghg_check(ierr,filename,'CANNOT OPEN GCM GHG FILE')
+      inquire(file=filename,exist=lexist)
+      if ( .not. lexist ) then
+        write (stderr,*) 'No GCM greenhouse gases file ', trim(filename)
+        call fatal(__FILE__,__LINE__,'GCM GHG NOT AVAILABLE FOR THIS MONTH')
+      end if
+      call open_gcm_ghg(filename,year,month,ncid)
+      ! Same gases and levels of the first month
+      do igas = 1, n_greenhouse_gases
+        ierr = nf90_inq_varid(ncid,trim(ghgname(igas)),varid)
+        if ( (ierr == nf90_noerr) .neqv. gcm(igas)%lset ) then
+          write (stderr,*) 'Gas ', trim(ghgname(igas)), ' in ', &
+            trim(filename)
+          call fatal(__FILE__,__LINE__, &
+                     'GCM GHG FILES WITH DIFFERENT GASES')
+        end if
+      end do
+      if ( any(gcm(:)%llev) ) then
+        ierr = nf90_inq_dimid(ncid,'plev',dimid)
+        call ghg_check(ierr,filename,'GCM GHG FILE WITHOUT PLEV')
+        ierr = nf90_inquire_dimension(ncid,dimid,len=nl)
+        call ghg_check(ierr,filename,'GCM GHG FILE PLEV ERROR')
+        if ( nl /= gcm_nlev ) then
+          write (stderr,*) 'Levels ', nl, ' in ', trim(filename)
+          call fatal(__FILE__,__LINE__, &
+                     'GCM GHG FILES WITH DIFFERENT LEVELS')
+        end if
+      end if
     end if
     do igas = 1, n_greenhouse_gases
       if ( .not. gcm(igas)%lset ) cycle
@@ -2438,10 +2485,10 @@ module mod_ipcc_scenario
         if ( myid == iocpu ) then
           allocate(buf(jx,iy,nl))
           if ( gcm(igas)%llev ) then
-            istart = [ 1, 1, 1, irec ]
+            istart = [ 1, 1, 1, 1 ]
             icount = [ jx, iy, nl, 1 ]
           else
-            istart(1:3) = [ 1, 1, irec ]
+            istart(1:3) = [ 1, 1, 1 ]
             icount(1:3) = [ jx, iy, 1 ]
           end if
           call ghg_varid(ncid,igas,filename,varid)
@@ -2463,13 +2510,13 @@ module mod_ipcc_scenario
           call ghg_varid(ncid,igas,filename,varid)
           if ( gcm(igas)%llat .and. gcm(igas)%llev ) then
             ierr = nf90_get_var(ncid,varid,gcm(igas)%zv, &
-                                [1,1,irec],[nz,nl,1])
+                                [1,1,1],[nz,nl,1])
           else if ( gcm(igas)%llat ) then
             ierr = nf90_get_var(ncid,varid,gcm(igas)%zv, &
-                                [1,irec],[nz,1])
+                                [1,1],[nz,1])
           else
             ierr = nf90_get_var(ncid,varid,gcm(igas)%zv(:,1), &
-                                [irec],[1])
+                                [1],[1])
           end if
           call ghg_check(ierr,filename,'GCM GHG FILE: READ ERROR '// &
                          trim(ghgname(igas)))
@@ -2498,6 +2545,30 @@ module mod_ipcc_scenario
       write(stdout,'(a,i0.4,i0.2)') ' Load GCM GHG for ', year, month
     end if
   end subroutine load_gcm_ghg
+  !
+  ! The run is using the scenario for all the gases: stop at a month with
+  ! the GCM file, which a restart in the month would use.
+  !
+  subroutine check_no_gcm_ghg(year,month)
+    implicit none
+    integer(ik4), intent(in) :: year, month
+    character(len=1024) :: filename
+    integer(ik4) :: imon
+    logical :: lexist
+    imon = year*12 + month - 1
+    if ( imon == gcm_month ) return
+    if ( myid == iocpu ) then
+      filename = gcm_ghg_file(year,month)
+      inquire(file=filename,exist=lexist)
+      if ( lexist ) then
+        write (stderr,*) 'Found ', trim(filename)
+        write (stderr,*) 'The run started without GCM greenhouse gases: ', &
+          'remove the GHG files or write them for all the months.'
+        call fatal(__FILE__,__LINE__,'GCM GHG ONLY FOR PART OF THE RUN')
+      end if
+    end if
+    gcm_month = imon
+  end subroutine check_no_gcm_ghg
 
   subroutine ghg_varid(ncid,igas,filename,varid)
     implicit none
@@ -2795,6 +2866,8 @@ module mod_ipcc_scenario
     integer(ik4) :: isely
     if ( lgcmghg ) then
       call load_gcm_ghg(year,month)
+    else if ( dattyp == 'CMIP7' ) then
+      call check_no_gcm_ghg(year,month)
     end if
     if ( .not. (lcmip6 .or. lcmip7) ) return
     isely = ghg_year(year)

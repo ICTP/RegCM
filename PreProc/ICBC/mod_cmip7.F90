@@ -631,14 +631,10 @@ module mod_cmip7
     end subroutine get_cmip7
 
     !
-    ! Write the monthly CO2 of the GCM (ppm on latitude bands of equal
-    ! width from the South Pole) for all the months of the run in the
-    ! file domname_CO2.nc, read by the model in place of the scenario CO2.
-    !
-    !
-    ! Greenhouse gases of the GCM for the months of the run, in the file
-    ! domname_GHG.nc read by the model (mod_ipcc_scenario) in place of
-    ! the scenario values, with the dimensions of the GCM data:
+    ! Greenhouse gases of the GCM for the months of the run, one file for
+    ! each month with the name of the ICBC files, domname_GHG.yyyymm0100.nc,
+    ! read by the model (mod_ipcc_scenario) in place of the scenario values,
+    ! with the dimensions of the GCM data:
     !   EC-Earth3-ESM-1-1  CO2 global mean near surface  (time)
     !   CanESM5-1          CO2 on 19 pressure levels     (jx,iy,plev,time)
     !   CNRM-ESM2-1e       CO2, CH4, N2O on the model levels, written on
@@ -647,7 +643,8 @@ module mod_cmip7
     !                      pressure levels               (jx,iy,plev,time)
     ! The horizontal fields are interpolated on the model cross points.
     ! A gas without the data of all the months is not written, and the
-    ! model takes it from the scenario.
+    ! model takes it from the scenario. If no gas is written, the files of
+    ! these months from a previous icbc are removed.
     !
     subroutine write_cmip7_ghg( )
       implicit none
@@ -714,7 +711,15 @@ module mod_cmip7
           call next_month(y,m)
         end do
       end do
-      if ( .not. any(lgas(1:ngas)) ) return
+      if ( .not. any(lgas(1:ngas)) ) then
+        y = y1
+        m = m1
+        do n = 1, nmon
+          call remove_ghg(ghg_file(y,m))
+          call next_month(y,m)
+        end do
+        return
+      end if
       ig1 = findloc(lgas(1:ngas),.true.,1)
 
       nk = 1
@@ -734,89 +739,14 @@ module mod_cmip7
         call getmem(gh,1,jx,1,iy,1,nk,'cmip7:gh')
       end if
 
-      filename = trim(dirglob)//pthsep//trim(domname)//'_GHG.nc'
-      istatus = nf90_create(filename,ior(nf90_clobber,nf90_netcdf4),ncid)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error create '//filename)
-      istatus = nf90_def_dim(ncid,'time',nmon,idtim)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error define time dim')
-      istatus = nf90_def_var(ncid,'date',nf90_int,idtim,ivdat)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error define date var')
-      istatus = nf90_put_att(ncid,ivdat,'long_name','Year and month')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
-      istatus = nf90_put_att(ncid,ivdat,'units','yyyymm')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
-      ! Coordinates of the model cross points, for the gridded gases and
-      ! to place the file on a map
-      istatus = nf90_def_dim(ncid,'jx',jx,idjx)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error define jx dim')
-      istatus = nf90_def_dim(ncid,'iy',iy,idiy)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error define iy dim')
-      istatus = nf90_def_var(ncid,'xlat',nf90_float,[idjx,idiy],ivlat)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error define xlat var')
-      istatus = nf90_put_att(ncid,ivlat,'long_name','Latitude')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
-      istatus = nf90_put_att(ncid,ivlat,'standard_name','latitude')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
-      istatus = nf90_put_att(ncid,ivlat,'units','degrees_north')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
-      istatus = nf90_def_var(ncid,'xlon',nf90_float,[idjx,idiy],ivlon)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error define xlon var')
-      istatus = nf90_put_att(ncid,ivlon,'long_name','Longitude')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
-      istatus = nf90_put_att(ncid,ivlon,'standard_name','longitude')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
-      istatus = nf90_put_att(ncid,ivlon,'units','degrees_east')
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
-      if ( lgrid ) then
-        istatus = nf90_def_dim(ncid,'plev',nk,idlev)
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error define plev dim')
-        istatus = nf90_def_var(ncid,'plev',nf90_double,idlev,ivlev)
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error define plev var')
-        istatus = nf90_put_att(ncid,ivlev,'units','Pa')
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error plev attribute')
-      end if
-      do ig = 1, ngas
-        if ( .not. lgas(ig) ) cycle
-        if ( lgrid ) then
-          istatus = nf90_def_var(ncid,gname(ig),nf90_float, &
-                                 [idjx,idiy,idlev,idtim],ivgas(ig))
-          call cmip7_error(istatus,__FILE__,__LINE__,'Error define gas')
-          istatus = nf90_def_var_deflate(ncid,ivgas(ig),1,1,1)
-          call cmip7_error(istatus,__FILE__,__LINE__,'Error gas deflate')
-          istatus = nf90_put_att(ncid,ivgas(ig),'coordinates','xlat xlon')
-          call cmip7_error(istatus,__FILE__,__LINE__,'Error gas attribute')
-        else
-          istatus = nf90_def_var(ncid,gname(ig),nf90_double,idtim,ivgas(ig))
-          call cmip7_error(istatus,__FILE__,__LINE__,'Error define gas')
-        end if
-        istatus = nf90_put_att(ncid,ivgas(ig),'long_name',trim(glong(ig)))
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error gas attribute')
-        if ( gname(ig) == 'co2' ) then
-          istatus = nf90_put_att(ncid,ivgas(ig),'units','ppm')
-        else
-          istatus = nf90_put_att(ncid,ivgas(ig),'units','ppb')
-        end if
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error gas attribute')
-      end do
-      istatus = nf90_put_att(ncid,nf90_global,'source_model',cmip7_model)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error global attribute')
-      istatus = nf90_enddef(ncid)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error enddef')
-      istatus = nf90_put_var(ncid,ivlat,xlat)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error write xlat')
-      istatus = nf90_put_var(ncid,ivlon,xlon)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error write xlon')
-      if ( lgrid ) then
-        istatus = nf90_put_var(ncid,ivlev,plev)
-        call cmip7_error(istatus,__FILE__,__LINE__,'Error write plev')
-      end if
-
       vmin = huge(1.0_rkx)
       vmax = -huge(1.0_rkx)
       y = y1
       m = m1
       do n = 1, nmon
-        istatus = nf90_put_var(ncid,ivdat,[y*100+m],[n],[1])
+        filename = ghg_file(y,m)
+        call create_ghg(filename)
+        istatus = nf90_put_var(ncid,ivdat,[y*100+m],[1],[1])
         call cmip7_error(istatus,__FILE__,__LINE__,'Error write date')
         do ig = 1, ngas
           if ( .not. lgas(ig) ) cycle
@@ -824,21 +754,22 @@ module mod_cmip7
             call read_gas(ig,y,m)
             call h_interpolate_cont(hint,gv(ig)%var,gh)
             istatus = nf90_put_var(ncid,ivgas(ig),gh, &
-                                   [1,1,1,n],[jx,iy,nk,1])
+                                   [1,1,1,1],[jx,iy,nk,1])
             vmin(ig) = min(vmin(ig),minval(gh))
             vmax(ig) = max(vmax(ig),maxval(gh))
           else
             call read_co2_ecea(y,m,val)
-            istatus = nf90_put_var(ncid,ivgas(ig),val,[n],[1])
+            istatus = nf90_put_var(ncid,ivgas(ig),val,[1],[1])
             vmin(ig) = min(vmin(ig),val(1))
             vmax(ig) = max(vmax(ig),val(1))
           end if
           call cmip7_error(istatus,__FILE__,__LINE__,'Error write gas')
         end do
+        istatus = nf90_close(ncid)
+        call cmip7_error(istatus,__FILE__,__LINE__, &
+          'Error close '//trim(filename))
         call next_month(y,m)
       end do
-      istatus = nf90_close(ncid)
-      call cmip7_error(istatus,__FILE__,__LINE__,'Error close '//filename)
       if ( lgrid ) then
         do ig = 1, ngas
           if ( gv(ig)%ncid /= -1 ) then
@@ -866,6 +797,128 @@ module mod_cmip7
             yy = yy + 1
           end if
         end subroutine next_month
+
+        character(len=1024) function ghg_file(yy,mm) result(fname)
+          implicit none
+          integer(ik4), intent(in) :: yy, mm
+          write (fname,'(a,i0.4,i0.2,a)') trim(dirglob)//pthsep// &
+            trim(domname)//'_GHG.', yy, mm, '0100.nc'
+        end function ghg_file
+
+        !
+        ! Remove a file written by a previous icbc. The ones without the
+        ! source_model attribute are not written here and are kept.
+        !
+        subroutine remove_ghg(fname)
+          implicit none
+          character(len=*), intent(in) :: fname
+          character(len=256) :: source
+          integer(ik4) :: iunit, ierr, nc
+          logical :: lfile
+          inquire(file=fname,exist=lfile)
+          if ( .not. lfile ) return
+          ierr = nf90_open(fname,nf90_nowrite,nc)
+          if ( ierr == nf90_noerr ) then
+            source = ''
+            ierr = nf90_get_att(nc,nf90_global,'source_model',source)
+            istatus = nf90_close(nc)
+          end if
+          if ( ierr /= nf90_noerr ) then
+            write (stdout,*) 'Not written by icbc, the model will use ', &
+              trim(fname)
+            return
+          end if
+          open(newunit=iunit,file=fname,status='old',iostat=ierr)
+          if ( ierr == 0 ) close(iunit,status='delete',iostat=ierr)
+          if ( ierr /= 0 ) then
+            call die('cmip7','Cannot remove the old file '//trim(fname),1)
+          end if
+          write (stdout,*) 'Removed the old file ', trim(fname)
+        end subroutine remove_ghg
+
+        !
+        ! Create the file of one month, with the coordinates
+        !
+        subroutine create_ghg(fname)
+          implicit none
+          character(len=*), intent(in) :: fname
+          istatus = nf90_create(fname,ior(nf90_clobber,nf90_netcdf4),ncid)
+          call cmip7_error(istatus,__FILE__,__LINE__, &
+            'Error create '//trim(fname))
+          istatus = nf90_def_dim(ncid,'time',1,idtim)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error define time dim')
+          istatus = nf90_def_var(ncid,'date',nf90_int,idtim,ivdat)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error define date var')
+          istatus = nf90_put_att(ncid,ivdat,'long_name','Year and month')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
+          istatus = nf90_put_att(ncid,ivdat,'units','yyyymm')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error date attribute')
+          ! Coordinates of the model cross points, for the gridded gases and
+          ! to place the file on a map
+          istatus = nf90_def_dim(ncid,'jx',jx,idjx)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error define jx dim')
+          istatus = nf90_def_dim(ncid,'iy',iy,idiy)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error define iy dim')
+          istatus = nf90_def_var(ncid,'xlat',nf90_float,[idjx,idiy],ivlat)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error define xlat var')
+          istatus = nf90_put_att(ncid,ivlat,'long_name','Latitude')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
+          istatus = nf90_put_att(ncid,ivlat,'standard_name','latitude')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
+          istatus = nf90_put_att(ncid,ivlat,'units','degrees_north')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error xlat attribute')
+          istatus = nf90_def_var(ncid,'xlon',nf90_float,[idjx,idiy],ivlon)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error define xlon var')
+          istatus = nf90_put_att(ncid,ivlon,'long_name','Longitude')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
+          istatus = nf90_put_att(ncid,ivlon,'standard_name','longitude')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
+          istatus = nf90_put_att(ncid,ivlon,'units','degrees_east')
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error xlon attribute')
+          if ( lgrid ) then
+            istatus = nf90_def_dim(ncid,'plev',nk,idlev)
+            call cmip7_error(istatus,__FILE__,__LINE__,'Error define plev dim')
+            istatus = nf90_def_var(ncid,'plev',nf90_double,idlev,ivlev)
+            call cmip7_error(istatus,__FILE__,__LINE__,'Error define plev var')
+            istatus = nf90_put_att(ncid,ivlev,'units','Pa')
+            call cmip7_error(istatus,__FILE__,__LINE__,'Error plev attribute')
+          end if
+          do ig = 1, ngas
+            if ( .not. lgas(ig) ) cycle
+            if ( lgrid ) then
+              istatus = nf90_def_var(ncid,gname(ig),nf90_float, &
+                                     [idjx,idiy,idlev,idtim],ivgas(ig))
+              call cmip7_error(istatus,__FILE__,__LINE__,'Error define gas')
+              istatus = nf90_def_var_deflate(ncid,ivgas(ig),1,1,1)
+              call cmip7_error(istatus,__FILE__,__LINE__,'Error gas deflate')
+              istatus = nf90_put_att(ncid,ivgas(ig),'coordinates','xlat xlon')
+              call cmip7_error(istatus,__FILE__,__LINE__,'Error gas attribute')
+            else
+              istatus = nf90_def_var(ncid,gname(ig),nf90_double,idtim,ivgas(ig))
+              call cmip7_error(istatus,__FILE__,__LINE__,'Error define gas')
+            end if
+            istatus = nf90_put_att(ncid,ivgas(ig),'long_name',trim(glong(ig)))
+            call cmip7_error(istatus,__FILE__,__LINE__,'Error gas attribute')
+            if ( gname(ig) == 'co2' ) then
+              istatus = nf90_put_att(ncid,ivgas(ig),'units','ppm')
+            else
+              istatus = nf90_put_att(ncid,ivgas(ig),'units','ppb')
+            end if
+            call cmip7_error(istatus,__FILE__,__LINE__,'Error gas attribute')
+          end do
+          istatus = nf90_put_att(ncid,nf90_global,'source_model',cmip7_model)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error global attribute')
+          istatus = nf90_enddef(ncid)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error enddef')
+          istatus = nf90_put_var(ncid,ivlat,xlat)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error write xlat')
+          istatus = nf90_put_var(ncid,ivlon,xlon)
+          call cmip7_error(istatus,__FILE__,__LINE__,'Error write xlon')
+          if ( lgrid ) then
+            istatus = nf90_put_var(ncid,ivlev,plev)
+            call cmip7_error(istatus,__FILE__,__LINE__,'Error write plev')
+          end if
+        end subroutine create_ghg
 
         character(len=1024) function gas_file(igas,yy) result(fname)
           implicit none

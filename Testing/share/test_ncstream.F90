@@ -175,7 +175,8 @@ program test_ncstream
   call check(ca == 'lambert_conformal_conic','grid mapping of LAMCON')
   istat = nf90_inq_varid(ncid,'jx',ivar)
   istat = nf90_get_var(ncid,ivar,tv,[1],[2])
-  call check(abs(tv(1)+7.5_rk8*ds*1000.0_rk8) < 1.0e-6_rk8 .and. &
+  ! With the boundary the centre is at the cross point jx/2, here the 8th
+  call check(abs(tv(1)+7.0_rk8*ds*1000.0_rk8) < 1.0e-6_rk8 .and. &
              abs(tv(2)-tv(1)-ds*1000.0_rk8) < 1.0e-6_rk8, &
     'x coordinate in m, centred')
   istat = nf90_inq_varid(ncid,'ptop',ivar)

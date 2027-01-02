@@ -5709,6 +5709,20 @@ module mod_cu_grell
           end do
         end if
       end do
+      ! -- no level in the melting layer, but warmer ones below: melt in the
+      ! uppermost of them. The heat is taken from the levels above kts only.
+      do i = its,itf
+        if ( ierr(i) == 0 .and. norm(i) < 1.0e-3_rkx ) then
+          do k = ktf-1,kts+1,-1
+            if ( tn(i,k) >= t1 ) then
+              melting_layer(i,:) = 0.0_rkx
+              melting_layer(i,k) = 1.0_rkx
+              norm(i) = 100.0_rkx*(po_cup(i,k)-po_cup(i,k+1))/egrav
+              exit
+            end if
+          end do
+        end if
+      end do
       do i = its,itf
         if ( ierr(i) == 0 ) then
           melting_layer(i,:) = melting_layer(i,:)/(norm(i)+1.0e-6_rkx) &

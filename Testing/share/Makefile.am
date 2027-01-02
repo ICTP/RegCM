@@ -87,7 +87,7 @@ clean-local:
 share_test_utils.o : share_test_utils.F90 mod_intkinds.o mod_realkinds.o
 test_date.o : test_date.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_date.o
 test_spbarcoord.o : test_spbarcoord.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_spbarcoord.o
-test_projections.o : test_projections.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_projections.o mod_memutil.o
+test_projections.o : test_projections.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_constants.o mod_projections.o mod_memutil.o
 test_hgt.o : test_hgt.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_constants.o mod_hgt.o
 test_vertint.o : test_vertint.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_constants.o mod_vertint.o mod_memutil.o
 test_humid.o : test_humid.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_constants.o mod_humid.o

@@ -194,9 +194,9 @@ module mod_output
       call getmem(z,jci1,jci2,ici1,ici2,1,kz,'output:z')
     end if
     if ( uvrotate ) then
-      call alpharot_compute(pj,dx,jx,iy)
+      call alpharot_compute(pj,dx,jx,iy,1)
       if ( nsg > 1 ) then
-        call alpharot_compute(pjsg,dx/real(nsg,rkx),jxsg,iysg)
+        call alpharot_compute(pjsg,dx/real(nsg,rkx),jxsg,iysg,nsg)
       end if
     end if
   end subroutine init_output
@@ -2343,12 +2343,13 @@ module mod_output
   end subroutine uvrot3d
 
   ! Rotation coefficients of a grid of nlon x nlat points spaced ds,
-  ! centred as the model grid: the model grid or its subgrid
-  subroutine alpharot_compute(pj,ds,nlon,nlat)
+  ! centred as the model grid: the model grid (nsub = 1) or its subgrid
+  ! with nsub points per cell and direction
+  subroutine alpharot_compute(pj,ds,nlon,nlat,nsub)
     implicit none
     type(regcm_projection), intent(inout) :: pj
     real(rkx), intent(in) :: ds
-    integer(ik4), intent(in) :: nlon, nlat
+    integer(ik4), intent(in) :: nlon, nlat, nsub
     type(anyprojparams) :: pjpara
     if ( debug_level > 3 ) then
       if ( myid == italk ) then
@@ -2365,6 +2366,7 @@ module mod_output
     pjpara%trlat2 = truelath
     pjpara%nlon = nlon
     pjpara%nlat = nlat
+    pjpara%nsub = nsub
     pjpara%rotparam = .true.
     pjpara%staggerx = .false.
     pjpara%staggery = .false.

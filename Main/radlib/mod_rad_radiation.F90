@@ -28,8 +28,8 @@ module mod_rad_radiation
 #endif
   use mod_runparams, only : idirect, ichem, iclimaaer
   use mod_runparams, only : scon, iccmswcld
-  use mod_ipcc_scenario, only : ghgcol, igh_cfc11, igh_cfc12, igh_ch4, &
-    igh_co2, igh_n2o
+  use mod_ipcc_scenario, only : ghgcol, ghg_levels, igh_cfc11, igh_cfc12, &
+    igh_ch4, igh_co2, igh_n2o
 
   ! Used by this module only
 
@@ -5402,7 +5402,9 @@ module mod_rad_radiation
   !-----------------------------------------------------------------------
   !
   !
-  ! Stratospheric scale height factor for the trace gases
+  ! Stratospheric scale height factor for the trace gases. A gas of the
+  ! driving GCM on pressure levels has already its stratospheric profile
+  ! (see radini) and is not scaled.
   !
   subroutine gasscale(rt,co2,ch4,n2o,cfc11,cfc12)
     implicit none
@@ -5414,6 +5416,12 @@ module mod_rad_radiation
     real(rk8) :: alat
 #endif
     real(rk8) :: pratio, xco2, xcfc11, xcfc12, xch4, xn2o
+    logical :: sco2, sch4, sn2o, scfc11, scfc12
+    sco2 = .not. ghg_levels(igh_co2)
+    sch4 = .not. ghg_levels(igh_ch4)
+    sn2o = .not. ghg_levels(igh_n2o)
+    scfc11 = .not. ghg_levels(igh_cfc11)
+    scfc12 = .not. ghg_levels(igh_cfc12)
 #ifdef RCEMIP
     xco2 = 0.0_rk8
     xn2o = 0.3478_rk8
@@ -5442,11 +5450,11 @@ module mod_rad_radiation
         !  set stratospheric scale height factor for gases
         if ( rt%pmid(k,n) < rt%xptrop(n) ) then
           pratio = rt%pmid(k,n)/rt%xptrop(n)
-          co2(k,n) = co2(k,n)*(pratio**xco2)
-          ch4(k,n) = ch4(k,n)*(pratio**xch4)
-          n2o(k,n) = n2o(k,n)*(pratio**xn2o)
-          cfc11(k,n) = cfc11(k,n)*(pratio**xcfc11)
-          cfc12(k,n) = cfc12(k,n)*(pratio**xcfc12)
+          if ( sco2 ) co2(k,n) = co2(k,n)*(pratio**xco2)
+          if ( sch4 ) ch4(k,n) = ch4(k,n)*(pratio**xch4)
+          if ( sn2o ) n2o(k,n) = n2o(k,n)*(pratio**xn2o)
+          if ( scfc11 ) cfc11(k,n) = cfc11(k,n)*(pratio**xcfc11)
+          if ( scfc12 ) cfc12(k,n) = cfc12(k,n)*(pratio**xcfc12)
         end if
       end do
     end do

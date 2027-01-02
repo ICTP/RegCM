@@ -416,13 +416,18 @@
                         ! AR4 old CMIP3 scenario to use in A1B, A2, B1, B2
                         ! CONST scenario at year ghg_year_const
                         ! With dattyp = 'CMIP7' the gases of the driving
-                        ! GCM in domname_GHG.nc (written by icbc in
+                        ! GCM in the monthly files
+                        ! domname_GHG.yyyymm0100.nc (written by icbc in
                         ! dirglob) replace the scenario ones; the gases
-                        ! not in the file come from the scenario. Each gas
+                        ! not in the file come from the scenario. All the
+                        ! months of a run must have the same gases, or no
+                        ! file at all. The attribute source_model, if
+                        ! present, must be cmip7_model. Each gas
                         ! (co2, ch4, n2o, cfc11, cfc12, mole fraction with
                         ! units attribute) may be on (time), (lat,time),
                         ! (jx,iy,time), (lat,plev,time) or
-                        ! (jx,iy,plev,time), with date(time) as yyyymm.
+                        ! (jx,iy,plev,time), with one time and
+                        ! date(time) as yyyymm.
                         ! icbc writes CO2 (time) for EC-Earth3-ESM-1-1,
                         ! CO2 (jx,iy,plev,time) for CanESM5-1, and CO2,
                         ! CH4, N2O (jx,iy,plev,time) for CNRM-ESM2-1e

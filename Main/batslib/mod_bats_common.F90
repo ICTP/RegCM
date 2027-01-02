@@ -63,6 +63,9 @@ module mod_bats_common
   real(rkx), public, pointer, contiguous, dimension(:,:,:) :: xqs
   ! Area weighted mean height of the land subgrid points of each cell
   real(rkx), pointer, contiguous, dimension(:,:) :: hsg => null()
+  ! Range of temperature above freezing where the precipitation goes from
+  ! all snow to all rain, for the subgrid downscaling (as with CLM4.5)
+  real(rkx), parameter :: tramp = 2.0_rkx
 
   contains
 
@@ -330,7 +333,7 @@ module mod_bats_common
     type(lm_exchange), intent(inout) :: lm
     type(lm_state), intent(inout) :: lms
     integer(ik4), intent (in) :: ivers
-    real(rkx) :: facb, facs, fact, factuv, facv, fracb,  &
+    real(rkx) :: dfs, facb, facs, fact, factuv, facv, fracb,  &
                  fracs, fracv, rh0, solvt, tem, xqs0, xqsdif
     integer(ik4) :: i, j, n
 #ifdef DEBUG
@@ -385,6 +388,14 @@ module mod_bats_common
         qs(i) = qs(i)/(d_one+qs(i))
         rhs(i) = sfcp(i)/(rgas*sts(i))
         prcp(i) = prliq(i) + prsol(i)
+        ! With a subgrid, move the snow fraction of the cell with the
+        ! temperature at the height of the subgrid point
+        if ( nsg > 1 .and. prcp(i) > d_zero ) then
+          dfs = min(d_one,max(d_zero,(tzero+tramp-sts(i))/tramp)) - &
+                min(d_one,max(d_zero,(tzero+tramp-ts0(i))/tramp))
+          prsol(i) = prcp(i)*min(d_one,max(d_zero,prsol(i)/prcp(i)+dfs))
+          prliq(i) = prcp(i) - prsol(i)
+        end if
         !
         ! quantities stored on 2d surface array for bats use only
         !

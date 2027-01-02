@@ -120,6 +120,16 @@ program test_rdldtr
     'masked points are missing')
   call gfclose(gfile)
 
+  ! Negative values are missing, unless a lower limit is given
+  call write_dataset(.false.,.false.,-0.5_rkx)
+  call gfopen(gfile,fname,xlat,xlon,50.0_rkx,1.0_rkx,0)
+  call gfread(gfile,'z',var,h_missing_value)
+  call check(all(var == h_missing_value),'gfread: negative is missing')
+  call gfread(gfile,'z',var,h_missing_value,-1.0_rkx)
+  call check(all(abs(var+0.5_rkx) < 1.0e-4_rkx), &
+    'gfread: negative above the limit is valid')
+  call gfclose(gfile)
+
   ! bestaround: the nearest valid point, not the first one scanned
   g2 = flag
   g2(3,3) = 1.0_rkx   ! distance sqrt(2) from (4,4), scanned first
@@ -161,9 +171,10 @@ program test_rdldtr
   ! Dataset from 0 to 5 degrees in latitude and longitude, 30 arc
   ! seconds: a constant 7, or a ramp; with a land mask
   ! the western half is sea.
-  subroutine write_dataset(lramp,lmask)
+  subroutine write_dataset(lramp,lmask,const)
     implicit none
     logical, intent(in) :: lramp, lmask
+    real(rkx), intent(in), optional :: const
     integer(ik4) :: ncid, ilat, ilon, ivlat, ivlon, ivz, ivm, istat
     real(rk8), dimension(ng) :: lat, lon
     real(rk4), dimension(ng,ng) :: z
@@ -179,6 +190,7 @@ program test_rdldtr
           z(k,l) = real(ramp(lon(k),lat(l)),rk4)
         else
           z(k,l) = 7.0_rk4
+          if ( present(const) ) z(k,l) = real(const,rk4)
         end if
         mask(k,l) = merge(0,1,lon(k) < 2.5_rk8)
       end do

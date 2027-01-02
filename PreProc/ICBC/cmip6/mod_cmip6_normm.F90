@@ -278,12 +278,13 @@ module mod_cmip6_normm
         v%ncid = -1
         v%ivar = -1
         v%nrec = -1
-        irec = 1
 #ifdef DEBUG
         write(stderr, *) 'Closed file, switching to the next in series...'
 #endif
         if ( allocated(v1) ) deallocate(v1)
+        ! The record of idate is read by this call
         call read_3d_normm(idate,v)
+        return
       end if
       istart(1) = 1
       istart(2) = 1
@@ -423,12 +424,13 @@ module mod_cmip6_normm
         v%ncid = -1
         v%ivar = -1
         v%nrec = -1
-        irec = 1
 #ifdef DEBUG
         write(stderr, *) 'Closed file, switching to the next in series...'
 #endif
         if ( allocated(v1) ) deallocate(v1)
+        ! The record of idate is read by this call
         call read_2d_normm(idate,v)
+        return
       end if
       istart(1) = 1
       istart(2) = 1
@@ -598,8 +600,9 @@ module mod_cmip6_normm
         v%ncid = -1
         v%ivar = -1
         v%nrec = -1
-        irec = 1
+        ! The record of idate is read by this call
         call read_sst_normm(idate,v,lat,lon)
+        return
       end if
       istart(1) = 1
       istart(2) = 1

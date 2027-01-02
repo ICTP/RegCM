@@ -25,8 +25,8 @@ program test_intldtr
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
   use mod_intldtr, only : grdlnma, grdlnmn, grdltma, grdltmn, interp, &
-    lcrosstime, lonwrap, mxmnll, nlatin, nlonin, puddlefilter, topostats, &
-    xmaxlat, xminlat
+    lcrosstime, lonwrap, mxmnll, nlatin, nlonin, puddlefilter, &
+    topoquantiles, topostats, xmaxlat, xminlat
   use mod_constants, only : earthrad_r8
   use share_test_utils, only : check, test_end
   implicit none
@@ -39,6 +39,8 @@ program test_intldtr
   real(rkx), dimension(12,10) :: dlat, dlon
   real(rkx), dimension(101,101) :: dem
   real(rkx), dimension(1,1) :: clat, clon, cslope, cstd
+  real(rkx), dimension(360,41) :: gdem
+  real(rkx), dimension(2,2) :: qlat, qlon, hq1, hq2
   real(rkx) :: exslope, exstd
   integer(ik4) :: i, j, k
   character(len=40) :: msg
@@ -204,6 +206,29 @@ program test_intldtr
   call topostats(50.0_rkx,1,1,clat,clon,dem,cslope,cstd)
   call check(cslope(1,1) == 0.0_rkx .and. cstd(1,1) == 0.0_rkx, &
              'flat DEM with missing pixels')
+
+  ! Elevation quantiles of a cell across the 180 degree meridian, with all
+  ! the longitudes: the same as in a domain crossing the dateline, and not
+  ! the ones of the Greenwich meridian (5000 m).
+  call set_grid(360,41,-179.5_rk8,179.5_rk8,-20.0_rk8,20.0_rk8,.true.)
+  gdem = 5000.0_rkx
+  do i = 1, 10
+    gdem(i,:) = 100.0_rkx + 10.0_rkx*real(i,rkx)
+    gdem(361-i,:) = 100.0_rkx - 10.0_rkx*real(i,rkx)
+  end do
+  qlon(:,1) = [ 179.0_rkx, -179.0_rkx ]
+  qlon(:,2) = [ 179.0_rkx, -179.0_rkx ]
+  qlat(:,1) = -1.0_rkx
+  qlat(:,2) = 1.0_rkx
+  call topoquantiles(600.0_rkx,2,2,2,qlat,qlon,gdem,hq1)
+  call check(all(hq1 < 200.0_rkx) .and. hq1(1,1) < 100.0_rkx .and. &
+             hq1(2,2) > 100.0_rkx,'quantiles across the 180 meridian')
+  call set_grid(360,41,0.5_rk8,359.5_rk8,-20.0_rk8,20.0_rk8,.false.)
+  lcrosstime = .true.
+  gdem = cshift(gdem,180,dim=1)
+  call topoquantiles(600.0_rkx,2,2,2,qlat,qlon,gdem,hq2)
+  call check(maxval(abs(hq1-hq2)) < 1.0e-6_rkx, &
+             'quantiles: global grid and dateline domain')
 
   call test_end('test_intldtr')
 

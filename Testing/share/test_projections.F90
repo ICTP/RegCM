@@ -22,7 +22,9 @@
 program test_projections
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk8, rkx
-  use mod_projections, only : anyprojparams, regcm_projection
+  use mod_constants, only : earthrad_r8
+  use mod_projections, only : anyprojparams, regcm_projection, &
+    file_centre, rotated_centre
   use mod_memutil, only : getmem, memory_destroy, memory_init, relmem
   use share_test_utils, only : check, test_end
   implicit none
@@ -68,6 +70,20 @@ program test_projections
            39.25_rk8,-162.0_rk8,0.0_rk8,0.0_rk8,60,50)
   call run('ROTLLR pole at 0E','ROTLLR',80.0_rk8,140.0_rk8, &
            6.55_rk8,0.0_rk8,0.0_rk8,0.0_rk8,61,51)
+  call subgrid('LAMCON',45.0_rk8,10.0_rk8, &
+               0.0_rk8,0.0_rk8,30.0_rk8,60.0_rk8,60,50,2)
+  call subgrid('POLSTR',75.0_rk8,20.0_rk8, &
+               0.0_rk8,0.0_rk8,0.0_rk8,0.0_rk8,61,51,3)
+  call subgrid('NORMER',30.0_rk8,20.0_rk8, &
+               0.0_rk8,0.0_rk8,0.0_rk8,0.0_rk8,61,50,5)
+  call subgrid('ROTMER',45.0_rk8,10.0_rk8, &
+               40.0_rk8,5.0_rk8,0.0_rk8,0.0_rk8,60,51,4)
+  call subgrid('ROTLLR',50.0_rk8,10.0_rk8, &
+               39.25_rk8,-162.0_rk8,0.0_rk8,0.0_rk8,60,50,10)
+  call subgrid('ROTLLR',83.45_rk8,170.0_rk8, &
+               6.55_rk8,0.0_rk8,0.0_rk8,0.0_rk8,60,50,2)
+  call subgrid('ROTLLR',-83.45_rk8,-170.0_rk8, &
+               -6.55_rk8,0.0_rk8,0.0_rk8,0.0_rk8,61,50,2)
   call pole_meridian( )
   call memory_destroy
   call test_end('test_projections')
@@ -180,6 +196,112 @@ program test_projections
     call relmem(v0)
     call pj%destruct( )
   end subroutine run
+
+  ! The mean of the ns x ns subgrid points of a cell is at its cross point.
+  subroutine subgrid(code,clat,clon,plat,plon,t1,t2,nx,ny,ns)
+    implicit none
+    character(len=*), intent(in) :: code
+    real(rk8), intent(in) :: clat, clon, plat, plon, t1, t2
+    integer(ik4), intent(in) :: nx, ny, ns
+    type(anyprojparams) :: pp, ps, pf
+    type(regcm_projection) :: pj, pjs
+    real(rkx) :: la, lo, ri, rj
+    real(rk8) :: err, rlat, rlon, err0, rlat0, rlon0, dd
+    integer(ik4) :: i, j
+    pp%pcode = code
+    pp%ds = 25000.0_rk8
+    pp%clat = clat
+    pp%clon = clon
+    pp%plat = plat
+    pp%plon = plon
+    pp%trlat1 = t1
+    pp%trlat2 = t2
+    pp%nlat = ny
+    pp%nlon = nx
+    pp%staggerx = .false.
+    pp%staggery = .false.
+    pp%rotparam = .false.
+    call pj%initialize(pp)
+    ps = pp
+    ps%ds = pp%ds/real(ns,rk8)
+    ps%nlon = nx*ns
+    ps%nlat = ny*ns
+    ps%nsub = ns
+    call pjs%initialize(ps)
+    ! Files: the model grid with the boundary, its subgrid, and the model
+    ! output, with the cross points from 2 to nx-2
+    call pj%ijll(1.0_rkx,1.0_rkx,la,lo)
+    call in_file(pp,la,lo,pj,0,code//': file with the boundary')
+    call pjs%ijll(1.0_rkx,1.0_rkx,la,lo)
+    call in_file(ps,la,lo,pjs,0,code//': subgrid file with the boundary')
+    pf = pp
+    pf%nlon = nx-3
+    pf%nlat = ny-3
+    call pj%ijll(2.0_rkx,2.0_rkx,la,lo)
+    call in_file(pf,la,lo,pj,1,code//': model output file')
+    pf = ps
+    pf%nlon = (nx-3)*ns
+    pf%nlat = (ny-3)*ns
+    call pjs%ijll(real(ns+1,rkx),real(ns+1,rkx),la,lo)
+    call in_file(pf,la,lo,pjs,ns,code//': subgrid model output file')
+    err = 0.0_rk8
+    do j = 1, ny
+      do i = 1, nx
+        call pj%ijll(real(i,rkx),real(j,rkx),la,lo)
+        call pjs%llij(la,lo,ri,rj)
+        err = max(err,abs(ri-(real((i-1)*ns,rk8)+0.5_rk8*(ns+1))), &
+                      abs(rj-(real((j-1)*ns,rk8)+0.5_rk8*(ns+1))))
+      end do
+    end do
+    call check(err < 1.0e-6_rk8,code//': subgrid centred on the cells')
+    if ( code == 'ROTLLR' ) then
+      ! The rotated coordinates as written in the files
+      call rotated_centre(clat,clon,plat,plon,rlat0,rlon0)
+      dd = pp%ds/earthrad_r8/d2r
+      err0 = 0.0_rk8
+      do j = 1, ny
+        do i = 1, nx
+          call pj%ijll(real(i,rkx),real(j,rkx),la,lo)
+          call rotated_centre(real(la,rk8),real(lo,rk8),plat,plon,rlat,rlon)
+          err0 = max(err0,abs(rlat-(rlat0+(j-0.5_rk8*ny)*dd)), &
+            abs(modulo(rlon-(rlon0+(i-0.5_rk8*nx)*dd)+180.0_rk8, &
+                       360.0_rk8)-180.0_rk8))
+        end do
+      end do
+      call check(err0 < 1.0e-6_rk8,'ROTLLR: rotated_centre')
+    end if
+    call pj%destruct( )
+    call pjs%destruct( )
+  end subroutine subgrid
+
+  ! The point k of a file is the point k+ioff of the grid of pj.
+  subroutine in_file(pin,la,lo,pj,ioff,msg)
+    implicit none
+    type(anyprojparams), intent(in) :: pin
+    real(rkx), intent(in) :: la, lo
+    type(regcm_projection), intent(in) :: pj
+    integer(ik4), intent(in) :: ioff
+    character(len=*), intent(in) :: msg
+    type(anyprojparams) :: pp
+    type(regcm_projection) :: pf
+    real(rkx) :: la1, lo1, ri, rj
+    real(rk8) :: err
+    integer(ik4) :: i, j
+    pp = pin
+    pp%nsub = 1
+    call file_centre(pp,la,lo)
+    call pf%initialize(pp)
+    err = 0.0_rk8
+    do j = 1, pp%nlat
+      do i = 1, pp%nlon
+        call pj%ijll(real(i+ioff,rkx),real(j+ioff,rkx),la1,lo1)
+        call pf%llij(la1,lo1,ri,rj)
+        err = max(err,abs(ri-real(i,rk8)),abs(rj-real(j,rk8)))
+      end do
+    end do
+    call pf%destruct( )
+    call check(err < 1.0e-5_rk8,msg)
+  end subroutine in_file
 
   ! A ROTLLR pole at longitude 0 is the same pole as at 360 or -360.
   subroutine pole_meridian( )

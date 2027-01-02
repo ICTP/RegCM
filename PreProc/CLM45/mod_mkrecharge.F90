@@ -32,6 +32,10 @@ module mod_mkrecharge
   ! CLM4.5 cold starts put the water table at equilibrium with it.
 
   character(len=16), parameter :: varname = 'RECHARGE'
+  ! The climatological P-E is negative where the evaporation is fed by
+  ! irrigation or lateral inflow: only values below this (mm/s, far below
+  ! any evaporation rate) are missing data.
+  real(rkx), parameter :: rechmin = -1.0_rkx
 
   contains
 
@@ -48,7 +52,7 @@ module mod_mkrecharge
     inpfile = trim(inpglob)//pthsep//'CLM45'// &
                              pthsep//'surface'//pthsep//rechfile
     call gfopen(gfile,inpfile,xlat,xlon,ds/nsg,roidem,i_band)
-    call gfread(gfile,varname,rech,h_missing_value)
+    call gfread(gfile,varname,rech,h_missing_value,rechmin)
     call gfclose(gfile)
 
     call bestaround(rech,h_missing_value)
@@ -58,6 +62,7 @@ module mod_mkrecharge
         if ( mask(j,i) < 0.5_rkx ) then
           rech(j,i) = h_missing_value
         else
+          ! No recharge where the net precipitation is negative
           rech(j,i) = max(d_zero,rech(j,i))
         end if
       end do

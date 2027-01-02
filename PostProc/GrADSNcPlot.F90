@@ -23,7 +23,8 @@ program ncplot
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk4, rkx
   use mod_constants, only : dlowval, earthrad, raddeg, rk4, rkx
-  use mod_projections, only : anyprojparams, regcm_projection, rounder
+  use mod_projections, only : anyprojparams, file_centre, &
+    regcm_projection, rounder
   use mod_date, only : rcm_time_and_date, rcm_time_interval, split_idate, &
     timeval2date, tohours, assignment(=), operator(+), operator(-), &
     operator(/=), operator(<), operator(<=), operator(==), operator(>), &
@@ -74,6 +75,7 @@ program ncplot
   logical :: is_model_output = .false.
   logical :: uvrotate = .false.
 
+  real(rkx) :: lat1, lon1
   type(anyprojparams) :: pjpara
   type(regcm_projection) :: pj
 
@@ -360,6 +362,8 @@ program ncplot
     centeri = centeri + 0.5_rkx
     centerj = centerj + 0.5_rkx
   end if
+  lat1 = xlat(1,1)
+  lon1 = xlon(1,1)
   deallocate(xlat)
   deallocate(xlon)
 
@@ -388,15 +392,14 @@ program ncplot
   pjpara%trlat2 = trlat(2)
   pjpara%nlon = jx
   pjpara%nlat = iy
-  pjpara%staggerx = .false.
-  pjpara%staggery = .false.
+  call file_centre(pjpara,lat1,lon1)
   pjpara%rotparam = .true.
   call pj%initialize(pjpara)
 
   allocate(alon(nlon),alat(nlat))
   if ( iproj == 'ROTLLR' ) then
     call pj%rl00(flat,flon)
-    write(ip1, '(a,i8,i8,a,6f8.2)') 'pdef ', jx, iy,   &
+    write(ip1, '(a,i8,i8,a,2f10.4,2f12.7,2f12.5)') 'pdef ', jx, iy,   &
            ' rotll ',plon, plat, raddeg*ds/earthrad, &
            raddeg*ds/earthrad,flon,flat
   else
@@ -446,9 +449,9 @@ program ncplot
     write(ip1, '(a,i8,i8,a,a)') 'pdef ', jx, iy,                         &
            ' bilin sequential binary-big ', trim(tmpcoord)
   end if
-  write(ip1, '(a,i8,a,f7.2,f8.3)') 'xdef ', nlon, ' linear ',           &
+  write(ip1, '(a,i8,a,f10.3,f8.3)') 'xdef ', nlon, ' linear ',           &
          minlon, rloninc
-  write(ip1, '(a,i8,a,f7.2,f8.3)') 'ydef ', nlat, ' linear ',           &
+  write(ip1, '(a,i8,a,f10.3,f8.3)') 'ydef ', nlat, ' linear ',           &
          minlat, rlatinc
 
   if (.not. ldepth .and. kz /= 0) then

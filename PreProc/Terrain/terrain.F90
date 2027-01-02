@@ -240,6 +240,7 @@ program terrain
     pjpara%ds = dsnsg*1000.0_rk8
     pjpara%nlon = jxsg
     pjpara%nlat = iysg
+    pjpara%nsub = nsg
     pjpara%staggerx = .false.
     pjpara%staggery = .false.
     call getcoord(pjpara,xlon_s,xlat_s,pjx,jxsg,iysg)
@@ -402,6 +403,7 @@ program terrain
   pjpara%ds = ds*1000.0_rk8
   pjpara%nlon = jx
   pjpara%nlat = iy
+  pjpara%nsub = 1
   pjpara%staggerx = .false.
   pjpara%staggery = .false.
   call getcoord(pjpara,xlon,xlat,pjx,jx,iy)

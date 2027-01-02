@@ -977,17 +977,22 @@ module mod_rdldtr
     deallocate(vread)
   end subroutine gfread_2d_landuse
 
-  subroutine gfread_2d(gfile,vname,var,rdef)
+  ! The values below vmin (default zero) are missing and take rdef
+  subroutine gfread_2d(gfile,vname,var,rdef,vmin)
     use netcdf
     implicit none
     type(globalfile), intent(in) :: gfile
     character(len=*), intent(in) :: vname
     real(rkx), intent(in) :: rdef
     real(rkx), dimension(:,:), intent(out) :: var
+    real(rkx), intent(in), optional :: vmin
+    real(rkx) :: vlow
     real(rkx), dimension(:,:), allocatable :: vread
     integer(ik4) :: nlat, nlon, itile, ivar, iti, itf, i, j
     integer(ik4), dimension(2) :: istart, icount
 
+    vlow = 0.0_rkx
+    if ( present(vmin) ) vlow = vmin
     nlat = gfile%gdomain%nj
     nlon = sum(gfile%gdomain%ni)
     allocate(vread(nlon,nlat))
@@ -1014,14 +1019,14 @@ module mod_rdldtr
           if ( gfile%mask(j,i) == 0 ) then
             vread(j,i) = h_missing_value
           else
-            if ( vread(j,i) < 0.0_rkx ) vread(j,i) = rdef
+            if ( vread(j,i) < vlow ) vread(j,i) = rdef
           end if
         end do
       end do
     else
       do i = 1, nlat
         do j = 1, nlon
-          if ( vread(j,i) < 0.0_rkx ) vread(j,i) = rdef
+          if ( vread(j,i) < vlow ) vread(j,i) = rdef
         end do
       end do
     end if

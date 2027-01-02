@@ -33,7 +33,7 @@ module mod_nest
   use mod_vertint, only : intp1, intp3, intpsn, intz1, intz3
   use mod_hgt, only : hydrost
   use mod_humid, only : sph2mxr
-  use mod_projections, only : anyprojparams, regcm_projection
+  use mod_projections, only : anyprojparams, file_centre, regcm_projection
   use mod_vectutil, only : crs2dot, top2btm
   use mod_message, only : die
   use mod_memutil, only : getmem
@@ -304,8 +304,7 @@ module mod_nest
       pjparam%nlon = jx_in
       pjparam%nlat = iy_in
       pjparam%rotparam = .true.
-      pjparam%staggerx = .false.
-      pjparam%staggery = .false.
+      call file_centre(pjparam,xlat_in(1,1),xlon_in(1,1))
       call pj%initialize(pjparam)
     end if
 

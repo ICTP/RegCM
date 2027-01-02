@@ -326,7 +326,7 @@ module mod_bats_bndry
   subroutine drip
     implicit none
     integer(ik4) :: i
-    real(rkx) :: xrun
+    real(rkx) :: xrun, fsol
 #ifdef DEBUG
     character(len=dbgslen) :: subroutine_name = 'drip'
     integer(ik4), save :: idindx = 0
@@ -340,13 +340,18 @@ module mod_bats_bndry
         xrun = ldew(i) - dewmax*vegt(i)
         ! test on maximum value of dew
         if ( xrun > d_zero ) then
-          etrrun(i) = xrun
           ldew(i) = dewmax*vegt(i)
-        end if
-        ! below freezing excess leaf water falls as snow
-        if ( (xrun > d_zero) .and. (tm(i) < tzero) ) then
-          etrrun(i) = d_zero
-          sdrop(i) = xrun
+          ! the excess leaf water falls in the phase of the precipitation,
+          ! without it (dew or frost) as snow below freezing
+          if ( prcp(i) > d_zero ) then
+            fsol = min(max(prsol(i)/prcp(i),d_zero),d_one)
+          else if ( tm(i) < tzero ) then
+            fsol = d_one
+          else
+            fsol = d_zero
+          end if
+          sdrop(i) = fsol*xrun
+          etrrun(i) = xrun - sdrop(i)
         end if
       end if
     end do

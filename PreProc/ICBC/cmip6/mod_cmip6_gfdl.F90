@@ -150,8 +150,9 @@ module mod_cmip6_gfdl
         v%ncid = -1
         v%ivar = -1
         v%nrec = -1
-        irec = 1
+        ! The record of idate is read by this call
         call read_sst_gfdl(idate,v,lat,lon)
+        return
       end if
       istart(1) = 1
       istart(2) = 1

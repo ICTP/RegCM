@@ -234,11 +234,12 @@ module mod_cmip6_cesm
         v%ncid = -1
         v%ivar = -1
         v%nrec = -1
-        irec = 1
 #ifdef DEBUG
         write(stderr, *) 'Closed file, switching to the next in series...'
 #endif
+        ! The record of idate is read by this call
         call read_3d_cesm(idate,v)
+        return
       end if
       istart(1) = 1
       istart(2) = 1
@@ -350,11 +351,12 @@ module mod_cmip6_cesm
         v%ncid = -1
         v%ivar = -1
         v%nrec = -1
-        irec = 1
 #ifdef DEBUG
         write(stderr, *) 'Closed file, switching to the next in series...'
 #endif
+        ! The record of idate is read by this call
         call read_2d_cesm(idate,v)
+        return
       end if
       istart(1) = 1
       istart(2) = 1
@@ -493,8 +495,9 @@ module mod_cmip6_cesm
         v%ncid = -1
         v%ivar = -1
         v%nrec = -1
-        irec = 1
+        ! The record of idate is read by this call
         call read_sst_cesm(idate,v,lat,lon)
+        return
       end if
       istart(1) = 1
       istart(2) = 1
