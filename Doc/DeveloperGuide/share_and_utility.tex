@@ -28,6 +28,9 @@ check failed.
   \code{test\_kdinterp} & \code{mod\_kdinterp} (Section~\ref{sec:kdinterp}) \\
   \code{test\_nchelper} & \code{mod\_nchelper} (Section~\ref{sec:nchelper}) \\
   \code{test\_ncstream} & \code{mod\_ncstream} (Section~\ref{sec:ncstream}) \\
+  \code{test\_gridmapping} & axes and grid mapping of the files of
+    \code{mod\_ncstream} and \code{mod\_nchelper} against
+    \code{mod\_projections} \\
   \code{test\_async\_netcdf} & \code{mod\_async\_netcdf}
     (Section~\ref{sec:async_netcdf}) \\
   \code{test\_domain} & \code{mod\_domain} (Section~\ref{sec:domain}) \\
@@ -4267,6 +4270,16 @@ $\cos$ and $\sin$ of the wind rotation angle at every grid point, and
     Cone factor $n$ of \code{LAMCON}; 1 for the other projections. \\
   \code{destruct()} &
     Releases the projection constants. \\
+  \code{false\_origin(code, clat, clon, plat, plon, x0, y0)} &
+    Module subroutine: false easting and northing [m] of the CF grid
+    mapping, for axes with the origin in the domain centre: 0 for
+    \code{LAMCON}, minus the projection coordinates of the centre for
+    \code{POLSTR} (origin in the pole), \code{NORMER} (on the equator) and
+    \code{ROTMER} (in \code{plat}, \code{plon}). \\
+  \code{cf\_rotated\_pole(plat, plon, cflat, cflon, rlonoff)} &
+    Module subroutine: north pole of the \code{ROTLLR} grid in the CF
+    convention, and the offset of the CF rotated longitudes from the ones
+    of the module (see Section~\ref{subsec:proj_rotllr}). \\
   \code{rounder(x, ltop)} &
     Module function: rounds \code{x} up (\code{ltop} true) or down to a
     multiple of $10^{-3}$. \\
@@ -4470,6 +4483,18 @@ with $(\varphi_p, \lambda_p)$ the rotated pole, and the wind is rotated as
 for \code{ROTMER}. If the rotated pole is at the geographic north pole
 (\code{plat} within $0.001^\circ$ of $90^\circ$) the rotation is skipped
 (\code{skiprot}).
+
+\textbf{CF grid mapping.} The coordinates written in the files follow the
+CF \code{rotated\_latitude\_longitude} mapping, whose pole is the north pole
+of the rotated grid (\code{cf\_rotated\_pole}). With \code{plat} negative
+this is the antipode of (\code{plat}, \code{plon}), and the rotated
+longitudes of the files are $\lambda' + 180^\circ$, as in the CORDEX
+definition of the South America and Australasia domains. Without rotation
+the pole is written as $90^\circ$N, $180^\circ$E, for which the rotated
+coordinates are the geographical ones. The global attributes
+\code{grid\_north\_pole\_latitude} and \code{grid\_north\_pole\_longitude}
+keep the namelist values \code{plat} and \code{plon}, which the RegCM
+programs read to initialize the projection.
 
 %------------------------------------------------------------------------------
 \subsection{Fallback Latitude--Longitude Grid}
@@ -5918,11 +5943,15 @@ mod_nchelper
         built with \code{SINGLE\_PRECISION\_REAL}, as the working real kind
         \code{rkx}. With netCDF-4 and
         compression enabled, the variables get the configured filter.
-  \item \textbf{Grid coordinates.} \code{jx} and \code{iy} hold the
-        projection coordinates in km, centred on the domain:
-        $x_i = (i - (n+1)/2)\,\Delta s$, with the subgrid distance
-        $\Delta s/n_\text{sg}$ when the dimensions are not those of the
-        model grid. \code{kz} holds $\sigma$ (hydrostatic and
+  \item \textbf{Grid coordinates.} The file holds the grid with the
+        boundary (\code{jx} $\times$ \code{iy} points). The variables
+        \code{jx} and \code{iy} are the projection coordinates in km from
+        the domain centre, half a model cell before the middle of the file:
+        $x_i = (i - (n+1)/2)\,\delta + \Delta s/2$, where $\delta$ is
+        $\Delta s$, or the subgrid distance $\Delta s/n_\text{sg}$ when the
+        dimensions are not those of the model grid. For \code{ROTLLR} they
+        are the rotated longitude and latitude in degrees. The axes are the
+        ones of the \code{DOMAIN} file. \code{kz} holds $\sigma$ (hydrostatic and
         non-hydrostatic cores, with \code{ptop} in hPa) or $\zeta$ with the
         terms \code{a} and \code{b} of the height formula (MOLOCH).
 \end{itemize}
@@ -6166,12 +6195,14 @@ get the \code{coordinates} (cross, dot or staggered points by name) and
         subgrid), index of the projection origin, dynamical core and, for
         MOLOCH, the parameters of the $\zeta$ coordinate.
   \item \textbf{Coordinates}: \code{jx}, \code{iy} in m centred on the
-        domain, or \code{rlon}, \code{rlat} in degrees for \code{ROTLLR};
+        domain, or \code{rlon}, \code{rlat} in degrees for \code{ROTLLR}
+        (increasing, also across the $180^\circ$ meridian);
         \code{kz} ($\sigma$, with \code{ptop} in hPa) or $\zeta$ with the
         terms \code{a} and \code{b}, or \code{plev}; the height, soil and
         spectral coordinates for the dimensions used.
   \item \textbf{Grid mapping}: a scalar \code{crs} with the CF
-        \code{grid\_mapping\_name} and parameters of the projection, its
+        \code{grid\_mapping\_name} and parameters of the projection (from
+        \code{false\_origin} and \code{cf\_rotated\_pole}), its
         PROJ string (\code{proj4\_params}) and WKT (\code{crs\_wkt}) on a
         sphere of radius \code{earthrad}.
   \item \textbf{Time}: \code{time} in hours since 1950-01-01 00:00:00~UTC

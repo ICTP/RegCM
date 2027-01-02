@@ -48,7 +48,8 @@ module mod_ncstream
     ncvariable_4d, ncvariable_standard, nv_dim, soil_layer_dim, &
     spectral_b_dim, spectral_dim, texture_dim, time_bound_dim, time_dim, &
     water_depth_dim
-  use mod_projections, only : rotated_centre
+  use mod_projections, only : cf_rotated_pole, false_origin, &
+    rotated_centre
   use mod_zita, only : md_ak, md_bk, zitasigma
   use mpi_f08, only : mpi_comm_null
 #ifdef PNETCDF
@@ -414,8 +415,9 @@ module mod_ncstream
       integer(ik4) :: nl
 #endif
       character(len=16), dimension(8) :: tempstr
-      real(rkx) :: xds, x0
+      real(rkx) :: xds
       real(rk8) :: rlat0, rlon0, xcen, ycen, hcell
+      real(rk8) :: x0, y0, cflat, cflon, rlonoff
       type(ncattribute_string) :: attc
       type(ncattribute_real8) :: attr
       type(ncattribute_real8_array) :: attra
@@ -454,7 +456,9 @@ module mod_ncstream
         end if
       end if
       if ( stream%l_hasgrid ) then
-        x0 = -ds*1000.0_rkx/2.0_rkx ! Cross grid
+        ! The axes are centred on the domain centre
+        call false_origin(iproj,real(clat,rk8),real(clon,rk8), &
+                          real(plat,rk8),real(plon,rk8),x0,y0)
         stvar%map_var%vname = 'crs'
         stvar%map_var%vunit = ''
         stvar%map_var%long_name = ''
@@ -463,12 +467,12 @@ module mod_ncstream
         select case (iproj)
           case('LAMCON')
             attc%aname = 'proj4_params'
-            write(tempstr(1),'(f7.2)') truelatl
-            write(tempstr(2),'(f7.2)') truelath
-            write(tempstr(3),'(f7.2)') clat
-            write(tempstr(4),'(f7.2)') clon
-            write(tempstr(5),'(f10.0)') x0
-            write(tempstr(6),'(f10.0)') x0
+            write(tempstr(1),'(f10.5)') truelatl
+            write(tempstr(2),'(f10.5)') truelath
+            write(tempstr(3),'(f10.5)') clat
+            write(tempstr(4),'(f10.5)') clon
+            write(tempstr(5),'(f14.3)') x0
+            write(tempstr(6),'(f14.3)') y0
             write(tempstr(7),'(f9.0)') earthrad
             write(tempstr(8),'(f9.0)') earthrad
             attc%theval = '+proj=lcc +lat_1='//trim(adjustl(tempstr(1)))// &
@@ -499,7 +503,7 @@ module mod_ncstream
             attr%theval = x0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'false_northing'
-            attr%theval = x0
+            attr%theval = y0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attc%aname = 'crs_wkt'
             attc%theval = 'PROJCS["unnamed",'//NEW_LINE('A')//                 &
@@ -528,13 +532,15 @@ module mod_ncstream
             call add_attribute(stream,attc,stvar%map_var%id,stvar%map_var%vname)
           case('POLSTR')
             attc%aname = 'proj4_params'
-            write(tempstr(1),'(f7.2)') clat
-            write(tempstr(2),'(f7.2)') clon
-            write(tempstr(3),'(f10.0)') x0
-            write(tempstr(4),'(f10.0)') x0
+            write(tempstr(1),'(f10.5)') clat
+            write(tempstr(7),'(f5.1)') sign(90.0_rk8,real(clat,rk8))
+            write(tempstr(2),'(f10.5)') clon
+            write(tempstr(3),'(f14.3)') x0
+            write(tempstr(4),'(f14.3)') y0
             write(tempstr(5),'(f9.0)') earthrad
             write(tempstr(6),'(f9.0)') earthrad
-            attc%theval = '+proj=stere +lat_0='//trim(adjustl(tempstr(1)))// &
+            attc%theval = '+proj=stere +lat_0='//trim(adjustl(tempstr(7)))// &
+              ' +lat_ts='//trim(adjustl(tempstr(1)))// &
               ' +lon_0='//trim(adjustl(tempstr(2)))// &
               ' +x_0='//trim(adjustl(tempstr(3)))// &
               ' +y_0='//trim(adjustl(tempstr(4)))// &
@@ -542,22 +548,22 @@ module mod_ncstream
               ' +b='//trim(adjustl(tempstr(6)))//' +units=m +no_defs'
             call add_attribute(stream,attc,stvar%map_var%id,stvar%map_var%vname)
             attc%aname = 'grid_mapping_name'
-            attc%theval = 'stereographic'
+            attc%theval = 'polar_stereographic'
             call add_attribute(stream,attc,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'latitude_of_projection_origin'
-            attr%theval = clat
+            attr%theval = sign(90.0_rk8,real(clat,rk8))
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
-            attr%aname = 'longitude_of_projection_origin'
+            attr%aname = 'straight_vertical_longitude_from_pole'
             attr%theval = clon
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
-            attr%aname = 'scale_factor_at_projection_origin'
-            attr%theval = 1.0
+            attr%aname = 'standard_parallel'
+            attr%theval = clat
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'false_easting'
             attr%theval = x0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'false_northing'
-            attr%theval = x0
+            attr%theval = y0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attc%aname = 'crs_wkt'
             attc%theval = 'PROJCS["unnamed",'//NEW_LINE('A')//                 &
@@ -568,13 +574,12 @@ module mod_ncstream
                 trim(adjustl(tempstr(5)))//',0]],'//NEW_LINE('A')//            &
                 '        PRIMEM["Greenwich",0],'//NEW_LINE('A')//              &
                 '        UNIT["degree",0.0174532925199433]],'//NEW_LINE('A')// &
-                '    PROJECTION["Stereographic"],'//                           &
+                '    PROJECTION["Polar_Stereographic"],'//                     &
                 NEW_LINE('A')//                                                &
                 '    PARAMETER["latitude_of_origin",'//                        &
                 trim(adjustl(tempstr(1)))//'],'//NEW_LINE('A')//               &
                 '    PARAMETER["central_meridian",'//                          &
                 trim(adjustl(tempstr(2)))//'],'//NEW_LINE('A')//               &
-                '    PARAMETER["scale_factor",1.],'//NEW_LINE('A')//           &
                 '    PARAMETER["false_easting",'//                             &
                 trim(adjustl(tempstr(3)))//'],'//NEW_LINE('A')//               &
                 '    PARAMETER["false_northing",'//                            &
@@ -582,19 +587,18 @@ module mod_ncstream
                 '    UNIT["Meter",1]]'//NEW_LINE('A')
             call add_attribute(stream,attc,stvar%map_var%id,stvar%map_var%vname)
           case('ROTLLR')
+            call cf_rotated_pole(real(plat,rk8),real(plon,rk8), &
+                                 cflat,cflon,rlonoff)
             attc%aname = 'proj4_params'
-            write(tempstr(1),'(f7.2)') clat
-            write(tempstr(2),'(f7.2)') clon
-            write(tempstr(3),'(f10.0)') x0
-            write(tempstr(4),'(f10.0)') x0
-            write(tempstr(5),'(f9.0)') earthrad
-            write(tempstr(6),'(f7.2)') plat
-            write(tempstr(7),'(f7.2)') plon
-            attc%theval = '+proj=ob_tran +o_proj=longlat'// &
-              ' +o_lat_p='//trim(adjustl(tempstr(6)))// &
-              ' +o_lon_p='//trim(adjustl(tempstr(7)))// &
-              ' +R='//trim(adjustl(tempstr(5)))// &
-              ' +lon_0=180.0 +to_meter=0.01745329'
+            write(tempstr(1),'(f10.5)') cflat
+            write(tempstr(2),'(f10.5)') cflon
+            write(tempstr(3),'(f10.5)') cflon - sign(180.0_rk8,cflon)
+            write(tempstr(4),'(f9.0)') earthrad
+            attc%theval = '+proj=ob_tran +o_proj=longlat +o_lon_p=0'// &
+              ' +o_lat_p='//trim(adjustl(tempstr(1)))// &
+              ' +lon_0='//trim(adjustl(tempstr(3)))// &
+              ' +R='//trim(adjustl(tempstr(4)))// &
+              ' +to_meter=0.0174532925199433 +no_defs'
             call add_attribute(stream,attc,stvar%map_var%id,stvar%map_var%vname)
             attc%aname = 'grid_mapping_name'
             attc%theval = 'rotated_latitude_longitude'
@@ -606,48 +610,48 @@ module mod_ncstream
             attr%theval = clon
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'grid_north_pole_latitude'
-            attr%theval = plat
+            attr%theval = cflat
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'grid_north_pole_longitude'
-            attr%theval = plon
-            call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
-            attr%aname = 'false_easting'
-            attr%theval = x0
-            call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
-            attr%aname = 'false_northing'
-            attr%theval = x0
+            attr%theval = cflon
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attc%aname = 'crs_wkt'
-            attc%theval = 'PROJCS["unnamed",'//NEW_LINE('A')//                 &
-                '    GEOGCS["Normal Sphere (r='//                              &
-                trim(adjustl(tempstr(5)))//')",'//NEW_LINE('A')//              &
+            attc%theval = 'GEOGCRS["unnamed",'//NEW_LINE('A')//                &
+                '    BASEGEOGCRS["Normal Sphere",'//NEW_LINE('A')//            &
                 '        DATUM["unknown",'//NEW_LINE('A')//                    &
-                '            SPHEROID["sphere",'//                             &
-                trim(adjustl(tempstr(5)))//',0]],'//NEW_LINE('A')//            &
-                '        PRIMEM["Greenwich",0],'//NEW_LINE('A')//              &
-                '        UNIT["degree",0.0174532925199433]],'//NEW_LINE('A')// &
-                '    PROJECTION["Rotated_Latitude_Longitude"],'//              &
+                '            ELLIPSOID["sphere",'//                            &
+                trim(adjustl(tempstr(4)))//'0,0]],'//NEW_LINE('A')//           &
+                '        PRIMEM["Greenwich",0]],'//NEW_LINE('A')//             &
+                '    DERIVINGCONVERSION['//                                    &
+                '"Pole rotation (netCDF CF convention)",'//NEW_LINE('A')//     &
+                '        METHOD["Pole rotation (netCDF CF convention)"],'//    &
                 NEW_LINE('A')//                                                &
-                '    PARAMETER["grid_north_pole_latitude",'//                  &
-                trim(adjustl(tempstr(6)))//'],'//NEW_LINE('A')//               &
-                '    PARAMETER["grid_north_pole_longitude",'//                 &
-                trim(adjustl(tempstr(7)))//'],'//NEW_LINE('A')//               &
-                '    PARAMETER["latitude_of_origin",'//                        &
-                trim(adjustl(tempstr(1)))//'],'//NEW_LINE('A')//               &
-                '    PARAMETER["central_meridian",'//                          &
-                trim(adjustl(tempstr(2)))//'],'//NEW_LINE('A')//               &
-                '    PARAMETER["false_easting",'//                             &
-                trim(adjustl(tempstr(3)))//'],'//NEW_LINE('A')//               &
-                '    PARAMETER["false_northing",'//                            &
-                trim(adjustl(tempstr(4)))//'],'//NEW_LINE('A')//               &
-                '    UNIT["Meter",1]]'//NEW_LINE('A')
+                '        PARAMETER['//                                         &
+                '"Grid north pole latitude (netCDF CF convention)",'//         &
+                trim(adjustl(tempstr(1)))//','//                              &
+                'ANGLEUNIT["degree",0.0174532925199433]],'//                   &
+                NEW_LINE('A')//                                                &
+                '        PARAMETER['//                                         &
+                '"Grid north pole longitude (netCDF CF convention)",'//        &
+                trim(adjustl(tempstr(2)))//','//                              &
+                'ANGLEUNIT["degree",0.0174532925199433]],'//                   &
+                NEW_LINE('A')//                                                &
+                '        PARAMETER['//                                         &
+                '"North pole grid longitude (netCDF CF convention)",0,'//      &
+                'ANGLEUNIT["degree",0.0174532925199433]]],'//                  &
+                NEW_LINE('A')//                                                &
+                '    CS[ellipsoidal,2],'//NEW_LINE('A')//                      &
+                '        AXIS["longitude",east],'//NEW_LINE('A')//             &
+                '        AXIS["latitude",north],'//NEW_LINE('A')//             &
+                '        ANGLEUNIT["degree",0.0174532925199433]]'//            &
+                NEW_LINE('A')
             call add_attribute(stream,attc,stvar%map_var%id,stvar%map_var%vname)
           case('NORMER')
             attc%aname = 'proj4_params'
-            write(tempstr(1),'(f7.2)') clat
-            write(tempstr(2),'(f7.2)') clon
-            write(tempstr(3),'(f10.0)') x0
-            write(tempstr(4),'(f10.0)') x0
+            write(tempstr(1),'(f10.5)') clat
+            write(tempstr(2),'(f10.5)') clon
+            write(tempstr(3),'(f14.3)') x0
+            write(tempstr(4),'(f14.3)') y0
             write(tempstr(5),'(f9.0)') earthrad
             write(tempstr(6),'(f9.0)') earthrad
             attc%theval = '+proj=merc +lat_ts='//trim(adjustl(tempstr(1)))// &
@@ -670,7 +674,7 @@ module mod_ncstream
             attr%theval = x0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'false_northing'
-            attr%theval = x0
+            attr%theval = y0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attc%aname = 'crs_wkt'
             attc%theval = 'PROJCS["unnamed",'//NEW_LINE('A')//                 &
@@ -695,10 +699,10 @@ module mod_ncstream
             call add_attribute(stream,attc,stvar%map_var%id,stvar%map_var%vname)
           case('ROTMER')
             attc%aname = 'proj4_params'
-            write(tempstr(1),'(f7.2)') plat
-            write(tempstr(2),'(f7.2)') plon
-            write(tempstr(3),'(f10.0)') x0
-            write(tempstr(4),'(f10.0)') x0
+            write(tempstr(1),'(f10.5)') plat
+            write(tempstr(2),'(f10.5)') plon
+            write(tempstr(3),'(f14.3)') x0
+            write(tempstr(4),'(f14.3)') y0
             write(tempstr(5),'(f9.0)') earthrad
             write(tempstr(6),'(f9.0)') earthrad
             attc%theval = '+proj=omerc +lat_0='//trim(adjustl(tempstr(1)))// &
@@ -727,7 +731,7 @@ module mod_ncstream
             attr%theval = x0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attr%aname = 'false_northing'
-            attr%theval = x0
+            attr%theval = y0
             call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
             attc%aname = 'crs_wkt'
             attc%theval = 'PROJCS["unnamed",'//NEW_LINE('A')//                 &
@@ -763,12 +767,6 @@ module mod_ncstream
         call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
         attr%aname = 'inverse_flattening'
         attr%theval = 0.0
-        call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
-        attr%aname = 'false_easting'
-        attr%theval = x0
-        call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
-        attr%aname = 'false_northing'
-        attr%theval = x0
         call add_attribute(stream,attr,stvar%map_var%id,stvar%map_var%vname)
         attc%aname = 'CoordinateTransformType'
         attc%theval = 'Projection'
@@ -1027,19 +1025,17 @@ module mod_ncstream
         xds = xds/erkm*raddeg
         call rotated_centre(real(clat,rk8),real(clon,rk8), &
                             real(plat,rk8),real(plon,rk8),rlat0,rlon0)
-        buffer%doublebuff(1) = rlon0 - xcen*real(xds,rk8)
+        call cf_rotated_pole(real(plat,rk8),real(plon,rk8), &
+                             cflat,cflon,rlonoff)
+        ! Monotonic axis, from a first point between 180W and 180E
+        rlon0 = rlon0 + rlonoff - xcen*real(xds,rk8)
+        if ( rlon0 >  180.0_rk8 ) rlon0 = rlon0 - 360.0_rk8
+        if ( rlon0 < -180.0_rk8 ) rlon0 = rlon0 + 360.0_rk8
+        buffer%doublebuff(1) = rlon0
         do i = 2, stream%len_dims(jx_dim)
           buffer%doublebuff(i) = &
             real(real(buffer%doublebuff(i-1),rkx)+xds,rk8)
         end do
-        where ( buffer%doublebuff(1:stream%len_dims(jx_dim)) > 180.0 )
-          buffer%doublebuff(1:stream%len_dims(jx_dim)) = &
-            buffer%doublebuff(1:stream%len_dims(jx_dim)) - 360.0_rk8
-        end where
-        where ( buffer%doublebuff(1:stream%len_dims(jx_dim)) < -180.0 )
-          buffer%doublebuff(1:stream%len_dims(jx_dim)) = &
-            360.0_rk8 + buffer%doublebuff(1:stream%len_dims(jx_dim))
-        end where
         call outstream_writevar(ncout,stvar%jx_var,nocopy)
         buffer%doublebuff(1) = rlat0 - ycen*real(xds,rk8)
         do i = 2, stream%len_dims(iy_dim)

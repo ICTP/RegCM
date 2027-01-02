@@ -171,7 +171,8 @@ program test_nchelper
     'CF formula_terms of the sigma coordinate')
 
   call read_var1d_static(ncid,'jx',nx,rs(1:1))
-  call check(abs(rs(1)+2.5_rk8*ds) < 1.0e-4_rk8, &
+  ! Six points with the boundary: the centre is at the third one
+  call check(abs(rs(1)+2.0_rk8*ds) < 1.0e-4_rk8, &
     'x coordinate, centred on the domain')
 
   call get_attribute(ncid,'note',ca)
@@ -196,14 +197,15 @@ program test_nchelper
     'nf90_myget_att_text, text attribute')
   call closefile(ncid)
 
-  ! The coordinates of a subgrid file use the subgrid distance.
+  ! The coordinates of a subgrid file use the subgrid distance, with the
+  ! centre half a model cell before the middle.
   call createfile_withname(fname,ncid)
   ipnt = 1
   call define_basic_dimensions(ncid,nx*nsg,ny*nsg,nz,ipnt,idims)
   call define_horizontal_coord(ncid,nx*nsg,ny*nsg,xjx,yiy,idims,ihvar)
   call check(abs(xjx(2)-xjx(1)-real(ds,rk4)/3.0_rk4) < 1.0e-4_rk4 .and. &
-             abs(xjx(1)+xjx(nx*nsg)) < 1.0e-4_rk4 .and. &
-             abs(yiy(1)+yiy(ny*nsg)) < 1.0e-4_rk4, &
+             abs(xjx(1)+xjx(nx*nsg)-real(ds,rk4)) < 1.0e-4_rk4 .and. &
+             abs(yiy(1)+yiy(ny*nsg)-real(ds,rk4)) < 1.0e-4_rk4, &
     'subgrid coordinates')
   call closefile(ncid)
 

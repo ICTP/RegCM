@@ -1,6 +1,6 @@
  &dimparam
- jx     = 876,
- iy     = 488,
+ jx     = 875,
+ iy     = 487,
  kz     = 30,
  /
 
@@ -11,8 +11,8 @@
  &geoparam
  iproj = 'ROTLLR',
  ds = -0.11,
- clat = 10.20,
- clon = -72.93,
+ clat = 10.198759,
+ clon = -72.933396,
  plat = 75.74,
  plon = 113.98,
  /

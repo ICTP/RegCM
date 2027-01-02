@@ -28,7 +28,7 @@ check_PROGRAMS = test_date test_spbarcoord test_projections test_hgt \
                  test_wavelet test_ensemble test_sunorbit test_intldtr \
                  test_rdldtr test_posix test_capecin test_nhinterp \
                  test_heatindex test_hashrng test_saturation \
-                 test_scheme_names
+                 test_scheme_names test_gridmapping
 test_date_SOURCES = share_test_utils.F90 test_date.F90
 test_spbarcoord_SOURCES = share_test_utils.F90 test_spbarcoord.F90
 test_projections_SOURCES = share_test_utils.F90 test_projections.F90
@@ -42,6 +42,7 @@ test_kdtree2_SOURCES = share_test_utils.F90 test_kdtree2.F90
 test_kdinterp_SOURCES = share_test_utils.F90 test_kdinterp.F90
 test_nchelper_SOURCES = share_test_utils.F90 test_nchelper.F90
 test_ncstream_SOURCES = share_test_utils.F90 test_ncstream.F90
+test_gridmapping_SOURCES = share_test_utils.F90 test_gridmapping.F90
 test_async_netcdf_SOURCES = share_test_utils.F90 test_async_netcdf.F90
 test_domain_SOURCES = share_test_utils.F90 test_domain.F90
 test_stdatm_SOURCES = share_test_utils.F90 test_stdatm.F90
@@ -73,13 +74,13 @@ AM_TESTS_ENVIRONMENT = RCM_ASYNC_OUTPUT_GB=0.00005; export RCM_ASYNC_OUTPUT_GB;
 distclean-local:
 	rm -f *.mod *__genmod.* *opt.yaml *optrpt test_nchelper.nc test_ncstream*.nc \
 	      test_async_netcdf.nc test_domain*.nc test_rdldtr.nc \
-	      test_posix.host
+	      test_posix.host test_gridmapping.nc
 	rm -rf test_posix_dir
 
 clean-local:
 	rm -f *.mod *__genmod.* *opt.yaml *optrpt test_nchelper.nc test_ncstream*.nc \
 	      test_async_netcdf.nc test_domain*.nc test_rdldtr.nc \
-	      test_posix.host
+	      test_posix.host test_gridmapping.nc
 	rm -rf test_posix_dir
 
 # --------------------------------------------------------------------
@@ -98,6 +99,7 @@ test_kdtree2.o : test_kdtree2.F90 share_test_utils.o mod_kdtree2.o
 test_kdinterp.o : test_kdinterp.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_kdinterp.o
 test_nchelper.o : test_nchelper.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_dynparam.o mod_memutil.o mod_nchelper.o
 test_ncstream.o : test_ncstream.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_date.o mod_dynparam.o mod_ncstream.o
+test_gridmapping.o : test_gridmapping.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_constants.o mod_date.o mod_dynparam.o mod_memutil.o mod_nchelper.o mod_ncstream.o mod_projections.o
 test_async_netcdf.o : test_async_netcdf.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_async_netcdf.o
 test_domain.o : test_domain.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_dynparam.o mod_memutil.o mod_ncstream.o mod_nchelper.o mod_domain.o
 test_stdatm.o : test_stdatm.F90 share_test_utils.o mod_intkinds.o mod_realkinds.o mod_stdatm.o

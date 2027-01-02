@@ -19,12 +19,13 @@ module mod_nchelper
   use mod_intkinds, only : ik4
   use mod_realkinds, only : rk4, rk8, rkx
   use mod_stdio, only : stderr
-  use mod_constants, only : d_two
+  use mod_constants, only : erkm, raddeg
   use mod_memutil, only : getmem
   use mod_dynparam, only : clat, clon, debug_level, domname, ds, idynamic, &
     iomode, iproj, iy, jx, kz, ncfilter, ncfilter_nparams, ncfilter_params, &
     nsg, plat, plon, ptop, truelath, truelatl, xcone
   use mod_message, only : die
+  use mod_projections, only : cf_rotated_pole, rotated_centre
 
   implicit none
 
@@ -210,6 +211,9 @@ module mod_nchelper
                     'Error adding global grid_factor')
   end subroutine add_common_global_params
 
+  ! Axes of a file with the boundary (jx x iy points, or their subgrid):
+  ! distance in km from the domain centre, or rotated coordinates in degrees
+  ! for ROTLLR, as in the DOMAIN file.
   subroutine define_horizontal_coord(ncid,nx,ny,xjx,yiy,idims,ihvar)
     implicit none
     integer(ik4), intent(in) :: ncid
@@ -219,51 +223,79 @@ module mod_nchelper
     real(rk4), pointer, contiguous, dimension(:), intent(inout) :: xjx
     real(rk4), pointer, contiguous, dimension(:), intent(inout) :: yiy
     integer(ik4) :: i, j
-    integer(ik4)  :: incstat
-    real(rkx) :: xds
+    integer(ik4) :: incstat
+    real(rk8) :: xds, hcell, x1, y1
+    real(rk8) :: rlat0, rlon0, cflat, cflon, rlonoff
+    character(len=32) :: xname, yname, xlname, ylname, aunit
 
-    ! Grid distance of the model grid, or of the subgrid
-    if ( nx == jx .and. ny == iy ) then
-      xds = ds
+    ! Grid distance of the model grid, or of the subgrid. The centre is at
+    ! the cross point jx/2, half a model cell before the middle.
+    xds = real(ds,rk8)
+    hcell = 0.5_rk8
+    if ( nx /= jx .or. ny /= iy ) then
+      xds = xds/real(nsg,rk8)
+      hcell = 0.5_rk8*real(nsg,rk8)
+    end if
+    x1 = hcell - 0.5_rk8*real(nx-1,rk8)
+    y1 = hcell - 0.5_rk8*real(ny-1,rk8)
+    if ( iproj == 'ROTLLR' ) then
+      xds = xds/real(erkm,rk8)*real(raddeg,rk8)
+      call rotated_centre(real(clat,rk8),real(clon,rk8), &
+                          real(plat,rk8),real(plon,rk8),rlat0,rlon0)
+      call cf_rotated_pole(real(plat,rk8),real(plon,rk8), &
+                           cflat,cflon,rlonoff)
+      x1 = rlon0 + rlonoff + x1*xds
+      if ( x1 >  180.0_rk8 ) x1 = x1 - 360.0_rk8
+      if ( x1 < -180.0_rk8 ) x1 = x1 + 360.0_rk8
+      y1 = rlat0 + y1*xds
+      xname = 'grid_longitude'
+      yname = 'grid_latitude'
+      xlname = 'longitude in rotated pole grid'
+      ylname = 'latitude in rotated pole grid'
+      aunit = 'degrees'
     else
-      xds = ds/real(nsg,rkx)
+      x1 = x1*xds
+      y1 = y1*xds
+      xname = 'projection_x_coordinate'
+      yname = 'projection_y_coordinate'
+      xlname = 'x-coordinate in Cartesian system'
+      ylname = 'y-coordinate in Cartesian system'
+      aunit = 'km'
     end if
     call getmem(yiy,1,ny,'nchelper:yiy')
     call getmem(xjx,1,nx,'nchelper:xjx')
-    yiy(1) = -real((real(ny-1,rkx)/d_two) * xds,rk4)
-    xjx(1) = -real((real(nx-1,rkx)/d_two) * xds,rk4)
-    do i = 2, ny
-      yiy(i) = real(real(yiy(i-1),rkx)+xds,rk4)
+    do i = 1, ny
+      yiy(i) = real(y1+real(i-1,rk8)*xds,rk4)
     end do
-    do j = 2, nx
-      xjx(j) = real(real(xjx(j-1),rkx)+xds,rk4)
+    do j = 1, nx
+      xjx(j) = real(x1+real(j-1,rk8)*xds,rk4)
     end do
     incstat = nf90_def_var(ncid, 'jx', nf90_float, idims(1), ihvar(1))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding variable jx')
     incstat = nf90_put_att(ncid, ihvar(1), 'standard_name',       &
-                           'projection_x_coordinate')
+                           trim(xname))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding jx standard_name')
     incstat = nf90_put_att(ncid, ihvar(1), 'long_name',           &
-                           'x-coordinate in Cartesian system')
+                           trim(xlname))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding jx long_name')
-    incstat = nf90_put_att(ncid, ihvar(1), 'units', 'km')
+    incstat = nf90_put_att(ncid, ihvar(1), 'units', trim(aunit))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding jx units')
     incstat = nf90_def_var(ncid, 'iy', nf90_float, idims(2), ihvar(2))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding variable iy')
     incstat = nf90_put_att(ncid, ihvar(2), 'standard_name',       &
-                           'projection_y_coordinate')
+                           trim(yname))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding iy standard_name')
     incstat = nf90_put_att(ncid, ihvar(2), 'long_name',           &
-                           'y-coordinate in Cartesian system')
+                           trim(ylname))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding iy long_name')
-    incstat = nf90_put_att(ncid, ihvar(2), 'units', 'km')
+    incstat = nf90_put_att(ncid, ihvar(2), 'units', trim(aunit))
     call checkncerr(incstat,__FILE__,__LINE__, &
                     'Error adding iy units')
   end subroutine define_horizontal_coord

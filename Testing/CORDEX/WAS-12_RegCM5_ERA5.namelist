@@ -1,6 +1,6 @@
  &dimparam
- jx     = 808,
- iy     = 556,
+ jx     = 807,
+ iy     = 555,
  kz     = 30,
  /
 
@@ -11,8 +11,8 @@
  &geoparam
  iproj = 'ROTLLR', ! Domain cartographic projection. Supported values are:
  ds = -0.11,      ! Grid point horizontal resolution in km
- clat = 16.71,     ! Central latitude  of model domain in degrees
- clon = 67.15,     ! Central longitude of model domain in degrees
+ clat = 16.708665,     ! Central latitude  of model domain in degrees
+ clon = 67.155480,     ! Central longitude of model domain in degrees
  plat = 79.95,     ! Pole latitude (only for rotated Mercator Proj)
  plon = 236.66,    ! Pole longitude (only for rotated Mercator Proj)
  /

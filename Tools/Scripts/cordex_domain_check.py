@@ -29,12 +29,19 @@ ROTLLR projection it also gives the namelist which puts the usable model
 points exactly on the CORDEX reference grid.
 
 The boundaries table is the domain definition. Some reference grids of
-the tables do not cover it (CAS, EAS, MNA and SEA, older grids of the
+the tables do not cover it (CAS, MNA and SEA, older grids of the
 regions whose boundaries were updated): the script warns about them, and
 with --cmip CMIP6 (the default) it extends them, on the same rotated
 pole, spacing and grid points, by the whole rows and columns needed to
 cover the CMIP6 boundaries. The output on the extended grid contains the
 published reference grid as a subset.
+
+For East Asia the grids table has the rotated pole of an older domain
+(77.61N, 64.78W). The pole of the domain is 61.0N, 63.7W (296.3E,
+https://cordex.org/domains/region-7-east-asia/): with it the points of
+the boundaries table are a rectangle, the one of the EAS-25 grid of the
+table. The script uses this pole, and takes the grids at the other
+resolutions from the same rectangle.
 
     cordex_domain_check.py regcm.in [--domain MED-12] [--tables DIR]
 """
@@ -56,6 +63,9 @@ TABLES_URL = ('https://raw.githubusercontent.com/WCRP-CORDEX/'
               'domain-tables/main/')
 # Boundaries table code -> grids table code where they differ
 REGION_ALIASES = {'SAS': 'WAS'}
+# Wrong rotated poles (longitude, latitude) of the grids table: region ->
+# pole in the table, pole of the domain, grid whose other values are right
+POLE_FIXES = {'EAS': ((-64.78, 77.61), (-63.7, 61.0), 'EAS-25')}
 OUTLINE = ('tlc', 'cnb', 'trc', 'ceb', 'brc', 'csb', 'blc', 'cwb')
 NSEG = 64
 
@@ -506,6 +516,40 @@ def extend_grid(row, m):
     return new, add
 
 
+def fix_poles(rows):
+    """
+    The grids table rows of a region with the pole of POLE_FIXES, if the
+    table has the wrong one. The grids of a resolution other than the one
+    of the good grid have the outer cell edges of the good grid (the
+    upper and right ones rounded up to a whole cell).
+    """
+    region = rows[0]['domain_id'].split('-')[0]
+    if region not in POLE_FIXES:
+        return rows
+    wrong, pole, good = POLE_FIXES[region]
+    base = next((r for r in rows if r['domain_id'] == good), None)
+    if base is None or _grid_pole(base) != wrong:
+        return rows
+    new = []
+    for r in rows:
+        if _grid_pole(r) == wrong:
+            r = dict(r)
+            r['grid_north_pole_longitude'] = repr(pole[0])
+            r['grid_north_pole_latitude'] = repr(pole[1])
+            for c in ('longitude', 'latitude'):
+                d0 = float(base[f'grid_spacing_{c}'])
+                d1 = float(r[f'grid_spacing_{c}'])
+                edge = float(base[f'lower_left_{c}']) - 0.5 * d0
+                n = int(base[f'n_{c}']) * d0 / d1
+                r[f'n_{c}'] = str(math.ceil(n - 1e-6))
+                r[f'lower_left_{c}'] = repr(round(edge + 0.5 * d1, 10))
+        new.append(r)
+    print(f'Note: {region} rotated pole {pole[1]}N, {pole[0]}E instead of '
+          f'{wrong[1]}N, {wrong[0]}E of the grids table, grids from '
+          f'{good}')
+    return new
+
+
 def load_references(tables, cmip, domain_id, ds_km):
     """
     The boundaries outline of the region and the reference grid of the
@@ -521,6 +565,7 @@ def load_references(tables, cmip, domain_id, ds_km):
                                   r['domain_id'].split('-')[0]) == region]
     if not rows:
         raise SystemExit(f'No CORDEX-{cmip} domain {domain_id}')
+    rows = fix_poles(rows)
     row = None
     for r in rows:
         if key in (r['domain_id'].upper(),

@@ -194,7 +194,7 @@ module mod_projections
   end interface
 
   public :: anyprojparams, regcm_projection, rotated_centre, &
-    file_centre
+    file_centre, false_origin, cf_rotated_pole
 
   contains
 
@@ -1058,6 +1058,70 @@ module mod_projections
     if ( rlon >  deg180 ) rlon = rlon - deg360
     if ( rlon < -deg180 ) rlon = rlon + deg360
   end subroutine rotated_centre
+
+  ! False easting and northing (m) of a grid with the axes centred on the
+  ! domain centre clat, clon (degrees): minus the coordinates of the centre
+  ! in the projection as defined by its CF grid mapping,
+  !   LAMCON  origin in the domain centre
+  !   POLSTR  origin in the pole, true scale at clat, central meridian clon
+  !   NORMER  origin on the equator, true scale at clat, meridian clon
+  !   ROTMER  origin in plat, plon
+
+  subroutine false_origin(code,clat,clon,plat,plon,x0,y0)
+    implicit none
+    character(len=*), intent(in) :: code
+    real(rk8), intent(in) :: clat, clon, plat, plon
+    real(rk8), intent(out) :: x0, y0
+    real(rk8) :: phi, rlat, rlon
+    x0 = 0.0_rk8
+    y0 = 0.0_rk8
+    phi = degrad_r8*clat
+    select case (code)
+      case ('POLSTR')
+        y0 = sign(earthrad_r8*cos(phi),clat)
+      case ('NORMER')
+        y0 = 0.0_rk8 - earthrad_r8*cos(phi)*asinh(tan(phi))
+      case ('ROTMER')
+        call geo_to_rotated(degrad_r8*plat,degrad_r8*plon, &
+                            phi,degrad_r8*clon,rlat,rlon)
+        ! On the equator geo_to_rotated gives the geographical longitude
+        if ( abs(degrad_r8*plat) <= 1.0e-7_rk8 ) rlon = rlon - degrad_r8*plon
+        rlon = modulo(rlon+mathpi_r8,2.0_rk8*mathpi_r8) - mathpi_r8
+        x0 = 0.0_rk8 - earthrad_r8*rlon
+        y0 = 0.0_rk8 - earthrad_r8*asinh(tan(rlat))
+      case default
+        x0 = 0.0_rk8
+    end select
+  end subroutine false_origin
+
+  ! North pole of the ROTLLR grid as in the CF conventions (degrees), and
+  ! the offset to add to the rotated longitudes of the model. The model grid
+  ! is defined by its equator point: with plat negative the north pole of
+  ! the grid is the antipode of plat, plon, and the CF origin of the rotated
+  ! longitudes is on the opposite side. Without rotation the pole is at 90N,
+  ! 180E, for which the rotated coordinates are the geographical ones.
+
+  subroutine cf_rotated_pole(plat,plon,cflat,cflon,rlonoff)
+    implicit none
+    real(rk8), intent(in) :: plat, plon
+    real(rk8), intent(out) :: cflat, cflon, rlonoff
+    real(rk8) :: phi0, lam0
+    call get_equator(degrad_r8*plat,degrad_r8*plon,phi0,lam0)
+    rlonoff = 0.0_rk8
+    if ( abs(phi0) <= 1.0e-7_rk8 ) then
+      cflat = 90.0_rk8
+      cflon = 180.0_rk8
+    else if ( plat < 0.0_rk8 ) then
+      cflat = -plat
+      cflon = plon - 180.0_rk8
+      rlonoff = 180.0_rk8
+    else
+      cflat = plat
+      cflon = plon
+    end if
+    if ( cflon >  180.0_rk8 ) cflon = cflon - 360.0_rk8
+    if ( cflon < -180.0_rk8 ) cflon = cflon + 360.0_rk8
+  end subroutine cf_rotated_pole
 
   ! Arguments in radiants
 
